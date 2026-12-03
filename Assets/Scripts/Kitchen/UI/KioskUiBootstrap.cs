@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 namespace IsometricMobile.Kitchen
@@ -69,6 +69,11 @@ namespace IsometricMobile.Kitchen
                 StoreControlUI.Create(canvas.transform, dayManager);
             }
 
+	        if (FindAnyObjectByType<KitchenDebugMenuUI>() == null)
+	        {
+		        KitchenDebugMenuUI.Create(canvas.transform);
+	        }
+	        
             MenuProgressionManager menuProgression = FindAnyObjectByType<MenuProgressionManager>();
             if (menuProgression == null && queueManager != null)
             {
@@ -76,13 +81,14 @@ namespace IsometricMobile.Kitchen
                 menuProgression.Configure(queueManager, queueManager.MenuRecipes);
             }
 
-            if (menuProgression != null && queueManager != null &&
-                FindAnyObjectByType<EquipmentUpgradeUI>() == null)
-            {
-                EquipmentUpgradeUI.Create(canvas.transform, menuProgression, queueManager);
-            }
+	        if (menuProgression != null && queueManager != null &&
+		        FindAnyObjectByType<SmartphoneUI>() == null)
+	        {
+		        SmartphoneUI.Create(canvas.transform, menuProgression, queueManager);
+	        }
 
-            RuntimeClockUI.Ensure(canvas.transform, dayManager);
+	        RuntimeClockUI.Ensure(canvas.transform, dayManager);
+            
         }
     }
 

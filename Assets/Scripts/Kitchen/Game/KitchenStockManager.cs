@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -17,15 +17,44 @@ namespace IsometricMobile.Kitchen
             [Min(0)] public int quantity;
         }
 
-        [Serializable]
-        public class ContainerState
-        {
-            public string containerId = "chiller";
-            public string displayName = "Chiller";
-            [Min(1)] public int capacitySlots = 6;
-            public IngredientDefinition[] allowedIngredients;
-        }
+	    [Serializable]
+	    public class ContainerState
+	    {
+		    public string containerId = "chiller";
+		    public string displayName = "Chiller";
+		    [Min(1)] public int level = 1;
+		    [Min(1)] public int capacitySlots = 6;
+		    public int[] levelCapacities = { 12, 24, 40 };
+		    public int[] upgradeCosts = { 75000, 180000 };
+		    [Tooltip("Khusus Chiller: semakin kecil angkanya, bahan makin lambat basi.")]
+		    public float[] levelFreshnessMultipliers = { 1f, 0.65f, 0.35f };
+		    public IngredientDefinition[] allowedIngredients;
 
+		    public int MaxLevel => levelCapacities != null && levelCapacities.Length > 0 ? levelCapacities.Length : 1;
+		    public bool IsMaxLevel => level >= MaxLevel;
+
+		    public int NextUpgradeCost
+		    {
+			    get
+			    {
+				    int idx = level - 1;
+				    if (IsMaxLevel || upgradeCosts == null || idx < 0 || idx >= upgradeCosts.Length)
+					    return 0;
+				    return upgradeCosts[idx];
+			    }
+		    }
+
+		    public float CurrentFreshnessMultiplier
+		    {
+			    get
+			    {
+				    if (levelFreshnessMultipliers == null || levelFreshnessMultipliers.Length == 0)
+					    return 1f;
+				    int idx = Mathf.Clamp(level - 1, 0, levelFreshnessMultipliers.Length - 1);
+				    return Mathf.Clamp(levelFreshnessMultipliers[idx], 0.1f, 1f);
+			    }
+		    }
+	    }
         [Header("Containers")]
         [SerializeField] private ContainerState[] containers;
 
@@ -157,6 +186,10 @@ namespace IsometricMobile.Kitchen
             OnStockChanged?.Invoke();
             return true;
         }
+	    public IReadOnlyDictionary<string, int> GetRawStockMap(string containerId)
+	    {
+		    return GetDict(containerId);
+	    }
 
         private Dictionary<string, int> GetDict(string containerId)
         {
@@ -164,5 +197,31 @@ namespace IsometricMobile.Kitchen
             if (containerId == "pantry") return _pantryStock;
             return null;
         }
+	    public int GetLevel(string containerId)
+	    {
+		    var c = GetContainer(containerId);
+		    return c != null ? c.level : 1;
+	    }
+
+	    public float GetFreshnessMultiplier(string containerId)
+	    {
+		    var c = GetContainer(containerId);
+		    return c != null ? c.CurrentFreshnessMultiplier : 1f;
+	    }
+
+	    public bool TryUpgradeContainer(string containerId, CustomerQueueManager queueManager)
+	    {
+		    var c = GetContainer(containerId);
+		    if (c == null || c.IsMaxLevel) return false;
+
+		    int cost = c.NextUpgradeCost;
+		    if (queueManager != null && !queueManager.TrySpendMoney(cost))
+			    return false;
+
+		    c.level++;
+		    c.capacitySlots = c.levelCapacities[Mathf.Clamp(c.level - 1, 0, c.levelCapacities.Length - 1)];
+		    OnStockChanged?.Invoke();
+		    return true;
+	    }
     }
 }
