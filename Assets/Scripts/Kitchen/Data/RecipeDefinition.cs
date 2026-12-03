@@ -1,0 +1,232 @@
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+
+namespace IsometricMobile.Kitchen
+{
+    /// <summary>
+    /// ScriptableObject definition for a cookable dish, including its ingredient list,
+    /// cooking/burn timers and price. Supports multi-ingredient recipes.
+    /// </summary>
+    [CreateAssetMenu(menuName = "Isometric Kitchen/Recipe Definition", fileName = "Recipe_New")]
+    public class RecipeDefinition : ScriptableObject
+    {
+        [SerializeField] private string recipeId = "nasi_goreng";
+        [SerializeField] private string displayName = "Nasi Goreng";
+
+        [Header("Ingredients")]
+        // Legacy single-ingredient field kept so old assets/data still resolve.
+        [SerializeField] private IngredientDefinition requiredIngredient;
+        [SerializeField] private IngredientRequirement[] requiredIngredients = new IngredientRequirement[0];
+
+        [Header("Cooking")]
+        [SerializeField, Min(0.5f)] private float cookDuration = 3.5f;
+        [SerializeField, Min(1f)] private float burnGraceDuration = 4.5f;
+        [SerializeField, Min(100)] private int sellPrice = 15000;
+        [SerializeField] private Color dishColor = new Color(0.85f, 0.48f, 0.18f);
+
+        [Header("Menu Progression")]
+        [SerializeField] private bool unlockedAtStart;
+        [SerializeField, Min(1)] private int requiredStoveLevel = 1;
+
+        public string RecipeId => recipeId;
+        public string DisplayName => displayName;
+        public IReadOnlyList<IngredientRequirement> RequiredIngredients => requiredIngredients;
+        public float CookDuration => cookDuration;
+        public float BurnGraceDuration => burnGraceDuration;
+        public int SellPrice => sellPrice;
+        public Color DishColor => dishColor;
+        public bool UnlockedAtStart => unlockedAtStart;
+        public int RequiredStoveLevel => Mathf.Max(1, requiredStoveLevel);
+
+        /// <summary>First required ingredient, kept for code that only needs a representative ingredient.</summary>
+        public IngredientDefinition RequiredIngredient
+        {
+            get
+            {
+                if (requiredIngredients != null)
+                {
+                    for (int i = 0; i < requiredIngredients.Length; i++)
+                    {
+                        IngredientRequirement req = requiredIngredients[i];
+                        if (req != null && req.Ingredient != null)
+                        {
+                            return req.Ingredient;
+                        }
+                    }
+                }
+
+                return requiredIngredient;
+            }
+        }
+
+        public int TotalRequiredAmount
+        {
+            get
+            {
+                int total = 0;
+                if (requiredIngredients != null)
+                {
+                    for (int i = 0; i < requiredIngredients.Length; i++)
+                    {
+                        IngredientRequirement req = requiredIngredients[i];
+                        if (req != null && req.Ingredient != null)
+                        {
+                            total += req.Amount;
+                        }
+                    }
+                }
+
+                return total > 0 ? total : (requiredIngredient != null ? 1 : 0);
+            }
+        }
+
+        /// <summary>Checks whether the supplied ingredient multiset matches this recipe exactly.</summary>
+        public bool Matches(IReadOnlyList<IngredientDefinition> provided)
+        {
+            if (provided == null)
+            {
+                return false;
+            }
+
+            int expectedTotal = 0;
+            if (requiredIngredients != null)
+            {
+                for (int i = 0; i < requiredIngredients.Length; i++)
+                {
+                    IngredientRequirement req = requiredIngredients[i];
+                    if (req != null && req.Ingredient != null)
+                    {
+                        expectedTotal += req.Amount;
+                    }
+                }
+            }
+
+            if (expectedTotal == 0)
+            {
+                return requiredIngredient != null
+                    && provided.Count == 1
+                    && provided[0] == requiredIngredient;
+            }
+
+            if (provided.Count != expectedTotal)
+            {
+                return false;
+            }
+
+            if (requiredIngredients != null)
+            {
+                for (int i = 0; i < requiredIngredients.Length; i++)
+                {
+                    IngredientRequirement req = requiredIngredients[i];
+                    if (req == null || req.Ingredient == null)
+                    {
+                        continue;
+                    }
+
+                    int found = 0;
+                    for (int j = 0; j < provided.Count; j++)
+                    {
+                        if (provided[j] == req.Ingredient)
+                        {
+                            found++;
+                        }
+                    }
+
+                    if (found != req.Amount)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Human readable ingredient list, e.g. "Bahan Nasi Goreng + Bahan Telur".</summary>
+        public string IngredientSummary
+        {
+            get
+            {
+                StringBuilder builder = new StringBuilder();
+                bool any = false;
+
+                if (requiredIngredients != null)
+                {
+                    for (int i = 0; i < requiredIngredients.Length; i++)
+                    {
+                        IngredientRequirement req = requiredIngredients[i];
+                        if (req == null || req.Ingredient == null)
+                        {
+                            continue;
+                        }
+
+                        if (any)
+                        {
+                            builder.Append(" + ");
+                        }
+
+                        builder.Append(req.Ingredient.DisplayName);
+                        if (req.Amount > 1)
+                        {
+                            builder.Append(" x").Append(req.Amount);
+                        }
+
+                        any = true;
+                    }
+                }
+
+                if (!any && requiredIngredient != null)
+                {
+                    builder.Append(requiredIngredient.DisplayName);
+                }
+
+                return builder.ToString();
+            }
+        }
+
+        /// <summary>Configures a legacy single-ingredient recipe programmatically.</summary>
+        public void Configure(
+            string id,
+            string label,
+            IngredientDefinition ingredient,
+            float cookTime,
+            float burnGraceTime,
+            int price,
+            Color color)
+        {
+            Configure(
+                id,
+                label,
+                new[] { new IngredientRequirement(ingredient) },
+                cookTime,
+                burnGraceTime,
+                price,
+                color);
+        }
+
+        /// <summary>Configures a multi-ingredient recipe programmatically.</summary>
+        public void Configure(
+            string id,
+            string label,
+            IngredientRequirement[] requirements,
+            float cookTime,
+            float burnGraceTime,
+            int price,
+            Color color,
+            bool unlockedAtStart = false,
+            int requiredStoveLevel = 1)
+        {
+            recipeId = id;
+            displayName = label;
+            requiredIngredients = requirements ?? new IngredientRequirement[0];
+            requiredIngredient = RequiredIngredient;
+            cookDuration = cookTime;
+            burnGraceDuration = burnGraceTime;
+            sellPrice = price;
+            dishColor = color;
+            this.unlockedAtStart = unlockedAtStart;
+            this.requiredStoveLevel = Mathf.Max(1, requiredStoveLevel);
+        }
+    }
+}

@@ -1,0 +1,247 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace IsometricMobile.Kitchen
+{
+    /// <summary>
+    /// Drives the day HUD (day number, realistic clock, phase, rating, event, earnings)
+    /// and the end-of-day recap.
+    /// </summary>
+    public class DayLoopUI : MonoBehaviour
+    {
+        [Header("References")]
+        [SerializeField] private GameDayManager dayManager;
+        [SerializeField] private Text dayText;
+        [SerializeField] private Text clockText;
+        [SerializeField] private Text clockBannerText;
+        [SerializeField] private Text phaseText;
+        [SerializeField] private Text ratingText;
+        [SerializeField] private Text eventText;
+        [SerializeField] private Text infoText;
+        [SerializeField] private Image timeFill;
+
+        [Header("Summary")]
+        [SerializeField] private GameObject summaryPanel;
+        [SerializeField] private Text summaryTitle;
+        [SerializeField] private Text summaryBody;
+        [SerializeField] private Text summaryActionLabel;
+
+        private float _refreshTimer;
+        private GameDayManager _subscribedManager;
+
+        private void OnEnable()
+        {
+            SubscribeToManager();
+            RefreshAll();
+        }
+
+        private void OnDisable()
+        {
+            UnsubscribeFromManager();
+        }
+
+        private void SubscribeToManager()
+        {
+            if (_subscribedManager == dayManager)
+            {
+                return;
+            }
+
+            UnsubscribeFromManager();
+
+            if (dayManager != null)
+            {
+                dayManager.OnStateChanged += RefreshAll;
+                _subscribedManager = dayManager;
+            }
+        }
+
+        private void UnsubscribeFromManager()
+        {
+            if (_subscribedManager == null)
+            {
+                return;
+            }
+
+            _subscribedManager.OnStateChanged -= RefreshAll;
+            _subscribedManager = null;
+        }
+
+        private void Update()
+        {
+            if (dayManager == null || dayManager.State != GameDayState.Running)
+            {
+                return;
+            }
+
+            _refreshTimer -= Time.deltaTime;
+            if (_refreshTimer <= 0f)
+            {
+                _refreshTimer = 0.1f;
+                RefreshLive();
+            }
+        }
+
+        public void Configure(
+            GameDayManager manager,
+            Text dayLabel,
+            Text clockLabel,
+            Text clockBannerLabel,
+            Text phaseLabel,
+            Text ratingLabel,
+            Text eventLabel,
+            Text infoLabel,
+            Image timeFillImage,
+            GameObject summaryRoot,
+            Text summaryTitleLabel,
+            Text summaryBodyLabel,
+            Text actionLabel)
+        {
+            dayManager = manager;
+            dayText = dayLabel;
+            clockText = clockLabel;
+            clockBannerText = clockBannerLabel;
+            phaseText = phaseLabel;
+            ratingText = ratingLabel;
+            eventText = eventLabel;
+            infoText = infoLabel;
+            timeFill = timeFillImage;
+            summaryPanel = summaryRoot;
+            summaryTitle = summaryTitleLabel;
+            summaryBody = summaryBodyLabel;
+            summaryActionLabel = actionLabel;
+
+            SubscribeToManager();
+            RefreshAll();
+        }
+
+        private void RefreshAll()
+        {
+            if (dayManager == null)
+            {
+                return;
+            }
+
+            if (dayText != null)
+            {
+                dayText.text =
+                    $"HARI {Mathf.Max(1, dayManager.DayNumber)}  •  {dayManager.DateLabel}";
+            }
+
+            RefreshLive();
+
+            bool showSummary = dayManager.State == GameDayState.Summary;
+            if (summaryPanel != null)
+            {
+                summaryPanel.SetActive(showSummary);
+            }
+
+            if (!showSummary)
+            {
+                return;
+            }
+
+            if (summaryTitle != null)
+            {
+                summaryTitle.text = $"HARI {Mathf.Max(1, dayManager.DayNumber)} SELESAI";
+            }
+
+            if (summaryBody != null)
+            {
+                float delta = dayManager.DayRatingDelta;
+                string deltaLabel = Mathf.Abs(delta) < 0.05f
+                    ? "stabil"
+                    : delta > 0f ? $"naik +{delta:0.0}" : $"turun {delta:0.0}";
+
+                string eventMoneyLabel = dayManager.DailyEventMoneyDelta != 0
+                    ? $"\nBiaya event: Rp {dayManager.DailyEventMoneyDelta:N0}"
+                    : string.Empty;
+
+                summaryBody.text =
+                    $"{dayManager.FullDateLabel}  (Pekan {dayManager.CurrentDate.WeekOfMonth})\n" +
+                    $"Omzet hari ini: Rp {dayManager.DayEarnings:N0}\n" +
+                    $"Total uang: Rp {dayManager.Money:N0}\n\n" +
+                    $"Rating toko: {dayManager.Rating:0.0}/5 ({deltaLabel})\n" +
+                    $"Daya tarik pelanggan: {dayManager.CustomerFlowPercent}%\n" +
+                    $"Pelanggan dilayani: {dayManager.DayServed}\n" +
+                    $"Pelanggan kabur: {dayManager.DayLost}\n" +
+                    $"Event: {dayManager.CurrentEventName}{eventMoneyLabel}";
+            }
+
+            if (summaryActionLabel != null)
+            {
+                summaryActionLabel.text = $"LANJUT KE HARI {Mathf.Max(1, dayManager.DayNumber) + 1}";
+            }
+        }
+
+        private void RefreshLive()
+        {
+            if (dayManager == null)
+            {
+                return;
+            }
+
+            int earnings = dayManager.State == GameDayState.Summary
+                ? dayManager.DayEarnings
+                : dayManager.CurrentEarnings;
+
+            if (infoText != null)
+            {
+                infoText.text = $"Omzet: Rp {earnings:N0}   |   Total: Rp {dayManager.Money:N0}";
+            }
+
+            if (eventText != null)
+            {
+                int eventMoney = dayManager.DailyEventMoneyDelta;
+                string moneyTag = eventMoney != 0 ? $"  [Rp {eventMoney:N0}]" : string.Empty;
+                eventText.text = $"Event: {dayManager.CurrentEventName}{moneyTag}";
+            }
+
+            if (phaseText != null)
+            {
+                phaseText.text = dayManager.PhaseLabel;
+                phaseText.color = dayManager.Phase == GameDayPhase.Open
+                    ? new Color(0.42f, 0.92f, 0.55f)
+                    : new Color(0.95f, 0.70f, 0.30f);
+            }
+
+            if (ratingText != null)
+            {
+                ratingText.text =
+                    $"{dayManager.RatingLabel}  |  {dayManager.CustomerFlowPercent}% pelanggan";
+            }
+
+            float timeRatio = dayManager.DayProgress;
+
+            if (timeFill != null)
+            {
+                timeFill.fillAmount = timeRatio;
+
+                switch (dayManager.Phase)
+                {
+                    case GameDayPhase.Closed:
+                        timeFill.color = new Color(0.95f, 0.55f, 0.18f);
+                        break;
+                    case GameDayPhase.Summary:
+                        timeFill.color = new Color(0.45f, 0.48f, 0.54f);
+                        break;
+                    default:
+                        timeFill.color = new Color(0.28f, 0.82f, 0.42f);
+                        break;
+                }
+            }
+
+            if (clockText != null)
+            {
+                clockText.text = dayManager.ClockLabel;
+            }
+
+            if (clockBannerText != null)
+            {
+                string clock = dayManager.ClockLabel;
+                bool isTime = clock.Length == 5 && clock[2] == ':';
+                clockBannerText.text = isTime ? $"JAM {clock}" : clock;
+            }
+        }
+    }
+}

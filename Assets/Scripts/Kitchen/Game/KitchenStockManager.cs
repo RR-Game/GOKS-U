@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace IsometricMobile.Kitchen
+{
+    /// <summary>
+    /// Simple inventory/stock for ingredients. Chiller and pantry are different containers
+    /// with their own capacity rules; this manager tracks quantities per ingredient id.
+    /// </summary>
+    public class KitchenStockManager : MonoBehaviour
+    {
+        [Serializable]
+        public class StockEntry
+        {
+            public IngredientDefinition ingredient;
+            [Min(0)] public int quantity;
+        }
+
+        [Serializable]
+        public class ContainerState
+        {
+            public string containerId = "chiller";
+            public string displayName = "Chiller";
+            [Min(1)] public int capacitySlots = 6;
+            public IngredientDefinition[] allowedIngredients;
+        }
+
+        [Header("Containers")]
+        [SerializeField] private ContainerState[] containers;
+
+        [Header("Initial Stock (seed)")]
+        [SerializeField] private StockEntry[] initialChillerStock;
+        [SerializeField] private StockEntry[] initialPantryStock;
+
+#if UNITY_EDITOR
+        public void SetInitialSeed(string containerId, StockEntry[] entries)
+        {
+            if (containerId == "chiller") initialChillerStock = entries;
+            else if (containerId == "pantry") initialPantryStock = entries;
+        }
+#endif
+
+        private readonly Dictionary<string, int> _chillerStock = new Dictionary<string, int>();
+        private readonly Dictionary<string, int> _pantryStock = new Dictionary<string, int>();
+
+        public event Action OnStockChanged;
+
+        private void Awake()
+        {
+            EnsureDefaultContainers();
+            SeedFrom(initialChillerStock, _chillerStock);
+            SeedFrom(initialPantryStock, _pantryStock);
+        }
+
+        private void EnsureDefaultContainers()
+        {
+            if (containers != null && containers.Length > 0)
+            {
+                return;
+            }
+
+            containers = new[]
+            {
+                new ContainerState { containerId = "chiller", displayName = "Chiller", capacitySlots = 40 },
+                new ContainerState { containerId = "pantry", displayName = "Pantry", capacitySlots = 50 }
+            };
+        }
+
+        private static void SeedFrom(StockEntry[] entries, Dictionary<string, int> dict)
+        {
+            dict.Clear();
+            if (entries == null) return;
+            for (int i = 0; i < entries.Length; i++)
+            {
+                StockEntry e = entries[i];
+                if (e?.ingredient == null) continue;
+                string key = e.ingredient.IngredientId;
+                if (dict.ContainsKey(key)) dict[key] += Mathf.Max(0, e.quantity);
+                else dict[key] = Mathf.Max(0, e.quantity);
+            }
+        }
+
+        public ContainerState GetContainer(string containerId)
+        {
+            if (containers == null) return null;
+            for (int i = 0; i < containers.Length; i++)
+                if (containers[i] != null && containers[i].containerId == containerId)
+                    return containers[i];
+            return null;
+        }
+
+        public int GetStock(string containerId, IngredientDefinition ingredient)
+        {
+            if (ingredient == null) return 0;
+            var dict = GetDict(containerId);
+            if (dict == null) return 0;
+            dict.TryGetValue(ingredient.IngredientId, out int qty);
+            return qty;
+        }
+
+        public int GetUsedSlots(string containerId)
+        {
+            var dict = GetDict(containerId);
+            if (dict == null) return 0;
+            int sum = 0;
+            foreach (var kv in dict) sum += Mathf.Max(0, kv.Value);
+            return sum;
+        }
+
+        public int GetCapacity(string containerId)
+        {
+            var c = GetContainer(containerId);
+            return c != null ? Mathf.Max(1, c.capacitySlots) : 0;
+        }
+
+        public bool CanStore(string containerId, IngredientDefinition ingredient, int amount = 1)
+        {
+            if (ingredient == null || amount <= 0) return false;
+            var c = GetContainer(containerId);
+            if (c == null) return false;
+            // Check allowed
+            bool allowed = c.allowedIngredients == null || c.allowedIngredients.Length == 0;
+            if (!allowed)
+            {
+                for (int i = 0; i < c.allowedIngredients.Length; i++)
+                {
+                    if (c.allowedIngredients[i] == ingredient) { allowed = true; break; }
+                }
+            }
+            if (!allowed) return false;
+            int used = GetUsedSlots(containerId);
+            return used + amount <= c.capacitySlots;
+        }
+
+        public bool TryTake(string containerId, IngredientDefinition ingredient, int amount = 1)
+        {
+            if (ingredient == null || amount <= 0) return false;
+            var dict = GetDict(containerId);
+            if (dict == null) return false;
+            dict.TryGetValue(ingredient.IngredientId, out int qty);
+            if (qty < amount) return false;
+            qty -= amount;
+            if (qty <= 0) dict.Remove(ingredient.IngredientId);
+            else dict[ingredient.IngredientId] = qty;
+            OnStockChanged?.Invoke();
+            return true;
+        }
+
+        public bool TryAdd(string containerId, IngredientDefinition ingredient, int amount = 1)
+        {
+            if (!CanStore(containerId, ingredient, amount)) return false;
+            var dict = GetDict(containerId);
+            if (dict == null) return false;
+            dict.TryGetValue(ingredient.IngredientId, out int qty);
+            dict[ingredient.IngredientId] = qty + amount;
+            OnStockChanged?.Invoke();
+            return true;
+        }
+
+        private Dictionary<string, int> GetDict(string containerId)
+        {
+            if (containerId == "chiller") return _chillerStock;
+            if (containerId == "pantry") return _pantryStock;
+            return null;
+        }
+    }
+}

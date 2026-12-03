@@ -1,0 +1,4 @@
+repository "Perintis@local"
+  path "/"
+    br "/main"
+    co "/main"
