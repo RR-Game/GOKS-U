@@ -1,125 +1,216 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 namespace IsometricMobile.Kitchen
 {
-    /// <summary>
-    /// Small world-space label that follows the player and shows the item in their hands.
-    /// </summary>
-    public class CarryItemFloatingLabel : MonoBehaviour
-    {
-        [SerializeField] private Vector3 worldOffset = new Vector3(0f, 2.15f, 0f);
+	/// <summary>
+	/// Small world-space label that follows either the player (held item)
+	/// or a PrepStation (placed dish / assembled ingredients).
+	/// </summary>
+	public class CarryItemFloatingLabel : MonoBehaviour
+	{
+		[SerializeField] private Vector3 worldOffset = new Vector3(0f, 2.15f, 0f);
 
-        private PlayerCarryInteractor _interactor;
-        private Canvas _canvas;
-        private Text _label;
-        private Camera _camera;
-        private float _refreshTimer;
+		private PlayerCarryInteractor _interactor;
+		private PrepStation _prepStation;
+		private Transform _followTarget;
+		private Canvas _canvas;
+		private Text _label;
+		private Camera _camera;
+		private float _refreshTimer;
 
-        public static CarryItemFloatingLabel Create(PlayerCarryInteractor interactor)
-        {
-            GameObject root = new GameObject(
-                "CarryItemFloatingLabel",
-                typeof(RectTransform),
-                typeof(Canvas));
+		public static CarryItemFloatingLabel Create(PlayerCarryInteractor interactor)
+		{
+			return CreateInternal(
+				"CarryItemFloatingLabel",
+				interactor != null ? interactor.transform : null,
+				interactor,
+				null,
+				new Vector3(0f, 2.5f, 0f),
+				new Vector2(280f, 78f));
+		}
 
-            Canvas canvas = root.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 60;
+		public static CarryItemFloatingLabel CreateForPrepStation(PrepStation station)
+		{
+			return CreateInternal(
+				"PrepStationFloatingLabel",
+				station != null ? station.transform : null,
+				null,
+				station,
+				new Vector3(0f, 2f, 0f),
+				new Vector2(330f, 84f));
+		}
 
-            RectTransform rect = root.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(280f, 78f);
-            root.transform.localScale = Vector3.one * 0.006f;
+		private static CarryItemFloatingLabel CreateInternal(
+			string objectName,
+			Transform target,
+			PlayerCarryInteractor interactor,
+			PrepStation station,
+			Vector3 offset,
+			Vector2 size)
+		{
+			GameObject root = new GameObject(
+				objectName,
+				typeof(RectTransform),
+				typeof(Canvas));
 
-            RuntimeUiFactory.CreateImage(
-                root.transform,
-                "Background",
-                new Color(0.05f, 0.06f, 0.08f, 0.84f));
+			Canvas canvas = root.GetComponent<Canvas>();
+			canvas.renderMode = RenderMode.WorldSpace;
+			canvas.sortingOrder = 60;
+			canvas.sortingLayerName = "Floating";
 
-            Text text = RuntimeUiFactory.CreateText(
-                root.transform,
-                "Label",
-                string.Empty,
-                28,
-                Color.white,
-                TextAnchor.MiddleCenter);
+			RectTransform rect = root.GetComponent<RectTransform>();
+			rect.sizeDelta = size;
+			root.transform.localScale = Vector3.one * 0.006f;
 
-            RuntimeUiFactory.Stretch(text.rectTransform, 8f);
+			RuntimeUiFactory.CreateImage(
+				root.transform,
+				"Background",
+				new Color(0.05f, 0.06f, 0.08f, 0.84f));
 
-            Outline outline = text.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0f, 0f, 0f, 0.9f);
-            outline.effectDistance = new Vector2(2f, -2f);
+			Text text = RuntimeUiFactory.CreateText(
+				root.transform,
+				"Label",
+				string.Empty,
+				26,
+				Color.white,
+				TextAnchor.MiddleCenter);
 
-            CarryItemFloatingLabel label = root.AddComponent<CarryItemFloatingLabel>();
-            label.Configure(interactor, canvas, text);
-            return label;
-        }
+			RuntimeUiFactory.Stretch(text.rectTransform, 8f);
 
-        private void Configure(PlayerCarryInteractor interactor, Canvas canvas, Text label)
-        {
-            _interactor = interactor;
-            _canvas = canvas;
-            _label = label;
-            _camera = Camera.main != null ? Camera.main : FindAnyObjectByType<Camera>();
+			Outline outline = text.gameObject.AddComponent<Outline>();
+			outline.effectColor = new Color(0f, 0f, 0f, 0.9f);
+			outline.effectDistance = new Vector2(2f, -2f);
 
-            if (_interactor != null)
-            {
-                transform.position = _interactor.transform.position + worldOffset;
-            }
+			CarryItemFloatingLabel label = root.AddComponent<CarryItemFloatingLabel>();
+			label.worldOffset = offset;
+			label.Configure(target, interactor, station, canvas, text);
+			return label;
+		}
 
-            Refresh();
-        }
+		private void Configure(
+			Transform followTarget,
+			PlayerCarryInteractor interactor,
+			PrepStation prepStation,
+			Canvas canvas,
+			Text label)
+		{
+			_followTarget = followTarget;
+			_interactor = interactor;
+			_prepStation = prepStation;
+			_canvas = canvas;
+			_label = label;
+			_camera = Camera.main != null ? Camera.main : FindAnyObjectByType<Camera>();
 
-        private void LateUpdate()
-        {
-            if (_interactor == null || _canvas == null)
-            {
-                return;
-            }
+			if (_followTarget != null)
+			{
+				transform.position = _followTarget.position + worldOffset;
+			}
 
-            KitchenItemInstance held = _interactor.HeldItem;
-            bool visible = held != null;
-            _canvas.enabled = visible;
+			ForceRefresh();
+		}
 
-            if (!visible)
-            {
-                return;
-            }
+		/// <summary>Memaksa pembaruan teks seketika saat item ditaruh/diambil.</summary>
+		public void ForceRefresh()
+		{
+			_refreshTimer = 0.15f;
+			Refresh();
+		}
 
-            transform.position = _interactor.transform.position + worldOffset;
+		private void LateUpdate()
+		{
+			if (_followTarget == null)
+			{
+				Destroy(gameObject);
+				return;
+			}
 
-            if (_camera != null)
-            {
-                transform.rotation = _camera.transform.rotation;
-            }
+			if (_canvas == null)
+			{
+				return;
+			}
 
-            _refreshTimer -= Time.deltaTime;
-            if (_refreshTimer <= 0f)
-            {
-                _refreshTimer = 0.15f;
-                Refresh();
-            }
-        }
+			bool visible = HasContentToDisplay();
+			_canvas.enabled = visible;
 
-        private void Refresh()
-        {
-            if (_label == null || _interactor == null)
-            {
-                return;
-            }
+			if (!visible)
+			{
+				return;
+			}
 
-            KitchenItemInstance held = _interactor.HeldItem;
-            if (held == null)
-            {
-                _label.text = string.Empty;
-                return;
-            }
+			transform.position = _followTarget.position + worldOffset;
 
-            string state = held.State == KitchenItemState.Raw
-                ? $"{Mathf.RoundToInt(held.Freshness)}%"
-                : held.State == KitchenItemState.Cooked ? "Matang" : "Gosong";
+			if (_camera == null)
+			{
+				_camera = Camera.main;
+			}
 
-            _label.text = $"{held.DisplayName}\n{state}";
-        }
-    }
+			if (_camera != null)
+			{
+				transform.rotation = _camera.transform.rotation;
+			}
+
+			_refreshTimer -= Time.deltaTime;
+			if (_refreshTimer <= 0f)
+			{
+				_refreshTimer = 0.15f;
+				Refresh();
+			}
+		}
+
+		private bool HasContentToDisplay()
+		{
+			if (_interactor != null)
+			{
+				return _interactor.HeldItem != null;
+			}
+
+			if (_prepStation != null)
+			{
+				return _prepStation.HasAnyItem;
+			}
+
+			return false;
+		}
+
+		private void Refresh()
+		{
+			if (_label == null)
+			{
+				return;
+			}
+
+			if (_interactor != null)
+			{
+				KitchenItemInstance held = _interactor.HeldItem;
+				if (held == null)
+				{
+					_label.text = string.Empty;
+					return;
+				}
+
+				_label.text = FormatSingleItem(held);
+				return;
+			}
+
+			if (_prepStation != null)
+			{
+				_label.text = _prepStation.GetFloatingLabelText();
+			}
+		}
+
+		public static string FormatSingleItem(KitchenItemInstance item)
+		{
+			if (item == null)
+			{
+				return string.Empty;
+			}
+
+			string state = item.State == KitchenItemState.Raw
+				? $"{Mathf.RoundToInt(item.Freshness)}%"
+				: item.State == KitchenItemState.Cooked ? "Matang" : "Gosong";
+
+			return $"{item.DisplayName}\n{state}";
+		}
+	}
 }

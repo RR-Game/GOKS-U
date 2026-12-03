@@ -1,195 +1,260 @@
-using UnityEngine;
+﻿using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
 
 namespace IsometricMobile
 {
-    /// <summary>
-    /// 3D isometric character controller built on Unity's CharacterController.
-    /// Reads touch input from MobileVirtualJoystick and supports keyboard/gamepad fallback in the Editor.
-    /// </summary>
-    [RequireComponent(typeof(CharacterController))]
-    public class IsometricCharacterController : MonoBehaviour
-    {
-        [Header("References")]
-        [SerializeField] private MobileVirtualJoystick virtualJoystick;
-        [SerializeField] private Transform cameraTransform;
+	/// <summary>
+	/// 3D isometric character controller built on Unity's CharacterController.
+	/// Reads touch input from MobileVirtualJoystick and supports keyboard/gamepad fallback in the Editor.
+	/// </summary>
+	[RequireComponent(typeof(CharacterController))]
+	public class IsometricCharacterController : MonoBehaviour
+	{
+		[Header("References")]
+		[SerializeField] private MobileVirtualJoystick virtualJoystick;
+		[SerializeField] private Transform cameraTransform;
+		[SerializeField] private Animator animator;
 
-        [Header("Movement")]
-        [SerializeField, Min(0.1f)] private float moveSpeed = 6.5f;
-        [SerializeField, Min(1f)] private float acceleration = 22f;
-        [SerializeField, Min(1f)] private float deceleration = 28f;
-        [SerializeField, Min(1f)] private float rotationSpeed = 720f;
+		[Header("Movement")]
+		[SerializeField, Min(0.1f)] private float moveSpeed = 6.5f;
+		[SerializeField, Min(1f)] private float acceleration = 22f;
+		[SerializeField, Min(1f)] private float deceleration = 28f;
+		[SerializeField, Min(1f)] private float rotationSpeed = 720f;
 
-        [Header("Jump & Gravity")]
-        [SerializeField, Min(0.1f)] private float jumpHeight = 1.6f;
-        [SerializeField] private float gravity = -24f;
-        [SerializeField] private float groundedStickForce = -2f;
+		[Header("Jump & Gravity")]
+		[SerializeField, Min(0.1f)] private float jumpHeight = 1.6f;
+		[SerializeField] private float gravity = -24f;
+		[SerializeField] private float groundedStickForce = -2f;
 
-        private CharacterController _controller;
-        private Vector3 _horizontalVelocity;
-        private float _verticalVelocity;
+		[Header("Animation")]
+		[SerializeField] private string isWalkingParam = "IsWalking";
+		[SerializeField] private string speedParam = "Speed";
+		[SerializeField, Range(0.01f, 0.5f)] private float walkThreshold = 0.08f;
+		[SerializeField, Min(0f)] private float animDampTime = 0.08f;
 
-        /// <summary>Multiplier applied to walk speed by player needs such as exhaustion.</summary>
-        public float SpeedMultiplier { get; set; } = 1f;
+		private CharacterController _controller;
+		private Vector3 _horizontalVelocity;
+		private float _verticalVelocity;
 
-        /// <summary>Current normalized horizontal movement speed [0, 1] for driving animations.</summary>
-        public float NormalizedSpeed => Mathf.Clamp01(_horizontalVelocity.magnitude / Mathf.Max(0.1f, moveSpeed));
+		private int _isWalkingHash;
+		private int _speedHash;
+		private bool _hasIsWalkingParam;
+		private bool _hasSpeedParam;
 
-        /// <summary>True when the CharacterController is resting on ground.</summary>
-        public bool IsGrounded => _controller != null && _controller.isGrounded;
+		/// <summary>Multiplier applied to walk speed by player needs such as exhaustion.</summary>
+		public float SpeedMultiplier { get; set; } = 1f;
 
-        private void Awake()
-        {
-            _controller = GetComponent<CharacterController>();
+		/// <summary>Current normalized horizontal movement speed [0, 1] for driving animations.</summary>
+		public float NormalizedSpeed => Mathf.Clamp01(_horizontalVelocity.magnitude / Mathf.Max(0.1f, moveSpeed));
 
-            if (cameraTransform == null && Camera.main != null)
-            {
-                cameraTransform = Camera.main.transform;
-            }
-        }
+		/// <summary>True when the CharacterController is resting on ground.</summary>
+		public bool IsGrounded => _controller != null && _controller.isGrounded;
 
-        private void Update()
-        {
-            float dt = Time.deltaTime;
+		private void Awake()
+		{
+			_controller = GetComponent<CharacterController>();
 
-            Vector2 rawInput = ReadCombinedInput();
-            HandleEditorActionShortcuts();
+			if (cameraTransform == null && Camera.main != null)
+			{
+				cameraTransform = Camera.main.transform;
+			}
 
-            Vector3 moveDirection = ToIsometricWorldDirection(rawInput);
+			if (animator == null)
+			{
+				animator = GetComponentInChildren<Animator>();
+			}
 
-            UpdateHorizontalMovement(moveDirection, dt);
-            UpdateVerticalMovement(dt);
-            RotateTowardDirection(moveDirection, dt);
+			CacheAnimatorParameters();
+		}
 
-            Vector3 totalVelocity = _horizontalVelocity + Vector3.up * _verticalVelocity;
-            _controller.Move(totalVelocity * dt);
-        }
+		private void Update()
+		{
+			float dt = Time.deltaTime;
 
-        /// <summary>Assigns scene references programmatically (used by editor setup tools).</summary>
-        public void ConfigureReferences(MobileVirtualJoystick joystick, Transform camTransform)
-        {
-            virtualJoystick = joystick;
-            cameraTransform = camTransform;
-        }
+			Vector2 rawInput = ReadCombinedInput();
+			HandleEditorActionShortcuts();
 
-        /// <summary>Triggers a jump if the character is currently grounded. Wire to a mobile UI button.</summary>
-        public void TriggerJump()
-        {
-            if (_controller != null && _controller.isGrounded)
-            {
-                _verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
-            }
-        }
+			Vector3 moveDirection = ToIsometricWorldDirection(rawInput);
 
+			UpdateHorizontalMovement(moveDirection, dt);
+			UpdateVerticalMovement(dt);
+			RotateTowardDirection(moveDirection, dt);
 
+			Vector3 totalVelocity = _horizontalVelocity + Vector3.up * _verticalVelocity;
+			_controller.Move(totalVelocity * dt);
 
-        private Vector2 ReadCombinedInput()
-        {
-            Vector2 input = virtualJoystick != null ? virtualJoystick.InputVector : Vector2.zero;
+			UpdateAnimation(dt);
+		}
+
+		/// <summary>Assigns scene references programmatically (used by editor setup tools).</summary>
+		public void ConfigureReferences(MobileVirtualJoystick joystick, Transform camTransform)
+		{
+			virtualJoystick = joystick;
+			cameraTransform = camTransform;
+		}
+
+		/// <summary>Triggers a jump if the character is currently grounded. Wire to a mobile UI button.</summary>
+		public void TriggerJump()
+		{
+			if (_controller != null && _controller.isGrounded)
+			{
+				_verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+			}
+		}
+
+		private void CacheAnimatorParameters()
+		{
+			_isWalkingHash = Animator.StringToHash(isWalkingParam);
+			_speedHash = Animator.StringToHash(speedParam);
+			_hasIsWalkingParam = false;
+			_hasSpeedParam = false;
+
+			if (animator == null || animator.runtimeAnimatorController == null)
+			{
+				return;
+			}
+
+			foreach (AnimatorControllerParameter param in animator.parameters)
+			{
+				if (param.nameHash == _isWalkingHash && param.type == AnimatorControllerParameterType.Bool)
+				{
+					_hasIsWalkingParam = true;
+				}
+				else if (param.nameHash == _speedHash && param.type == AnimatorControllerParameterType.Float)
+				{
+					_hasSpeedParam = true;
+				}
+			}
+		}
+
+		private void UpdateAnimation(float dt)
+		{
+			if (animator == null || !animator.isActiveAndEnabled)
+			{
+				return;
+			}
+
+			float speed = NormalizedSpeed;
+			bool isWalking = speed > walkThreshold;
+
+			if (_hasIsWalkingParam)
+			{
+				animator.SetBool(_isWalkingHash, isWalking);
+			}
+
+			if (_hasSpeedParam)
+			{
+				animator.SetFloat(_speedHash, speed, animDampTime, dt);
+			}
+		}
+
+		private Vector2 ReadCombinedInput()
+		{
+			Vector2 input = virtualJoystick != null ? virtualJoystick.InputVector : Vector2.zero;
 
 #if ENABLE_INPUT_SYSTEM
-            if (Keyboard.current != null)
-            {
-                Vector2 keyInput = Vector2.zero;
-                if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) keyInput.x -= 1f;
-                if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) keyInput.x += 1f;
-                if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) keyInput.y -= 1f;
-                if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) keyInput.y += 1f;
+			if (Keyboard.current != null)
+			{
+				Vector2 keyInput = Vector2.zero;
+				if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) keyInput.x -= 1f;
+				if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) keyInput.x += 1f;
+				if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) keyInput.y -= 1f;
+				if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) keyInput.y += 1f;
 
-                if (keyInput.sqrMagnitude > input.sqrMagnitude)
-                {
-                    input = keyInput;
-                }
-            }
+				if (keyInput.sqrMagnitude > input.sqrMagnitude)
+				{
+					input = keyInput;
+				}
+			}
 
-            if (Gamepad.current != null)
-            {
-                Vector2 stick = Gamepad.current.leftStick.ReadValue();
-                if (stick.sqrMagnitude > input.sqrMagnitude)
-                {
-                    input = stick;
-                }
-            }
+			if (Gamepad.current != null)
+			{
+				Vector2 stick = Gamepad.current.leftStick.ReadValue();
+				if (stick.sqrMagnitude > input.sqrMagnitude)
+				{
+					input = stick;
+				}
+			}
 #elif ENABLE_LEGACY_INPUT_MANAGER
-            Vector2 legacyInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-            if (legacyInput.sqrMagnitude > input.sqrMagnitude)
-            {
-                input = legacyInput;
-            }
+			Vector2 legacyInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+			if (legacyInput.sqrMagnitude > input.sqrMagnitude)
+			{
+			input = legacyInput;
+			}
 #endif
 
-            if (input.sqrMagnitude > 1f)
-            {
-                input.Normalize();
-            }
+			if (input.sqrMagnitude > 1f)
+			{
+				input.Normalize();
+			}
 
-            return input;
-        }
+			return input;
+		}
 
-        private void HandleEditorActionShortcuts()
-        {
+		private void HandleEditorActionShortcuts()
+		{
 #if ENABLE_INPUT_SYSTEM
-            if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
-            {
-                TriggerJump();
-            }
+			if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+			{
+				TriggerJump();
+			}
 #elif ENABLE_LEGACY_INPUT_MANAGER
-            if (Input.GetKeyDown(KeyCode.Space))
-            {
-                TriggerJump();
-            }
+			if (Input.GetKeyDown(KeyCode.Space))
+			{
+			TriggerJump();
+			}
 #endif
-        }
+		}
 
-        private Vector3 ToIsometricWorldDirection(Vector2 input)
-        {
-            if (input.sqrMagnitude < 0.0001f)
-            {
-                return Vector3.zero;
-            }
+		private Vector3 ToIsometricWorldDirection(Vector2 input)
+		{
+			if (input.sqrMagnitude < 0.0001f)
+			{
+				return Vector3.zero;
+			}
 
-            if (cameraTransform == null)
-            {
-                // Fallback to standard 45-degree isometric axes when no camera is assigned.
-                Quaternion isoYaw = Quaternion.Euler(0f, 45f, 0f);
-                return isoYaw * new Vector3(input.x, 0f, input.y);
-            }
+			if (cameraTransform == null)
+			{
+				// Fallback to standard 45-degree isometric axes when no camera is assigned.
+				Quaternion isoYaw = Quaternion.Euler(0f, 45f, 0f);
+				return isoYaw * new Vector3(input.x, 0f, input.y);
+			}
 
-            Vector3 camForward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
-            Vector3 camRight = Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized;
+			Vector3 camForward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
+			Vector3 camRight = Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized;
 
-            return camForward * input.y + camRight * input.x;
-        }
+			return camForward * input.y + camRight * input.x;
+		}
 
-        private void UpdateHorizontalMovement(Vector3 moveDirection, float dt)
-        {
-            Vector3 targetVelocity = moveDirection * moveSpeed * Mathf.Clamp(SpeedMultiplier, 0.1f, 1f);
-            float rate = moveDirection.sqrMagnitude > 0.001f ? acceleration : deceleration;
-            _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetVelocity, rate * dt);
-        }
+		private void UpdateHorizontalMovement(Vector3 moveDirection, float dt)
+		{
+			Vector3 targetVelocity = moveDirection * moveSpeed * Mathf.Clamp(SpeedMultiplier, 0.1f, 1f);
+			float rate = moveDirection.sqrMagnitude > 0.001f ? acceleration : deceleration;
+			_horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetVelocity, rate * dt);
+		}
 
-        private void UpdateVerticalMovement(float dt)
-        {
-            if (_controller.isGrounded && _verticalVelocity < 0f)
-            {
-                _verticalVelocity = groundedStickForce;
-            }
+		private void UpdateVerticalMovement(float dt)
+		{
+			if (_controller.isGrounded && _verticalVelocity < 0f)
+			{
+				_verticalVelocity = groundedStickForce;
+			}
 
-            _verticalVelocity += gravity * dt;
-        }
+			_verticalVelocity += gravity * dt;
+		}
 
-        private void RotateTowardDirection(Vector3 direction, float dt)
-        {
-            direction.y = 0f;
-            if (direction.sqrMagnitude < 0.001f)
-            {
-                return;
-            }
+		private void RotateTowardDirection(Vector3 direction, float dt)
+		{
+			direction.y = 0f;
+			if (direction.sqrMagnitude < 0.001f)
+			{
+				return;
+			}
 
-            Quaternion targetRotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRotation, rotationSpeed * dt);
-        }
-    }
+			Quaternion targetRotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+			transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRotation, rotationSpeed * dt);
+		}
+	}
 }

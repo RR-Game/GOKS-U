@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
@@ -142,6 +142,74 @@ namespace IsometricMobile.Kitchen
 
             return true;
         }
+	    /// <summary>
+	    /// Mengecek apakah daftar bahan saat ini merupakan bagian sah (subset) dari resep ini,
+	    /// tanpa ada bahan asing dan tanpa melebihi jumlah yang dibutuhkan.
+	    /// </summary>
+	    public bool IsPartialMatch(IReadOnlyList<IngredientDefinition> provided)
+	    {
+		    if (provided == null || provided.Count == 0)
+		    {
+			    return false;
+		    }
+
+		    int expectedTotal = TotalRequiredAmount;
+		    if (expectedTotal == 0 || provided.Count > expectedTotal)
+		    {
+			    return false;
+		    }
+
+		    // Fallback resep 1 bahan (legacy)
+		    if (requiredIngredients == null || requiredIngredients.Length == 0)
+		    {
+			    return requiredIngredient != null
+				    && provided.Count == 1
+				    && provided[0] == requiredIngredient;
+		    }
+
+		    // Pastikan setiap bahan yang dimasukkan memang ada di resep & tidak melebihi batas Amount
+		    for (int i = 0; i < provided.Count; i++)
+		    {
+			    IngredientDefinition ing = provided[i];
+			    if (ing == null)
+			    {
+				    return false;
+			    }
+
+			    int allowedAmount = 0;
+			    for (int r = 0; r < requiredIngredients.Length; r++)
+			    {
+				    IngredientRequirement req = requiredIngredients[r];
+				    if (req != null && req.Ingredient == ing)
+				    {
+					    allowedAmount += req.Amount;
+				    }
+			    }
+
+			    // Bahan tidak ada dalam resep ini -> tolak
+			    if (allowedAmount == 0)
+			    {
+				    return false;
+			    }
+
+			    int providedCount = 0;
+			    for (int j = 0; j < provided.Count; j++)
+			    {
+				    if (provided[j] == ing)
+				    {
+					    providedCount++;
+				    }
+			    }
+
+			    // Jumlah bahan ini melebihi kebutuhan resep -> tolak
+			    if (providedCount > allowedAmount)
+			    {
+				    return false;
+			    }
+		    }
+
+		    return true;
+	    }
 
         /// <summary>Human readable ingredient list, e.g. "Bahan Nasi Goreng + Bahan Telur".</summary>
         public string IngredientSummary

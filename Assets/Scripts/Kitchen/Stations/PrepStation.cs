@@ -1,214 +1,365 @@
 ﻿using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
-
 namespace IsometricMobile.Kitchen
 {
-    /// <summary>
-    /// Prep/assembly board. Raw single ingredients are added one by one; when the collected
-    /// ingredients exactly match a supported recipe, the player receives a prepared raw dish
-    /// that can be cooked at a wok. Taking back the last ingredient is always allowed.
-    /// </summary>
-    public class PrepStation : MonoBehaviour, IInteractable
-    {
-        [SerializeField] private RecipeDefinition[] supportedRecipes;
-        [SerializeField] private StationHighlightVisual highlightVisual;
-        [SerializeField] private CarryItemVisual contentsVisual;
+	/// <summary>
+	/// Prep/assembly board bergaya Overcooked/PlateUp:
+	/// - Meja kosong: bisa menaruh 1 masakan jadi ATAU 1 raw ingredient.
+	/// - Meja berisi bahan mentah: hanya bisa ditambah bahan lain jika membentuk subset resep valid.
+	/// - Meja berisi masakan jadi: tidak bisa ditumpuk item apa pun.
+	/// </summary>
+	public class PrepStation : MonoBehaviour, IInteractable
+	{
+		[SerializeField] private RecipeDefinition[] supportedRecipes;
+		[SerializeField] private StationHighlightVisual highlightVisual;
+		[SerializeField] private CarryItemVisual contentsVisual;
 
-        private readonly List<KitchenItemInstance> _addedItems = new List<KitchenItemInstance>();
-        private readonly List<IngredientDefinition> _ingredientBuffer = new List<IngredientDefinition>();
-        private MenuProgressionManager _menuProgression;
+		private readonly List<KitchenItemInstance> _addedItems = new List<KitchenItemInstance>();
+		private readonly List<IngredientDefinition> _ingredientBuffer = new List<IngredientDefinition>();
+		private KitchenItemInstance _placedDish;
+		private MenuProgressionManager _menuProgression;
+		
+		private CarryItemFloatingLabel _floatingLabel;
+		private readonly StringBuilder _labelBuilder = new StringBuilder();
 
-        private void Update()
-        {
-            for (int i = 0; i < _addedItems.Count; i++)
-            {
-                _addedItems[i]?.DecayFreshness(Time.deltaTime);
-            }
-        }
+		public bool HasAnyItem => _placedDish != null || _addedItems.Count > 0;
 
-        public void Configure(
-            RecipeDefinition[] recipes,
-            StationHighlightVisual highlight,
-            CarryItemVisual itemVisual)
-        {
-            supportedRecipes = recipes;
-            highlightVisual = highlight;
-            contentsVisual = itemVisual;
-            RefreshVisual();
-        }
+		private void Update()
+		{
+			float dt = Time.deltaTime;
 
-        public bool CanInteract(PlayerCarryInteractor player)
-        {
-            if (player == null)
-            {
-                return false;
-            }
+			if (_placedDish != null)
+			{
+				_placedDish.DecayFreshness(dt);
+			}
 
-            if (player.HasItem)
-            {
-                KitchenItemInstance held = player.HeldItem;
-                return held != null
-                    && held.State == KitchenItemState.Raw
-                    && held.Recipe == null
-                    && held.Ingredient != null;
-            }
+			for (int i = 0; i < _addedItems.Count; i++)
+			{
+				_addedItems[i]?.DecayFreshness(dt);
+			}
+			if (_floatingLabel == null)
+			{
+				_floatingLabel = CarryItemFloatingLabel.CreateForPrepStation(this);
+			}
+		}
 
-            return _addedItems.Count > 0;
-        }
+		public void Configure(
+			RecipeDefinition[] recipes,
+			StationHighlightVisual highlight,
+			CarryItemVisual itemVisual)
+		{
+			supportedRecipes = recipes;
+			highlightVisual = highlight;
+			contentsVisual = itemVisual;
+			RefreshVisual();
+		}
+		/// <summary>
+		/// Mengembalikan teks UI kecil untuk floating label di atas PrepStation:
+		/// - Jika ada masakan jadi: nama masakan + status (Matang / Gosong / %)
+		/// - Jika sedang meracik bahan: daftar bahan yang sudah masuk + rata-rata freshness
+		/// </summary>
+		public string GetFloatingLabelText()
+		{
+			if (_placedDish != null)
+			{
+				return CarryItemFloatingLabel.FormatSingleItem(_placedDish);
+			}
 
-        public string GetActionLabel(PlayerCarryInteractor player)
-        {
-            if (player != null && player.HasItem)
-            {
-                return $"TAMBAH\n{player.HeldItem.DisplayName}";
-            }
+			if (_addedItems.Count == 0)
+			{
+				return string.Empty;
+			}
 
-            if (TryFindMatchingRecipe(out RecipeDefinition recipe))
-            {
-                return $"AMBIL\n{recipe.DisplayName}";
-            }
+			_labelBuilder.Clear();
+			float totalFreshness = 0f;
 
-            if (_addedItems.Count > 0)
-            {
-                return $"AMBIL\n{_addedItems[_addedItems.Count - 1].DisplayName}";
-            }
+			for (int i = 0; i < _addedItems.Count; i++)
+			{
+				KitchenItemInstance item = _addedItems[i];
+				if (item == null)
+				{
+					continue;
+				}
 
-            return "RACIK";
-        }
+				if (_labelBuilder.Length > 0)
+				{
+					_labelBuilder.Append(" + ");
+				}
 
-        public void Interact(PlayerCarryInteractor player)
-        {
-            if (!CanInteract(player))
-            {
-                return;
-            }
+				_labelBuilder.Append(item.DisplayName);
+				totalFreshness += item.Freshness;
+			}
 
-            if (player.HasItem)
-            {
-                KitchenItemInstance item = player.TakeHeldItem();
-                if (item == null)
-                {
-                    return;
-                }
+			// Jika baru sebagian bahan masuk, beri penanda "+ ..." agar player tahu bisa ditambah bahan resep lain.
+			if (!TryFindMatchingRecipe(out _))
+			{
+				_labelBuilder.Append(" + ...");
+			}
 
-                _addedItems.Add(item);
+			int avgFreshness = Mathf.RoundToInt(totalFreshness / _addedItems.Count);
+			_labelBuilder.Append('\n').Append(avgFreshness).Append('%');
 
-                // Auto-complete as soon as a recipe matches so mobile play needs fewer taps.
-                if (TryFindMatchingRecipe(out RecipeDefinition recipe))
-                {
-                    KitchenItemInstance dish = CreateDish(recipe);
-                    if (player.TryGiveItem(dish))
-                    {
-                        _addedItems.Clear();
-                    }
-                }
-            }
-            else if (TryFindMatchingRecipe(out RecipeDefinition recipe))
-            {
-                KitchenItemInstance dish = CreateDish(recipe);
-                if (player.TryGiveItem(dish))
-                {
-                    _addedItems.Clear();
-                }
-            }
-            else
-            {
-                int lastIndex = _addedItems.Count - 1;
-                KitchenItemInstance item = _addedItems[lastIndex];
-                _addedItems.RemoveAt(lastIndex);
+			return _labelBuilder.ToString();
+		}
 
-                if (!player.TryGiveItem(item))
-                {
-                    _addedItems.Add(item);
-                }
-            }
+		public bool CanInteract(PlayerCarryInteractor player)
+		{
+			if (player == null)
+			{
+				return false;
+			}
 
-            RefreshVisual();
-        }
+			if (player.HasItem)
+			{
+				KitchenItemInstance held = player.HeldItem;
 
-        public void SetHighlighted(bool highlighted)
-        {
-            if (highlightVisual != null)
-            {
-                highlightVisual.SetHighlighted(highlighted);
-            }
-        }
+				// Tidak bisa menumpuk apa pun di atas masakan jadi.
+				if (_placedDish != null)
+				{
+					return false;
+				}
 
-        private bool TryFindMatchingRecipe(out RecipeDefinition recipe)
-        {
-            recipe = null;
-            if (_addedItems.Count == 0 || supportedRecipes == null)
-            {
-                return false;
-            }
+				// Meja kosong -> boleh taruh masakan jadi ATAU 1 bahan mentah apa saja.
+				if (_addedItems.Count == 0)
+				{
+					return IsPlaceableDish(held) || IsRawSingleIngredient(held);
+				}
 
-            _ingredientBuffer.Clear();
-            for (int i = 0; i < _addedItems.Count; i++)
-            {
-                _ingredientBuffer.Add(_addedItems[i].Ingredient);
-            }
+				// Meja sudah ada bahan mentah -> HANYA boleh tumpuk jika cocok jadi bagian resep valid.
+				return IsRawSingleIngredient(held) && CanCombineWith(held.Ingredient);
+			}
 
-            for (int i = 0; i < supportedRecipes.Length; i++)
-            {
-                RecipeDefinition candidate = supportedRecipes[i];
-                if (candidate != null && IsRecipeUnlocked(candidate) && candidate.Matches(_ingredientBuffer))
-                {
-                    recipe = candidate;
-                    return true;
-                }
-            }
+			return _placedDish != null || _addedItems.Count > 0;
+		}
 
-            return false;
-        }
+		public string GetActionLabel(PlayerCarryInteractor player)
+		{
+			if (player != null && player.HasItem)
+			{
+				if (_addedItems.Count == 0 && _placedDish == null)
+				{
+					return $"TARUH\n{player.HeldItem.DisplayName}";
+				}
 
-        private bool IsRecipeUnlocked(RecipeDefinition recipe)
-        {
-            if (_menuProgression == null)
-            {
-                _menuProgression = FindAnyObjectByType<MenuProgressionManager>();
-            }
+				return $"RACIK +\n{player.HeldItem.DisplayName}";
+			}
 
-            return _menuProgression == null || _menuProgression.IsUnlocked(recipe);
-        }
+			if (_placedDish != null)
+			{
+				return $"AMBIL\n{_placedDish.DisplayName}";
+			}
 
-        private KitchenItemInstance CreateDish(RecipeDefinition recipe)
-        {
-            _ingredientBuffer.Clear();
-            float totalFreshness = 0f;
+			if (TryFindMatchingRecipe(out RecipeDefinition recipe))
+			{
+				return $"AMBIL\n{recipe.DisplayName}";
+			}
 
-            for (int i = 0; i < _addedItems.Count; i++)
-            {
-                _ingredientBuffer.Add(_addedItems[i].Ingredient);
-                totalFreshness += _addedItems[i].Freshness;
-            }
+			if (_addedItems.Count > 0)
+			{
+				return $"AMBIL\n{_addedItems[_addedItems.Count - 1].DisplayName}";
+			}
 
-            float averageFreshness = _addedItems.Count > 0
-                ? totalFreshness / _addedItems.Count
-                : 100f;
+			return "RACIK";
+		}
 
-            return new KitchenItemInstance(recipe, _ingredientBuffer, averageFreshness);
-        }
+		public void Interact(PlayerCarryInteractor player)
+		{
+			if (!CanInteract(player))
+			{
+				return;
+			}
 
-        private void RefreshVisual()
-        {
-            if (contentsVisual == null)
-            {
-                return;
-            }
+			if (player.HasItem)
+			{
+				KitchenItemInstance item = player.TakeHeldItem();
+				if (item == null)
+				{
+					return;
+				}
 
-            KitchenItemInstance preview = null;
+				if (IsPlaceableDish(item))
+				{
+					_placedDish = item;
+					RefreshVisual();
+					return;
+				}
 
-            if (TryFindMatchingRecipe(out RecipeDefinition recipe))
-            {
-                preview = CreateDish(recipe);
-            }
-            else if (_addedItems.Count > 0)
-            {
-                preview = _addedItems[_addedItems.Count - 1];
-            }
+				_addedItems.Add(item);
 
-            contentsVisual.Refresh(preview);
-        }
-    }
+				// Otomatis jadi masakan mentah siap wok begitu semua bahan resep lengkap.
+				if (TryFindMatchingRecipe(out RecipeDefinition recipe))
+				{
+					KitchenItemInstance dish = CreateDish(recipe);
+					if (player.TryGiveItem(dish))
+					{
+						_addedItems.Clear();
+					}
+				}
+			}
+			else if (_placedDish != null)
+			{
+				KitchenItemInstance dishToGive = _placedDish;
+				_placedDish = null;
+
+				if (!player.TryGiveItem(dishToGive))
+				{
+					_placedDish = dishToGive;
+				}
+			}
+			else if (TryFindMatchingRecipe(out RecipeDefinition recipe))
+			{
+				KitchenItemInstance dish = CreateDish(recipe);
+				if (player.TryGiveItem(dish))
+				{
+					_addedItems.Clear();
+				}
+			}
+			else
+			{
+				int lastIndex = _addedItems.Count - 1;
+				KitchenItemInstance item = _addedItems[lastIndex];
+				_addedItems.RemoveAt(lastIndex);
+
+				if (!player.TryGiveItem(item))
+				{
+					_addedItems.Add(item);
+				}
+			}
+
+			RefreshVisual();
+		}
+
+		public void SetHighlighted(bool highlighted)
+		{
+			if (highlightVisual != null)
+			{
+				highlightVisual.SetHighlighted(highlighted);
+			}
+		}
+
+		private static bool IsRawSingleIngredient(KitchenItemInstance item)
+		{
+			return item != null
+				&& item.State == KitchenItemState.Raw
+				&& item.Recipe == null
+				&& item.Ingredient != null;
+		}
+
+		private static bool IsPlaceableDish(KitchenItemInstance item)
+		{
+			return item != null && item.Recipe != null;
+		}
+
+		/// <summary>
+		/// Mengecek apakah bahan baru + bahan yang sudah ada di meja masih bisa membentuk minimal 1 resep terbuka.
+		/// </summary>
+		private bool CanCombineWith(IngredientDefinition nextIngredient)
+		{
+			if (nextIngredient == null || supportedRecipes == null)
+			{
+				return false;
+			}
+
+			_ingredientBuffer.Clear();
+			for (int i = 0; i < _addedItems.Count; i++)
+			{
+				_ingredientBuffer.Add(_addedItems[i].Ingredient);
+			}
+			_ingredientBuffer.Add(nextIngredient);
+
+			for (int i = 0; i < supportedRecipes.Length; i++)
+			{
+				RecipeDefinition candidate = supportedRecipes[i];
+				if (candidate != null && IsRecipeUnlocked(candidate) && candidate.IsPartialMatch(_ingredientBuffer))
+				{
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		private bool TryFindMatchingRecipe(out RecipeDefinition recipe)
+		{
+			recipe = null;
+			if (_placedDish != null || _addedItems.Count == 0 || supportedRecipes == null)
+			{
+				return false;
+			}
+
+			_ingredientBuffer.Clear();
+			for (int i = 0; i < _addedItems.Count; i++)
+			{
+				_ingredientBuffer.Add(_addedItems[i].Ingredient);
+			}
+
+			for (int i = 0; i < supportedRecipes.Length; i++)
+			{
+				RecipeDefinition candidate = supportedRecipes[i];
+				if (candidate != null && IsRecipeUnlocked(candidate) && candidate.Matches(_ingredientBuffer))
+				{
+					recipe = candidate;
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		private bool IsRecipeUnlocked(RecipeDefinition recipe)
+		{
+			if (_menuProgression == null)
+			{
+				_menuProgression = FindAnyObjectByType<MenuProgressionManager>();
+			}
+
+			return _menuProgression == null || _menuProgression.IsUnlocked(recipe);
+		}
+
+		private KitchenItemInstance CreateDish(RecipeDefinition recipe)
+		{
+			_ingredientBuffer.Clear();
+			float totalFreshness = 0f;
+
+			for (int i = 0; i < _addedItems.Count; i++)
+			{
+				_ingredientBuffer.Add(_addedItems[i].Ingredient);
+				totalFreshness += _addedItems[i].Freshness;
+			}
+
+			float averageFreshness = _addedItems.Count > 0
+				? totalFreshness / _addedItems.Count
+				: 100f;
+
+			return new KitchenItemInstance(recipe, _ingredientBuffer, averageFreshness);
+		}
+
+		private void RefreshVisual()
+		{
+			_floatingLabel?.ForceRefresh();
+
+			if (contentsVisual == null)
+			{
+				return;
+			}
+
+			KitchenItemInstance preview = null;
+
+			if (_placedDish != null)
+			{
+				preview = _placedDish;
+			}
+			else if (TryFindMatchingRecipe(out RecipeDefinition recipe))
+			{
+				preview = CreateDish(recipe);
+			}
+			else if (_addedItems.Count > 0)
+			{
+				preview = _addedItems[_addedItems.Count - 1];
+			}
+
+			contentsVisual.Refresh(preview);
+		}
+	}
 }
-
