@@ -21,6 +21,12 @@ namespace IsometricMobile.Kitchen
 		[Tooltip("Opsional: objek tambahan yang baru aktif di level tertinggi (misal tungku ke-2 saat Kompor Lv 3).")]
 		[SerializeField] private GameObject[] extraObjectsAtMaxLevel;
 
+		[Header("Opsional: Geser Wajan & Collider Kiri saat Kompor Lv 3")]
+		[SerializeField] private Transform[] leftBurnerParts; // Drag WokPan & ItemDisplay milik WokStation_1
+		[SerializeField] private BoxCollider primaryCollider; // Drag BoxCollider milik WokStation_1
+		[SerializeField] private float lv3LeftOffsetX = -0.42f;
+		[SerializeField] private float lv3ColliderWidthX = 0.75f;
+
 		private MenuProgressionManager _menu;
 		private RiceCookerStation _riceCooker;
 		private KitchenStockManager _stock;
@@ -90,6 +96,7 @@ namespace IsometricMobile.Kitchen
 			int level = GetCurrentLevel();
 			int maxLevel = levelModels != null && levelModels.Length > 0 ? levelModels.Length : 1;
 			int activeIndex = Mathf.Clamp(level - 1, 0, maxLevel - 1);
+			bool isMaxLevel = level >= maxLevel;
 
 			if (levelModels != null)
 			{
@@ -104,13 +111,40 @@ namespace IsometricMobile.Kitchen
 
 			if (extraObjectsAtMaxLevel != null)
 			{
-				bool isMax = level >= maxLevel;
 				for (int i = 0; i < extraObjectsAtMaxLevel.Length; i++)
 				{
 					if (extraObjectsAtMaxLevel[i] != null)
 					{
-						extraObjectsAtMaxLevel[i].SetActive(isMax);
+						extraObjectsAtMaxLevel[i].SetActive(isMaxLevel);
 					}
+				}
+			}
+
+			if (leftBurnerParts != null)
+			{
+				float targetX = isMaxLevel ? lv3LeftOffsetX : 0f;
+				for (int i = 0; i < leftBurnerParts.Length; i++)
+				{
+					if (leftBurnerParts[i] != null)
+					{
+						Vector3 p = leftBurnerParts[i].localPosition;
+						p.x = targetX;
+						leftBurnerParts[i].localPosition = p;
+					}
+				}
+			}
+
+			if (primaryCollider != null)
+			{
+				Vector3 c = primaryCollider.center;
+				c.x = isMaxLevel ? lv3LeftOffsetX : 0f;
+				primaryCollider.center = c;
+
+				if (isMaxLevel)
+				{
+					Vector3 s = primaryCollider.size;
+					s.x = lv3ColliderWidthX;
+					primaryCollider.size = s;
 				}
 			}
 		}

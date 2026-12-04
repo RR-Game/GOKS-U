@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Events;
@@ -8,7 +9,8 @@ namespace IsometricMobile.Kitchen
 {
 	/// <summary>
 	/// UI Smartphone modular untuk Android.
-	/// Memiliki tombol buka HP di HUD dan tab bawah (TOKO, STAT, BANK).
+	/// Memiliki tombol buka HP di HUD, tab bawah (TOKO, STAT, BANK),
+	/// cek stok Chiller/Pantry, dan upgrade 4 gear dengan validasi ruang KitchenGridManager.
 	/// </summary>
 	public class SmartphoneUI : MonoBehaviour
 	{
@@ -158,16 +160,35 @@ namespace IsometricMobile.Kitchen
 			l2.fontSize = 19;
 			btnStok.onClick.AddListener(() => SwitchTokoSub(TokoSubTab.Stok));
 
-			// Container Upgrade (4 Gear: Kompor, Rice Cooker, Chiller, Pantry)
+			// Container Upgrade (4 Gear: Kompor, Rice Cooker, Chiller, Pantry) dengan cek ruang grid
 			RectTransform upg = RuntimeUiFactory.CreateRect(page, "UpgradeContainer");
 			upg.anchorMin = Vector2.zero; upg.anchorMax = Vector2.one;
 			upg.offsetMin = Vector2.zero; upg.offsetMax = new Vector2(0f, -60f);
 			_upgradeContainer = upg.gameObject;
 
-			_stoveRow   = CreateUpgradeRow(upg, "StoveRow",   0f,    new Color(0.92f, 0.56f, 0.18f), () => { _menu?.TryUpgrade(); Refresh(); });
-			_cookerRow  = CreateUpgradeRow(upg, "CookerRow",  -126f, new Color(0.22f, 0.68f, 0.85f), () => { _riceCooker?.TryUpgrade(_queue); Refresh(); });
-			_chillerRow = CreateUpgradeRow(upg, "ChillerRow", -252f, new Color(0.20f, 0.72f, 0.62f), () => { _stock?.TryUpgradeContainer("chiller", _queue); Refresh(); });
-			_pantryRow  = CreateUpgradeRow(upg, "PantryRow",  -378f, new Color(0.62f, 0.48f, 0.30f), () => { _stock?.TryUpgradeContainer("pantry", _queue); Refresh(); });
+			_stoveRow = CreateUpgradeRow(upg, "StoveRow", 0f, new Color(0.92f, 0.56f, 0.18f),
+			() => TryUpgradeWithGridCheck(
+				EquipmentVisualSource.Stove,
+				_menu != null ? _menu.StoveLevel + 1 : 1,
+				() => _menu != null && _menu.TryUpgrade()));
+
+			_cookerRow = CreateUpgradeRow(upg, "CookerRow", -126f, new Color(0.22f, 0.68f, 0.85f),
+			() => TryUpgradeWithGridCheck(
+				EquipmentVisualSource.RiceCooker,
+				_riceCooker != null ? _riceCooker.CookerLevel + 1 : 1,
+				() => _riceCooker != null && _riceCooker.TryUpgrade(_queue)));
+
+			_chillerRow = CreateUpgradeRow(upg, "ChillerRow", -252f, new Color(0.20f, 0.72f, 0.62f),
+			() => TryUpgradeWithGridCheck(
+				EquipmentVisualSource.Chiller,
+				_stock != null ? _stock.GetLevel("chiller") + 1 : 1,
+				() => _stock != null && _stock.TryUpgradeContainer("chiller", _queue)));
+
+			_pantryRow = CreateUpgradeRow(upg, "PantryRow", -378f, new Color(0.62f, 0.48f, 0.30f),
+			() => TryUpgradeWithGridCheck(
+				EquipmentVisualSource.Pantry,
+				_stock != null ? _stock.GetLevel("pantry") + 1 : 1,
+				() => _stock != null && _stock.TryUpgradeContainer("pantry", _queue)));
 
 			// Container Cek Stok Barang (Chiller & Pantry)
 			RectTransform stk = RuntimeUiFactory.CreateRect(page, "StokContainer");
@@ -260,6 +281,44 @@ namespace IsometricMobile.Kitchen
 			if (_queue != null) _queue.OnStatsChanged -= Refresh;
 			if (_riceCooker != null) _riceCooker.OnCookerChanged -= Refresh;
 			if (_stock != null) _stock.OnStockChanged -= Refresh;
+		}
+
+		private void TryUpgradeWithGridCheck(
+			EquipmentVisualSource source,
+			int nextLevel,
+			Func<bool> executeUpgrade)
+		{
+			KitchenGridManager grid = FindAnyObjectByType<KitchenGridManager>();
+			PlaceableEquipment eq = FindPlaceableBySource(source);
+
+			// Cek ruang grid terlebih dahulu sebelum uang dipotong & level naik
+			if (grid != null && eq != null && !grid.CanExpandForUpgrade(eq, nextLevel))
+			{
+				_phoneOverlay.SetActive(false);
+				KitchenEditModeController.Instance?.NotifyInsufficientSpaceAndEdit(eq);
+				return;
+			}
+
+			// Jika ruang cukup, jalankan upgrade lalu perbarui tile grid & BoxCollider
+			if (executeUpgrade != null && executeUpgrade())
+			{
+				eq?.RefreshAfterUpgrade();
+				Refresh();
+			}
+		}
+
+		private static PlaceableEquipment FindPlaceableBySource(EquipmentVisualSource source)
+		{
+			PlaceableEquipment[] all = FindObjectsByType<PlaceableEquipment>(FindObjectsSortMode.None);
+			for (int i = 0; i < all.Length; i++)
+			{
+				if (all[i] != null && all[i].EquipmentSource == source)
+				{
+					return all[i];
+				}
+			}
+
+			return null;
 		}
 
 		private void Refresh()

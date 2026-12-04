@@ -73,6 +73,10 @@ namespace IsometricMobile.Kitchen
 	        {
 		        KitchenDebugMenuUI.Create(canvas.transform);
 	        }
+	        if (FindAnyObjectByType<KitchenEditModeController>() == null)
+	        {
+		        KitchenEditModeController.Create(canvas.transform);
+	        }
 	        
             MenuProgressionManager menuProgression = FindAnyObjectByType<MenuProgressionManager>();
             if (menuProgression == null && queueManager != null)

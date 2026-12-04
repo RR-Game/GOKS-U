@@ -213,6 +213,7 @@ GameObject:
   - component: {fileID: 323976484711623498}
   - component: {fileID: 1711604684035482092}
   - component: {fileID: 3471772448290308433}
+  - component: {fileID: 2220100122440705930}
   m_Layer: 0
   m_Name: PrepBoard
   m_TagString: Untagged
@@ -276,6 +277,27 @@ MonoBehaviour:
   - {fileID: 11400000, guid: ae06cc643d52339459ae58c455ab8228, type: 2}
   highlightVisual: {fileID: 1711604684035482092}
   contentsVisual: {fileID: 7288529375221762023}
+--- !u!114 &2220100122440705930
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2461352676049339412}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f40a1a2fd2ba0d48a922bdd7d9ed330, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.PlaceableEquipment
+  displayName: Alat Dapur
+  equipmentSource: 2
+  footprintPerLevel:
+  - {x: 1, y: 1}
+  - {x: 1, y: 1}
+  - {x: 2, y: 1}
+  autoSnapOnStart: 1
+  mainCollider: {fileID: 3806888014146877223}
+  colliderHeight: 1.2
 --- !u!1 &3209618488080662000
 GameObject:
   m_ObjectHideFlags: 0
