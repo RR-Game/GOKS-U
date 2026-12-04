@@ -235,17 +235,34 @@ namespace IsometricMobile.Kitchen
             GameObject go = new GameObject($"Customer_{ServedCount + LostCount + _queue.Count + 1}");
             go.transform.position = spawnPoint != null ? spawnPoint.position : Vector3.zero;
 
-            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = "Body";
-            body.transform.SetParent(go.transform, false);
-            body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
-            body.transform.localScale = new Vector3(0.75f, 0.9f, 0.75f);
-            if (customerBodyMaterial != null)
-            {
-                body.GetComponent<Renderer>().sharedMaterial = customerBodyMaterial;
-            }
-            Destroy(body.GetComponent<Collider>());
+	        GameObject visualPrefab = PickRandomNpcPrefab();
+	        if (visualPrefab != null)
+	        {
+		        GameObject body = Instantiate(visualPrefab, go.transform);
+		        body.name = "Body";
+		        body.transform.localPosition = Vector3.zero;
+		        body.transform.localRotation = Quaternion.identity;
 
+		        // Matikan collider pada model NPC agar tidak saling tabrak dengan player/NPC lain
+		        Collider[] cols = body.GetComponentsInChildren<Collider>(true);
+		        for (int i = 0; i < cols.Length; i++)
+		        {
+			        cols[i].enabled = false;
+		        }
+	        }
+	        else
+	        {
+		        GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+		        body.name = "Body";
+		        body.transform.SetParent(go.transform, false);
+		        body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+		        body.transform.localScale = new Vector3(0.75f, 0.9f, 0.75f);
+		        if (customerBodyMaterial != null)
+		        {
+			        body.GetComponent<Renderer>().sharedMaterial = customerBodyMaterial;
+		        }
+		        Destroy(body.GetComponent<Collider>());
+	        }
             CreateCustomerOverheadUI(go.transform, out Transform canvasTransform, out Text label, out Image badge, out Image patienceBar);
 
             CustomerAgent agent = go.AddComponent<CustomerAgent>();
@@ -254,6 +271,26 @@ namespace IsometricMobile.Kitchen
             _queue.Add(agent);
             OnStatsChanged?.Invoke();
         }
+        
+	    private GameObject PickRandomNpcPrefab()
+	    {
+		    if (npcVisualPrefabs == null || npcVisualPrefabs.Length == 0)
+		    {
+			    return null;
+		    }
+
+		    int start = UnityEngine.Random.Range(0, npcVisualPrefabs.Length);
+		    for (int i = 0; i < npcVisualPrefabs.Length; i++)
+		    {
+			    GameObject candidate = npcVisualPrefabs[(start + i) % npcVisualPrefabs.Length];
+			    if (candidate != null)
+			    {
+				    return candidate;
+			    }
+		    }
+
+		    return null;
+	    }
 
         private void CreateCustomerOverheadUI(
             Transform parent,
