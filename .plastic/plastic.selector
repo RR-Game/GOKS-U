@@ -1,4 +1,3 @@
 repository "Perintis@local"
   path "/"
-    br "/main"
-    co "/main"
+    smartbranch "/main" changeset "5"

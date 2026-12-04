@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.RecipeDefinition
   recipeId: nasi_ayam
   displayName: Nasi Ayam
-  requiredIngredient: {fileID: 11400000, guid: 9ff7ea1d843a3b54ba8986eeea7cb0cf, type: 2}
+  requiredIngredient: {fileID: 11400000, guid: 41d49f02b8e99954f88f1a60e761a05c, type: 2}
   requiredIngredients:
-  - ingredient: {fileID: 11400000, guid: 9ff7ea1d843a3b54ba8986eeea7cb0cf, type: 2}
+  - ingredient: {fileID: 11400000, guid: 41d49f02b8e99954f88f1a60e761a05c, type: 2}
     amount: 1
   - ingredient: {fileID: 11400000, guid: 27646f8b2635b0643a1f86a3a14db998, type: 2}
     amount: 1
