@@ -1228,6 +1228,8 @@ MonoBehaviour:
   visualRoot: {fileID: 2116509031}
   itemRenderer: {fileID: 991369702}
   plateVisual: {fileID: 1784711842}
+  modelLocalOffset: {x: 0, y: 0, z: 0}
+  modelLocalScale: {x: 1, y: 1, z: 1}
 --- !u!4 &173325295
 Transform:
   m_ObjectHideFlags: 0
@@ -1762,6 +1764,8 @@ MonoBehaviour:
   visualRoot: {fileID: 884589333}
   itemRenderer: {fileID: 1032734578}
   plateVisual: {fileID: 1643498108}
+  modelLocalOffset: {x: 0, y: 0, z: 0}
+  modelLocalScale: {x: 1, y: 1, z: 1}
 --- !u!1 &299079801
 GameObject:
   m_ObjectHideFlags: 0
@@ -1922,6 +1926,8 @@ MonoBehaviour:
   visualRoot: {fileID: 197919684}
   itemRenderer: {fileID: 1429000841}
   plateVisual: {fileID: 0}
+  modelLocalOffset: {x: 0, y: 0, z: 0}
+  modelLocalScale: {x: 1, y: 1, z: 1}
 --- !u!1 &315713203
 GameObject:
   m_ObjectHideFlags: 0
@@ -4217,7 +4223,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &692051455
 Transform:
   m_ObjectHideFlags: 0
@@ -4227,9 +4233,9 @@ Transform:
   m_GameObject: {fileID: 692051454}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_LocalPosition: {x: 0, y: -0.335, z: 0}
+  m_LocalScale: {x: 0.5, y: 0.5, z: 0.5}
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 728375343}
   - {fileID: 452313191}
@@ -4283,6 +4289,8 @@ MonoBehaviour:
   visualRoot: {fileID: 1082204352}
   itemRenderer: {fileID: 663560489}
   plateVisual: {fileID: 90322037}
+  modelLocalOffset: {x: 0, y: 0, z: 0}
+  modelLocalScale: {x: 1, y: 1, z: 1}
 --- !u!1001 &706241965
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5152,6 +5160,8 @@ MonoBehaviour:
   visualRoot: {fileID: 692051454}
   itemRenderer: {fileID: 452313192}
   plateVisual: {fileID: 728375342}
+  modelLocalOffset: {x: 0, y: 0, z: 0}
+  modelLocalScale: {x: 1, y: 1, z: 1}
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -12325,8 +12335,8 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_LocalScale: {x: 2, y: 2, z: 2}
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 1784711845}
   - {fileID: 991369700}

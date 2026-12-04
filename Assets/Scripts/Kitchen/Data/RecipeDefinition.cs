@@ -27,7 +27,16 @@ namespace IsometricMobile.Kitchen
 
         [Header("Menu Progression")]
         [SerializeField] private bool unlockedAtStart;
-        [SerializeField, Min(1)] private int requiredStoveLevel = 1;
+	    [SerializeField, Min(1)] private int requiredStoveLevel = 1;
+        
+	    [Header("3D Visual (Opsional)")]
+	    [SerializeField] private GameObject rawDishPrefab;     // Saat baru diracik (Raw)
+	    [SerializeField] private GameObject cookedDishPrefab;  // Saat sudah matang (misal Plate_NasiGoreng / Plate_MieGoreng)
+	    [SerializeField] private GameObject burnedDishPrefab;  // Opsional saat gosong
+
+	    public GameObject RawDishPrefab => rawDishPrefab;
+	    public GameObject CookedDishPrefab => cookedDishPrefab;
+	    public GameObject BurnedDishPrefab => burnedDishPrefab;
 
         public string RecipeId => recipeId;
         public string DisplayName => displayName;

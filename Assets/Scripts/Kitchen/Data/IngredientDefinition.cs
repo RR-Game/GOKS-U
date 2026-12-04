@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace IsometricMobile.Kitchen
 {
@@ -18,7 +18,11 @@ namespace IsometricMobile.Kitchen
         public string DisplayName => displayName;
         public Color VisualColor => visualColor;
         public float MaxFreshness => maxFreshness;
-        public float BaseDecayPerSecond => baseDecayPerSecond;
+	    public float BaseDecayPerSecond => baseDecayPerSecond;
+	    [Header("3D Visual (Opsional)")]
+	    [SerializeField] private GameObject itemPrefab;
+
+	    public GameObject ItemPrefab => itemPrefab;
 
         /// <summary>Configures fields programmatically for editor setup tools.</summary>
         public void Configure(string id, string label, Color color, float decayPerSec = 0.25f)

@@ -17,3 +17,4 @@ MonoBehaviour:
   visualColor: {r: 0.98, g: 0.9, b: 0.55, a: 1}
   maxFreshness: 100
   baseDecayPerSecond: 0.25
+  itemPrefab: {fileID: 6222138311870549298, guid: 388c9df2db20bc846a1339a416c6d268, type: 3}
