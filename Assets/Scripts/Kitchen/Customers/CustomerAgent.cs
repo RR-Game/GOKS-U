@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -12,7 +12,7 @@ namespace IsometricMobile.Kitchen
         Eating,
         Leaving
     }
-
+	
     /// <summary>
     /// Customer state machine: queues at cashier, requests a recipe, waits with patience,
     /// picks up dish at counter, sits at a DiningTable to eat, and leaves.
@@ -42,7 +42,31 @@ namespace IsometricMobile.Kitchen
 
         public RecipeDefinition RequestedRecipe { get; private set; }
         public CustomerState State { get; private set; }
-        public bool IsAtQueueDestination => State == CustomerState.WaitingInQueue;
+	    public bool IsAtQueueDestination => State == CustomerState.WaitingInQueue;
+        
+	    private Animator _animator;
+	    private static readonly int IsWalkingHash  = Animator.StringToHash("IsWalking");
+	    private static readonly int IsCarryingHash = Animator.StringToHash("IsCarrying");
+	    private static readonly int IsSittingHash  = Animator.StringToHash("IsSitting");
+
+	    private void UpdateAnimatorState()
+	    {
+		    if (_animator == null)
+		    {
+			    _animator = GetComponentInChildren<Animator>();
+			    if (_animator == null) return;
+		    }
+
+		    bool isWalking  = State == CustomerState.WalkingToQueue
+			    || State == CustomerState.WalkingToSeat
+			    || State == CustomerState.Leaving;
+		    bool isCarrying = State == CustomerState.WalkingToSeat;
+		    bool isSitting  = State == CustomerState.Eating;
+
+		    _animator.SetBool(IsWalkingHash,  isWalking);
+		    _animator.SetBool(IsCarryingHash, isCarrying);
+		    _animator.SetBool(IsSittingHash,  isSitting);
+	    }
 
         public float PatienceRatio =>
             _effectiveMaxPatience > 0f

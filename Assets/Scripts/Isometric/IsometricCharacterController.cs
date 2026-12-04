@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using IsometricMobile.Kitchen;
+using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -30,9 +31,33 @@ namespace IsometricMobile
 
 		[Header("Animation")]
 		[SerializeField] private string isWalkingParam = "IsWalking";
+		[SerializeField] private string isCarryingParam = "IsCarrying";
+		[SerializeField] private string isCookingParam = "IsCooking";
 		[SerializeField] private string speedParam = "Speed";
 		[SerializeField, Range(0.01f, 0.5f)] private float walkThreshold = 0.08f;
 		[SerializeField, Min(0f)] private float animDampTime = 0.08f;
+
+		private PlayerCarryInteractor _carryInteractor;
+		private int _isCarryingHash;
+		private int _isCookingHash;
+		private bool _hasIsCarryingParam;
+		private bool _hasIsCookingParam;
+		private Transform _cookingLookTarget;
+
+		/// <summary>True saat player sedang memasak di kompor dan geraknya dikunci.</summary>
+		public bool IsCooking { get; private set; }
+
+		/// <summary>Dipanggil oleh WokCookingStation untuk mengunci/melepas gerak player saat memasak.</summary>
+		public void SetCookingLock(bool cooking, Transform lookTarget = null)
+		{
+			IsCooking = cooking;
+			_cookingLookTarget = cooking ? lookTarget : null;
+
+			if (cooking)
+			{
+				_horizontalVelocity = Vector3.zero;
+			}
+		}
 
 		private CharacterController _controller;
 		private Vector3 _horizontalVelocity;
@@ -55,7 +80,7 @@ namespace IsometricMobile
 		private void Awake()
 		{
 			_controller = GetComponent<CharacterController>();
-
+			_carryInteractor = GetComponent<PlayerCarryInteractor>();
 			if (cameraTransform == null && Camera.main != null)
 			{
 				cameraTransform = Camera.main.transform;
@@ -73,6 +98,22 @@ namespace IsometricMobile
 		{
 			float dt = Time.deltaTime;
 
+			if (IsCooking)
+			{
+				_horizontalVelocity = Vector3.zero;
+				UpdateVerticalMovement(dt);
+
+				if (_cookingLookTarget != null)
+				{
+					Vector3 toStove = _cookingLookTarget.position - transform.position;
+					RotateTowardDirection(toStove, dt);
+				}
+
+				_controller.Move(Vector3.up * _verticalVelocity * dt);
+				UpdateAnimation(dt);
+				return;
+			}
+
 			Vector2 rawInput = ReadCombinedInput();
 			HandleEditorActionShortcuts();
 
@@ -87,7 +128,6 @@ namespace IsometricMobile
 
 			UpdateAnimation(dt);
 		}
-
 		/// <summary>Assigns scene references programmatically (used by editor setup tools).</summary>
 		public void ConfigureReferences(MobileVirtualJoystick joystick, Transform camTransform)
 		{
@@ -107,8 +147,13 @@ namespace IsometricMobile
 		private void CacheAnimatorParameters()
 		{
 			_isWalkingHash = Animator.StringToHash(isWalkingParam);
+			_isCarryingHash = Animator.StringToHash(isCarryingParam);
+			_isCookingHash = Animator.StringToHash(isCookingParam);
 			_speedHash = Animator.StringToHash(speedParam);
+
 			_hasIsWalkingParam = false;
+			_hasIsCarryingParam = false;
+			_hasIsCookingParam = false;
 			_hasSpeedParam = false;
 
 			if (animator == null || animator.runtimeAnimatorController == null)
@@ -119,13 +164,13 @@ namespace IsometricMobile
 			foreach (AnimatorControllerParameter param in animator.parameters)
 			{
 				if (param.nameHash == _isWalkingHash && param.type == AnimatorControllerParameterType.Bool)
-				{
 					_hasIsWalkingParam = true;
-				}
+				else if (param.nameHash == _isCarryingHash && param.type == AnimatorControllerParameterType.Bool)
+					_hasIsCarryingParam = true;
+				else if (param.nameHash == _isCookingHash && param.type == AnimatorControllerParameterType.Bool)
+					_hasIsCookingParam = true;
 				else if (param.nameHash == _speedHash && param.type == AnimatorControllerParameterType.Float)
-				{
 					_hasSpeedParam = true;
-				}
 			}
 		}
 
@@ -136,18 +181,14 @@ namespace IsometricMobile
 				return;
 			}
 
-			float speed = NormalizedSpeed;
-			bool isWalking = speed > walkThreshold;
+			float speed = IsCooking ? 0f : NormalizedSpeed;
+			bool isWalking = !IsCooking && speed > walkThreshold;
+			bool isCarrying = !IsCooking && _carryInteractor != null && _carryInteractor.HasItem;
 
-			if (_hasIsWalkingParam)
-			{
-				animator.SetBool(_isWalkingHash, isWalking);
-			}
-
-			if (_hasSpeedParam)
-			{
-				animator.SetFloat(_speedHash, speed, animDampTime, dt);
-			}
+			if (_hasIsWalkingParam) animator.SetBool(_isWalkingHash, isWalking);
+			if (_hasIsCarryingParam) animator.SetBool(_isCarryingHash, isCarrying);
+			if (_hasIsCookingParam) animator.SetBool(_isCookingHash, IsCooking);
+			if (_hasSpeedParam) animator.SetFloat(_speedHash, speed, animDampTime, dt);
 		}
 
 		private Vector2 ReadCombinedInput()

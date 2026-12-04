@@ -18,7 +18,9 @@ namespace IsometricMobile.Kitchen
         [SerializeField] private DiningTable[] diningTables;
         [SerializeField, Min(1f)] private float spawnInterval = 6f;
         [SerializeField] private Material customerBodyMaterial;
-        [SerializeField] private Font uiFont;
+	    [SerializeField] private Font uiFont;
+	    [Header("NPC Skins (Opsional)")]
+	    [SerializeField] private GameObject[] npcVisualPrefabs; // Drag prefab NPC_Karyawan, NPC_Ojol, NPC_MbaKasual
 
         private readonly List<CustomerAgent> _queue = new List<CustomerAgent>();
         private static Sprite _cachedWhiteSprite;

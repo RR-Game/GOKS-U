@@ -27,5 +27,6 @@ MonoBehaviour:
   unlockedAtStart: 0
   requiredStoveLevel: 2
   rawDishPrefab: {fileID: 7784620124026020420, guid: ff3bdeed3deb32648b117f8399c73d8d, type: 3}
+  wokDishPrefab: {fileID: 1582854090431525118, guid: f7e3f6bbe3b52454eafa01111f61480e, type: 3}
   cookedDishPrefab: {fileID: 7784620124026020420, guid: ff3bdeed3deb32648b117f8399c73d8d, type: 3}
   burnedDishPrefab: {fileID: 589501524064125762, guid: 5092792d8b74c7d428870bb96ba8a13a, type: 3}
