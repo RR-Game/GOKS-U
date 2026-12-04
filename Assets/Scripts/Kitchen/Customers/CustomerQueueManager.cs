@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -185,8 +185,7 @@ namespace IsometricMobile.Kitchen
             _queue.RemoveAt(0);
 
             // Freshness affects a small tip/quality bonus while keeping base sell price readable.
-            float freshnessMultiplier = Mathf.Lerp(0.8f, 1.1f, dish.Freshness / 100f);
-            int earned = Mathf.RoundToInt(dish.Recipe.SellPrice * freshnessMultiplier / 100f) * 100;
+	        int earned = dish.Recipe.SellPrice;
 
             Money += earned;
             ServedCount++;

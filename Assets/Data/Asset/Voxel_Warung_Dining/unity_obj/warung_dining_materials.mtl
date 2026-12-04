@@ -1,0 +1,73 @@
+# Voxel Warung Dining Table & Chairs Materials
+
+newmtl WoodWarm
+Ka 0.6980 0.4784 0.2824
+Kd 0.6980 0.4784 0.2824
+Ks 0.1400 0.1400 0.1400
+Ns 28.0000
+d 1.0000
+illum 2
+
+newmtl WoodLight
+Ka 0.7765 0.5647 0.3529
+Kd 0.7765 0.5647 0.3529
+Ks 0.1400 0.1400 0.1400
+Ns 28.0000
+d 1.0000
+illum 2
+
+newmtl WoodDark
+Ka 0.5020 0.3216 0.1804
+Kd 0.5020 0.3216 0.1804
+Ks 0.1400 0.1400 0.1400
+Ns 28.0000
+d 1.0000
+illum 2
+
+newmtl RubberFoot
+Ka 0.1804 0.1961 0.2196
+Kd 0.1804 0.1961 0.2196
+Ks 0.1400 0.1400 0.1400
+Ns 28.0000
+d 1.0000
+illum 2
+
+newmtl PlasticBlue
+Ka 0.1725 0.4392 0.8078
+Kd 0.1725 0.4392 0.8078
+Ks 0.1400 0.1400 0.1400
+Ns 28.0000
+d 1.0000
+illum 2
+
+newmtl PlasticBlueLt
+Ka 0.2824 0.5490 0.8941
+Kd 0.2824 0.5490 0.8941
+Ks 0.1400 0.1400 0.1400
+Ns 28.0000
+d 1.0000
+illum 2
+
+newmtl PlasticBlueDk
+Ka 0.1176 0.3294 0.6510
+Kd 0.1176 0.3294 0.6510
+Ks 0.1400 0.1400 0.1400
+Ns 28.0000
+d 1.0000
+illum 2
+
+newmtl TableTrim
+Ka 0.9176 0.9255 0.9333
+Kd 0.9176 0.9255 0.9333
+Ks 0.1400 0.1400 0.1400
+Ns 28.0000
+d 1.0000
+illum 2
+
+newmtl ClothRed
+Ka 0.8392 0.2667 0.2431
+Kd 0.8392 0.2667 0.2431
+Ks 0.1400 0.1400 0.1400
+Ns 28.0000
+d 1.0000
+illum 2

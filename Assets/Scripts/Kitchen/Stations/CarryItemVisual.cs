@@ -17,6 +17,10 @@ namespace IsometricMobile.Kitchen
 		[SerializeField] private GameObject plateVisual;
 		[SerializeField] private Vector3 modelLocalOffset = Vector3.zero;
 		[SerializeField] private Vector3 modelLocalScale = Vector3.one;
+		
+		// Tambahkan di deklarasi field CarryItemVisual:
+		[Tooltip("Centang khusus pada ItemDisplay milik WokCookingStation agar menampilkan model tanpa piring.")]
+		[SerializeField] private bool useWokVisual;
 
 		private MaterialPropertyBlock _propBlock;
 		private GameObject _currentPrefabSource;
@@ -97,20 +101,31 @@ namespace IsometricMobile.Kitchen
 			}
 		}
 
-		private static GameObject ResolvePrefab(KitchenItemInstance item)
+		private GameObject ResolvePrefab(KitchenItemInstance item)
 		{
 			if (item == null) return null;
 
 			if (item.Recipe != null)
 			{
-				if (item.State == KitchenItemState.Cooked) return item.Recipe.CookedDishPrefab;
-				if (item.State == KitchenItemState.Burned) return item.Recipe.BurnedDishPrefab;
-				return item.Recipe.RawDishPrefab;
+				if (item.State == KitchenItemState.Burned)
+				{
+					return item.Recipe.BurnedDishPrefab;
+				}
+
+				// Jika visual ini milik WokCookingStation, tampilkan model tanpa piring (Raw & Cooked di atas wok)
+				if (useWokVisual && item.Recipe.WokDishPrefab != null)
+				{
+					return item.Recipe.WokDishPrefab;
+				}
+
+				return item.State == KitchenItemState.Cooked
+					? item.Recipe.CookedDishPrefab
+					: item.Recipe.RawDishPrefab;
 			}
 
 			return item.Ingredient != null ? item.Ingredient.ItemPrefab : null;
 		}
-
+		
 		private void ShowModelPrefab(GameObject prefab)
 		{
 			if (_currentPrefabSource != prefab || _spawnedModel == null)

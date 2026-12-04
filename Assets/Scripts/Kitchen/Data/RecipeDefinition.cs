@@ -31,10 +31,12 @@ namespace IsometricMobile.Kitchen
         
 	    [Header("3D Visual (Opsional)")]
 	    [SerializeField] private GameObject rawDishPrefab;     // Saat baru diracik (Raw)
-	    [SerializeField] private GameObject cookedDishPrefab;  // Saat sudah matang (misal Plate_NasiGoreng / Plate_MieGoreng)
-	    [SerializeField] private GameObject burnedDishPrefab;  // Opsional saat gosong
+	    [SerializeField] private GameObject wokDishPrefab;     // Tanpa piring saat berada di atas kompor/wok
+	    [SerializeField] private GameObject cookedDishPrefab;  // Dengan piring saat sudah matang & diangkat
+	    [SerializeField] private GameObject burnedDishPrefab;  // Versi gosong
 
 	    public GameObject RawDishPrefab => rawDishPrefab;
+	    public GameObject WokDishPrefab => wokDishPrefab;
 	    public GameObject CookedDishPrefab => cookedDishPrefab;
 	    public GameObject BurnedDishPrefab => burnedDishPrefab;
 
