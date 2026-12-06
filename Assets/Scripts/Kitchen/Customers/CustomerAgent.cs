@@ -4,304 +4,581 @@ using UnityEngine.UI;
 
 namespace IsometricMobile.Kitchen
 {
-	public enum CustomerState
-	{
-		WalkingToQueue,
-		WaitingInQueue,
-		WalkingToSeat,
-		Eating,
-		Leaving
-	}
+    public enum CustomerState
+    {
+        WalkingToQueue,
+        WaitingInQueue,
+        WalkingToSeat,
+        Eating,
+        Leaving
+    }
 
-	/// <summary>
-	/// Customer state machine: queues at cashier, requests a recipe, waits with patience,
-	/// picks up dish at counter, sits at a DiningTable to eat, and leaves.
-	/// </summary>
-	public class CustomerAgent : MonoBehaviour
-	{
-		[SerializeField, Min(1f)] private float walkSpeed = 3.2f;
-		[SerializeField, Min(5f)] private float maxPatience = 45f;
-		[SerializeField, Min(2f)] private float eatDuration = 5f;
-		[SerializeField] private bool faceQueueSlotForward = true;
-		[SerializeField] private Vector3 fallbackQueueFacing = Vector3.forward;
+    /// <summary>
+    /// Customer state machine: queues at cashier, requests a recipe, waits with patience,
+    /// picks up dish at counter, sits at a DiningTable to eat, and leaves.
+    /// </summary>
+    public class CustomerAgent : MonoBehaviour
+    {
+        [Header("Movement & Ground")]
+        [SerializeField, Min(0.3f)] private float walkSpeed = 1.6f;
+        [SerializeField, Min(0.2f)] private float walkAnimReferenceSpeed = 1.6f;
+        [Tooltip("Naikkan nilai ini jika kaki NPC sedikit tenggelam di lantai.")]
+        [SerializeField] private float groundOffsetY = 0.15f;
+        [SerializeField, Min(5f)] private float maxPatience = 45f;
+        [SerializeField, Min(2f)] private float eatDuration = 5f;
+        [SerializeField] private bool faceQueueSlotForward = true;
+        [SerializeField] private Vector3 fallbackQueueFacing = Vector3.forward;
 
-		[Header("Overhead UI")]
-		[SerializeField] private Transform overheadCanvas;
-		[SerializeField] private Text requestText;
-		[SerializeField] private Image requestBadge;
-		[SerializeField] private Image patienceFill;
+        [Header("Sitting Alignment")]
+        [Tooltip("Otomatis mencari child bernama 'SitPoint' di dalam prefab NPC.")]
+        [SerializeField] private Transform sitPoint;
+        [Tooltip("Offset posisi lokal saat duduk (X=kanan, Y=atas, Z=depan sesuai arah kursi).")]
+        [SerializeField] private Vector3 sitPositionOffset = Vector3.zero;
+        [Tooltip("Tambahan rotasi Y (derajat) saat duduk jika arah hadap kursi perlu diputar.")]
+        [SerializeField] private float sitRotationOffsetY = 0f;
 
-		private CustomerQueueManager _manager;
-		private Transform _targetPoint;
-		private Transform _exitPoint;
-		private DiningTable _reservedTable;
-		private Transform _reservedSeat;
-		private Camera _mainCamera;
+        [Header("Carry Visual")]
+        [Tooltip("Opsional: child bernama 'CarryPoint' di dalam prefab NPC untuk titik pegang piring.")]
+        [SerializeField] private Transform carryPoint;
+        [Tooltip("Posisi pegang makanan jika prefab NPC tidak punya child 'CarryPoint' (atau offset tambahan).")]
+        [SerializeField] private Vector3 carryLocalOffset = new Vector3(0f, 1.05f, 0.45f);
+        [SerializeField, Min(0.1f)] private float carryItemScale = 1f;
+        [Tooltip("Sembunyikan makanan di tangan saat mulai duduk makan.")]
+        [SerializeField] private bool hideCarriedDishWhileEating = true;
 
-		private float _patienceRemaining;
-		private float _effectiveMaxPatience = 45f;
-		private float _eatTimer;
+        [Header("Overhead UI")]
+        [SerializeField] private Transform overheadCanvas;
+        [SerializeField] private Text requestText;
+        [SerializeField] private Image requestBadge;
+        [SerializeField] private Image patienceFill;
 
-		public RecipeDefinition RequestedRecipe { get; private set; }
-		public CustomerState State { get; private set; }
-		public bool IsAtQueueDestination => State == CustomerState.WaitingInQueue;
+        private CustomerQueueManager _manager;
+        private Transform _targetPoint;
+        private Transform _exitPoint;
+        private DiningTable _reservedTable;
+        private Transform _reservedSeat;
+        private Camera _mainCamera;
 
-		private Animator _animator;
-		private static readonly int IsWalkingHash  = Animator.StringToHash("IsWalking");
-		private static readonly int IsCarryingHash = Animator.StringToHash("IsCarrying");
-		private static readonly int IsSittingHash  = Animator.StringToHash("IsSitting");
+        private Transform _visualRoot;
+        private Vector3 _defaultVisualLocalPos;
+        private Quaternion _defaultVisualLocalRot;
+        private bool _visualDefaultsCaptured;
+        private bool _isSitPoseApplied;
 
-		private void UpdateAnimatorState()
-		{
-			if (_animator == null)
-			{
-				_animator = GetComponentInChildren<Animator>();
-				if (_animator == null)
-				{
-					return;
-				}
-			}
+        private GameObject _carriedDishVisual;
+        private bool _hasCustomCarryPoint;
 
-			bool isWalking = State == CustomerState.WalkingToQueue
-				|| State == CustomerState.WalkingToSeat
-				|| State == CustomerState.Leaving;
-			bool isCarrying = State == CustomerState.WalkingToSeat;
-			bool isSitting = State == CustomerState.Eating;
+        private float _patienceRemaining;
+        private float _effectiveMaxPatience = 45f;
+        private float _eatTimer;
 
-			_animator.SetBool(IsWalkingHash, isWalking);
-			_animator.SetBool(IsCarryingHash, isCarrying);
-			_animator.SetBool(IsSittingHash, isSitting);
-		}
+        public RecipeDefinition RequestedRecipe { get; private set; }
+        public CustomerState State { get; private set; }
+        public bool IsAtQueueDestination => State == CustomerState.WaitingInQueue;
 
-		public float PatienceRatio =>
-		_effectiveMaxPatience > 0f
-		? Mathf.Clamp01(_patienceRemaining / _effectiveMaxPatience)
-		: 0f;
+        private Animator _animator;
+        private static readonly int IsWalkingHash  = Animator.StringToHash("IsWalking");
+        private static readonly int IsCarryingHash = Animator.StringToHash("IsCarrying");
+        private static readonly int IsSittingHash  = Animator.StringToHash("IsSitting");
 
-		public void Initialize(
-			CustomerQueueManager manager,
-			RecipeDefinition recipe,
-			Transform queueSpot,
-			Transform exitPoint,
-			Transform canvasTransform,
-			Text label,
-			Image badge,
-			Image patienceBar,
-			float patienceMultiplier = 1f)
-		{
-			_manager = manager;
-			RequestedRecipe = recipe;
-			_targetPoint = queueSpot;
-			_exitPoint = exitPoint;
-			overheadCanvas = canvasTransform;
-			requestText = label;
-			requestBadge = badge;
-			patienceFill = patienceBar;
+        public float PatienceRatio =>
+            _effectiveMaxPatience > 0f
+                ? Mathf.Clamp01(_patienceRemaining / _effectiveMaxPatience)
+                : 0f;
 
-			_effectiveMaxPatience = Mathf.Max(5f, maxPatience * Mathf.Clamp(patienceMultiplier, 0.25f, 3f));
-			_patienceRemaining = _effectiveMaxPatience;
-			State = CustomerState.WalkingToQueue;
-			_mainCamera = Camera.main;
+        public void ConfigureMovementAndSitting(
+            float moveSpeed,
+            float animRefSpeed,
+            float bodyGroundOffsetY,
+            Vector3 sitOffset,
+            float sitYawOffset,
+            Vector3 carryOffset,
+            float carriedScale,
+            bool hideDishWhenEating = true)
+        {
+            walkSpeed = Mathf.Max(0.3f, moveSpeed);
+            walkAnimReferenceSpeed = Mathf.Max(0.2f, animRefSpeed);
+            groundOffsetY = bodyGroundOffsetY;
+            sitPositionOffset = sitOffset;
+            sitRotationOffsetY = sitYawOffset;
+            carryLocalOffset = carryOffset;
+            carryItemScale = Mathf.Max(0.1f, carriedScale);
+            hideCarriedDishWhileEating = hideDishWhenEating;
+        }
 
-			RefreshOverheadUI();
-			UpdateAnimatorState();
-		}
+        public void Initialize(
+            CustomerQueueManager manager,
+            RecipeDefinition recipe,
+            Transform queueSpot,
+            Transform exitPoint,
+            Transform canvasTransform,
+            Text label,
+            Image badge,
+            Image patienceBar,
+            float patienceMultiplier = 1f)
+        {
+            _manager = manager;
+            RequestedRecipe = recipe;
+            _targetPoint = queueSpot;
+            _exitPoint = exitPoint;
+            overheadCanvas = canvasTransform;
+            requestText = label;
+            requestBadge = badge;
+            patienceFill = patienceBar;
 
-		public void AssignQueueSpot(Transform queueSpot)
-		{
-			_targetPoint = queueSpot;
-			if (State == CustomerState.WaitingInQueue)
-			{
-				State = CustomerState.WalkingToQueue;
-				UpdateAnimatorState();
-			}
-		}
+            _effectiveMaxPatience = Mathf.Max(5f, maxPatience * Mathf.Clamp(patienceMultiplier, 0.25f, 3f));
+            _patienceRemaining = _effectiveMaxPatience;
+            State = CustomerState.WalkingToQueue;
+            _mainCamera = Camera.main;
 
-		public void AcceptDishAndSeat(DiningTable table, Transform seat)
-		{
-			_reservedTable = table;
-			_reservedSeat = seat;
+            CacheVisualAndAnchors();
+            ApplyStandingGroundOffset();
+            RefreshOverheadUI();
+            UpdateAnimatorState();
+        }
 
-			if (overheadCanvas != null)
-			{
-				overheadCanvas.gameObject.SetActive(false);
-			}
+        public void AssignQueueSpot(Transform queueSpot)
+        {
+            _targetPoint = queueSpot;
+            if (State == CustomerState.WaitingInQueue)
+            {
+                State = CustomerState.WalkingToQueue;
+                UpdateAnimatorState();
+            }
+        }
 
-			if (_reservedSeat != null)
-			{
-				_targetPoint = _reservedSeat;
-				State = CustomerState.WalkingToSeat;
-				UpdateAnimatorState();
-			}
-			else
-			{
-				// Fallback if all seats are temporarily occupied: take away immediately.
-				BeginLeaving();
-			}
-		}
+        public void AcceptDishAndSeat(DiningTable table, Transform seat, KitchenItemInstance servedDish = null)
+        {
+            _reservedTable = table;
+            _reservedSeat = seat;
 
-		private void Update()
-		{
-			float dt = Time.deltaTime;
+            if (overheadCanvas != null)
+            {
+                overheadCanvas.gameObject.SetActive(false);
+            }
 
-			switch (State)
-			{
-			case CustomerState.WalkingToQueue:
-				if (MoveTowardsTarget(dt))
-				{
-					State = CustomerState.WaitingInQueue;
-				}
-				break;
+            if (_reservedSeat != null)
+            {
+                SpawnCarriedDishVisual(servedDish);
+                _targetPoint = _reservedSeat;
+                State = CustomerState.WalkingToSeat;
+                UpdateAnimatorState();
+            }
+            else
+            {
+                BeginLeaving();
+            }
+        }
 
-			case CustomerState.WaitingInQueue:
-				Vector3 queueDir = (faceQueueSlotForward && _targetPoint != null)
-					? _targetPoint.forward
-					: fallbackQueueFacing;
-				FaceDirection(queueDir, dt);
+        private void Update()
+        {
+            float dt = Time.deltaTime;
 
-				_patienceRemaining -= dt;
-				UpdatePatienceBar();
-				if (_patienceRemaining <= 0f)
-				{
-					_manager?.NotifyCustomerTimedOut(this);
-					BeginLeaving();
-				}
-				break;
+            switch (State)
+            {
+                case CustomerState.WalkingToQueue:
+                    ApplyStandingGroundOffset();
+                    if (MoveTowardsTarget(dt))
+                    {
+                        State = CustomerState.WaitingInQueue;
+                    }
+                    break;
 
-			case CustomerState.WalkingToSeat:
-				if (MoveTowardsTarget(dt))
-				{
-					_eatTimer = eatDuration;
-					State = CustomerState.Eating;
-				}
-				break;
+                case CustomerState.WaitingInQueue:
+                    ApplyStandingGroundOffset();
+                    Vector3 queueDir = (faceQueueSlotForward && _targetPoint != null)
+                        ? _targetPoint.forward
+                        : fallbackQueueFacing;
+                    FaceDirection(queueDir, dt);
 
-			case CustomerState.Eating:
-				if (_reservedSeat != null)
-				{
-					FaceDirection(_reservedSeat.forward, dt);
-				}
+                    _patienceRemaining -= dt;
+                    UpdatePatienceBar();
+                    if (_patienceRemaining <= 0f)
+                    {
+                        _manager?.NotifyCustomerTimedOut(this);
+                        BeginLeaving();
+                    }
+                    break;
 
-				_eatTimer -= dt;
-				if (_eatTimer <= 0f)
-				{
-					if (_reservedTable != null && _reservedSeat != null)
-					{
-						_reservedTable.ReleaseSeat(_reservedSeat);
-					}
+                case CustomerState.WalkingToSeat:
+                    ApplyStandingGroundOffset();
+                    UpdateCarriedDishTransform();
+                    if (MoveTowardsTarget(dt))
+                    {
+                        _eatTimer = eatDuration;
+                        State = CustomerState.Eating;
+                        if (hideCarriedDishWhileEating && _carriedDishVisual != null)
+                        {
+                            _carriedDishVisual.SetActive(false);
+                        }
+                        ApplySeatAlignment();
+                    }
+                    break;
 
-					BeginLeaving();
-				}
-				break;
+                case CustomerState.Eating:
+                    ApplySeatAlignment();
 
-			case CustomerState.Leaving:
-				if (MoveTowardsTarget(dt))
-				{
-					Destroy(gameObject);
-				}
-				break;
-			}
+                    _eatTimer -= dt;
+                    if (_eatTimer <= 0f)
+                    {
+                        if (_reservedTable != null && _reservedSeat != null)
+                        {
+                            _reservedTable.ReleaseSeat(_reservedSeat);
+                        }
 
-			UpdateAnimatorState();
-		}
+                        BeginLeaving();
+                    }
+                    break;
 
-		private void LateUpdate()
-		{
-			if (overheadCanvas == null || !overheadCanvas.gameObject.activeSelf)
-			{
-				return;
-			}
+                case CustomerState.Leaving:
+                    ApplyStandingGroundOffset();
+                    if (MoveTowardsTarget(dt))
+                    {
+                        Destroy(gameObject);
+                    }
+                    break;
+            }
 
-			if (_mainCamera == null)
-			{
-				_mainCamera = Camera.main;
-			}
+            UpdateAnimatorState();
+        }
 
-			if (_mainCamera != null)
-			{
-				overheadCanvas.rotation = _mainCamera.transform.rotation;
-			}
-		}
+        private void LateUpdate()
+        {
+            if (overheadCanvas == null || !overheadCanvas.gameObject.activeSelf)
+            {
+                return;
+            }
 
-		private bool MoveTowardsTarget(float dt)
-		{
-			if (_targetPoint == null)
-			{
-				return true;
-			}
+            if (_mainCamera == null)
+            {
+                _mainCamera = Camera.main;
+            }
 
-			Vector3 targetPos = new Vector3(_targetPoint.position.x, transform.position.y, _targetPoint.position.z);
-			Vector3 toTarget = targetPos - transform.position;
-			float dist = toTarget.magnitude;
+            if (_mainCamera != null)
+            {
+                overheadCanvas.rotation = _mainCamera.transform.rotation;
+            }
+        }
 
-			if (dist <= 0.08f)
-			{
-				transform.position = targetPos;
-				return true;
-			}
+        private void CacheVisualAndAnchors()
+        {
+            if (_visualRoot == null)
+            {
+                Transform body = transform.Find("Body");
+                _visualRoot = body != null ? body : transform;
+            }
 
-			Vector3 dir = toTarget / dist;
-			transform.position = Vector3.MoveTowards(transform.position, targetPos, walkSpeed * dt);
-			FaceDirection(dir, dt);
-			return false;
-		}
+            if (!_visualDefaultsCaptured && _visualRoot != null)
+            {
+                _defaultVisualLocalPos = _visualRoot.localPosition;
+                _defaultVisualLocalRot = _visualRoot.localRotation;
+                _visualDefaultsCaptured = true;
+            }
 
-		private void FaceDirection(Vector3 dir, float dt)
-		{
-			dir.y = 0f;
-			if (dir.sqrMagnitude < 0.001f)
-			{
-				return;
-			}
+            if (sitPoint == null && _visualRoot != null)
+            {
+                sitPoint = FindChildRecursive(_visualRoot, "SitPoint");
+            }
 
-			Quaternion targetRot = Quaternion.LookRotation(dir.normalized, Vector3.up);
-			transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, 540f * dt);
-		}
+            if (carryPoint == null && _visualRoot != null)
+            {
+                carryPoint = FindChildRecursive(_visualRoot, "CarryPoint");
+                _hasCustomCarryPoint = carryPoint != null;
+            }
+        }
 
-		private void BeginLeaving()
-		{
-			if (overheadCanvas != null)
-			{
-				overheadCanvas.gameObject.SetActive(false);
-			}
+        private static Transform FindChildRecursive(Transform root, string targetName)
+        {
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform child = root.GetChild(i);
+                if (string.Equals(child.name, targetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return child;
+                }
 
-			_targetPoint = _exitPoint;
-			State = CustomerState.Leaving;
-			UpdateAnimatorState();
-		}
+                Transform nested = FindChildRecursive(child, targetName);
+                if (nested != null)
+                {
+                    return nested;
+                }
+            }
 
-		private void RefreshOverheadUI()
-		{
-			if (RequestedRecipe == null)
-			{
-				return;
-			}
+            return null;
+        }
 
-			if (requestText != null)
-			{
-				requestText.text = RequestedRecipe.DisplayName;
-			}
+        private void ApplyStandingGroundOffset()
+        {
+            if (_visualRoot == null || _visualRoot == transform || !_visualDefaultsCaptured)
+            {
+                return;
+            }
 
-			if (requestBadge != null)
-			{
-				requestBadge.color = RequestedRecipe.DishColor;
-			}
+            Vector3 standingPos = _defaultVisualLocalPos + new Vector3(0f, groundOffsetY, 0f);
+            if (_visualRoot.localPosition != standingPos)
+            {
+                _visualRoot.localPosition = standingPos;
+            }
+        }
 
-			UpdatePatienceBar();
-		}
+        private void SpawnCarriedDishVisual(KitchenItemInstance servedDish)
+        {
+            ClearCarriedDishVisual();
+            CacheVisualAndAnchors();
 
-		private void UpdatePatienceBar()
-		{
-			if (patienceFill == null)
-			{
-				return;
-			}
+            RecipeDefinition recipe = servedDish != null && servedDish.Recipe != null
+                ? servedDish.Recipe
+                : RequestedRecipe;
 
-			float ratio = Mathf.Clamp01(_patienceRemaining / _effectiveMaxPatience);
-			patienceFill.fillAmount = ratio;
-			patienceFill.color = ratio > 0.4f
-				? new Color(0.25f, 0.85f, 0.35f)
-				: new Color(0.95f, 0.25f, 0.20f);
-		}
-	}
+            GameObject prefab = null;
+            if (recipe != null)
+            {
+                if (servedDish != null && servedDish.State == KitchenItemState.Burned && recipe.BurnedDishPrefab != null)
+                {
+                    prefab = recipe.BurnedDishPrefab;
+                }
+                else if (recipe.CookedDishPrefab != null)
+                {
+                    prefab = recipe.CookedDishPrefab;
+                }
+                else if (recipe.RawDishPrefab != null)
+                {
+                    prefab = recipe.RawDishPrefab;
+                }
+            }
+
+            Transform parent = _hasCustomCarryPoint && carryPoint != null
+                ? carryPoint
+                : (_visualRoot != null ? _visualRoot : transform);
+
+            if (prefab != null)
+            {
+                _carriedDishVisual = Instantiate(prefab, parent);
+                _carriedDishVisual.name = "CarriedDishVisual";
+
+                Collider[] cols = _carriedDishVisual.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < cols.Length; i++)
+                {
+                    cols[i].enabled = false;
+                }
+            }
+            else
+            {
+                // Fallback jika CookedDishPrefab di RecipeDefinition belum diisi
+                _carriedDishVisual = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                _carriedDishVisual.name = "CarriedDishFallback";
+                _carriedDishVisual.transform.SetParent(parent, false);
+                Destroy(_carriedDishVisual.GetComponent<Collider>());
+
+                Renderer r = _carriedDishVisual.GetComponent<Renderer>();
+                if (r != null && recipe != null)
+                {
+                    r.material.color = recipe.DishColor;
+                }
+
+                _carriedDishVisual.transform.localScale = new Vector3(0.32f, 0.05f, 0.32f);
+            }
+
+            UpdateCarriedDishTransform();
+        }
+
+        private void UpdateCarriedDishTransform()
+        {
+            if (_carriedDishVisual == null)
+            {
+                return;
+            }
+
+            _carriedDishVisual.transform.localPosition = _hasCustomCarryPoint
+                ? Vector3.zero
+                : carryLocalOffset;
+            _carriedDishVisual.transform.localRotation = Quaternion.identity;
+
+            if (_carriedDishVisual.name != "CarriedDishFallback")
+            {
+                _carriedDishVisual.transform.localScale = Vector3.one * carryItemScale;
+            }
+        }
+
+        private void ClearCarriedDishVisual()
+        {
+            if (_carriedDishVisual != null)
+            {
+                Destroy(_carriedDishVisual);
+                _carriedDishVisual = null;
+            }
+        }
+
+        private void ApplySeatAlignment()
+        {
+            if (_reservedSeat == null)
+            {
+                return;
+            }
+
+            CacheVisualAndAnchors();
+
+            Vector3 seatForward = _reservedSeat.forward;
+            seatForward.y = 0f;
+            if (seatForward.sqrMagnitude > 0.001f)
+            {
+                Quaternion baseRot = Quaternion.LookRotation(seatForward.normalized, Vector3.up);
+                transform.rotation = baseRot * Quaternion.Euler(0f, sitRotationOffsetY, 0f);
+            }
+
+            transform.position = new Vector3(_reservedSeat.position.x, transform.position.y, _reservedSeat.position.z);
+
+            if (_visualRoot != null && _visualRoot != transform)
+            {
+                Vector3 desiredWorldSeatPos = _reservedSeat.position + transform.rotation * sitPositionOffset;
+
+                if (sitPoint != null)
+                {
+                    _visualRoot.localPosition = _defaultVisualLocalPos;
+                    _visualRoot.localRotation = _defaultVisualLocalRot;
+
+                    Vector3 worldDelta = desiredWorldSeatPos - sitPoint.position;
+                    _visualRoot.position += worldDelta;
+                }
+                else
+                {
+                    _visualRoot.localPosition = _defaultVisualLocalPos + sitPositionOffset;
+                    _visualRoot.localRotation = _defaultVisualLocalRot;
+                }
+            }
+
+            _isSitPoseApplied = true;
+        }
+
+        private void ResetSeatAlignment()
+        {
+            if (!_isSitPoseApplied)
+            {
+                return;
+            }
+
+            if (_visualRoot != null && _visualRoot != transform && _visualDefaultsCaptured)
+            {
+                _visualRoot.localPosition = _defaultVisualLocalPos + new Vector3(0f, groundOffsetY, 0f);
+                _visualRoot.localRotation = _defaultVisualLocalRot;
+            }
+
+            _isSitPoseApplied = false;
+        }
+
+        private void UpdateAnimatorState()
+        {
+            if (_animator == null)
+            {
+                _animator = GetComponentInChildren<Animator>();
+                if (_animator == null)
+                {
+                    return;
+                }
+            }
+
+            bool isWalking = State == CustomerState.WalkingToQueue
+                || State == CustomerState.WalkingToSeat
+                || State == CustomerState.Leaving;
+            bool isCarrying = State == CustomerState.WalkingToSeat;
+            bool isSitting = State == CustomerState.Eating;
+
+            _animator.SetBool(IsWalkingHash, isWalking);
+            _animator.SetBool(IsCarryingHash, isCarrying);
+            _animator.SetBool(IsSittingHash, isSitting);
+
+            if (isWalking && walkAnimReferenceSpeed > 0.01f)
+            {
+                _animator.speed = Mathf.Clamp(walkSpeed / walkAnimReferenceSpeed, 0.5f, 2.5f);
+            }
+            else
+            {
+                _animator.speed = 1f;
+            }
+        }
+
+        private bool MoveTowardsTarget(float dt)
+        {
+            if (_targetPoint == null)
+            {
+                return true;
+            }
+
+            Vector3 targetPos = new Vector3(_targetPoint.position.x, transform.position.y, _targetPoint.position.z);
+            Vector3 toTarget = targetPos - transform.position;
+            float dist = toTarget.magnitude;
+
+            if (dist <= 0.08f)
+            {
+                transform.position = targetPos;
+                return true;
+            }
+
+            Vector3 dir = toTarget / dist;
+            transform.position = Vector3.MoveTowards(transform.position, targetPos, walkSpeed * dt);
+            FaceDirection(dir, dt);
+            return false;
+        }
+
+        private void FaceDirection(Vector3 dir, float dt)
+        {
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.001f)
+            {
+                return;
+            }
+
+            Quaternion targetRot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, 540f * dt);
+        }
+
+        private void BeginLeaving()
+        {
+            ClearCarriedDishVisual();
+            ResetSeatAlignment();
+
+            if (overheadCanvas != null)
+            {
+                overheadCanvas.gameObject.SetActive(false);
+            }
+
+            _targetPoint = _exitPoint;
+            State = CustomerState.Leaving;
+            UpdateAnimatorState();
+        }
+
+        private void RefreshOverheadUI()
+        {
+            if (RequestedRecipe == null)
+            {
+                return;
+            }
+
+            if (requestText != null)
+            {
+                requestText.text = RequestedRecipe.DisplayName;
+            }
+
+            if (requestBadge != null)
+            {
+                requestBadge.color = RequestedRecipe.DishColor;
+            }
+
+            UpdatePatienceBar();
+        }
+
+        private void UpdatePatienceBar()
+        {
+            if (patienceFill == null)
+            {
+                return;
+            }
+
+            float ratio = Mathf.Clamp01(_patienceRemaining / _effectiveMaxPatience);
+            patienceFill.fillAmount = ratio;
+            patienceFill.color = ratio > 0.4f
+                ? new Color(0.25f, 0.85f, 0.35f)
+                : new Color(0.95f, 0.25f, 0.20f);
+        }
+    }
 }
