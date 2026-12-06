@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 8012404158022473350}
   - component: {fileID: 8464468932886787348}
   m_Layer: 0
-  m_Name: Leg_R (1)
+  m_Name: Leg_L_Lower
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -102,7 +102,7 @@ GameObject:
   - component: {fileID: 5603773564915335601}
   - component: {fileID: 6078081186267505492}
   m_Layer: 0
-  m_Name: Leg_L (1)
+  m_Name: Leg_L_Lower
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -260,6 +260,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: -1845564670823118887, guid: 3085a8c16615192468b8082110f389fd, type: 3}
+    - target: {fileID: -257300134917954720, guid: ad01a1424428071468dd04ca190b997f, type: 3}
+      propertyPath: m_Name
+      value: Leg_L_Upper
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: ad01a1424428071468dd04ca190b997f, type: 3}
       propertyPath: m_Name
       value: NPC (2)
@@ -272,6 +276,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: -1845564670823118887, guid: 17aa7d361b3842d4e9161347627e5257, type: 3}
+    - target: {fileID: 3053496947764712236, guid: ad01a1424428071468dd04ca190b997f, type: 3}
+      propertyPath: m_Name
+      value: Leg_R_Upper
+      objectReference: {fileID: 0}
     - target: {fileID: 3773057085149476794, guid: ad01a1424428071468dd04ca190b997f, type: 3}
       propertyPath: m_Mesh
       value: 
