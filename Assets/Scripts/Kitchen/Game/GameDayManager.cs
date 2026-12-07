@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 
 namespace IsometricMobile.Kitchen
@@ -393,5 +393,29 @@ namespace IsometricMobile.Kitchen
 
             BeginDay(DayNumber + 1);
         }
+	    /// <summary>Memulihkan hari & jam dari GameSessionManager tanpa mereset jam ke pagi.</summary>
+	    public void RestoreDayState(int day, float timeMinutes, bool storeOpen)
+	    {
+		    DayNumber = Mathf.Max(1, day);
+		    CurrentTimeMinutes = Mathf.Clamp(timeMinutes, DayStartMinutes, AutoEndMinutes - 1f);
+		    IsStoreOpen = storeOpen;
+		    State = GameDayState.Running;
+
+		    if (eventManager != null)
+		    {
+			    eventManager.RollForDay(DayNumber);
+		    }
+
+		    if (queueManager != null)
+		    {
+			    _moneyAtDayStart = queueManager.Money;
+			    _servedAtDayStart = queueManager.ServedCount;
+			    _lostAtDayStart = queueManager.LostCount;
+			    queueManager.SpawningEnabled = storeOpen;
+		    }
+
+		    _ratingAtDayStart = Rating;
+		    OnStateChanged?.Invoke();
+	    }
     }
 }

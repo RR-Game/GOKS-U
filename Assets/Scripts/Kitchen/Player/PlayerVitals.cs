@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 
 namespace IsometricMobile.Kitchen
@@ -162,5 +162,13 @@ namespace IsometricMobile.Kitchen
             _lastNotifiedSatiety = Satiety;
             OnVitalsChanged?.Invoke();
         }
+	    /// <summary>Memulihkan energi & kenyang dari GameSessionManager / Save file.</summary>
+	    public void RestoreVitals(float energy, float satiety)
+	    {
+		    Energy = Mathf.Clamp(energy, 0f, maxEnergy);
+		    Satiety = Mathf.Clamp(satiety, 0f, maxSatiety);
+		    ApplyMovementPenalty();
+		    NotifyChanged();
+	    }
     }
 }

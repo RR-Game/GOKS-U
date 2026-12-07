@@ -1,0 +1,450 @@
+﻿using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace IsometricMobile.Kitchen
+{
+	/// <summary>
+	/// Persistent session manager (DontDestroyOnLoad) yang menjaga seluruh data pemain
+	/// tetap utuh saat berpindah scene (Kios <-> Kota <-> Warung/Minimarket/Kopdes),
+	/// sekaligus menangani auto-save dan tas belanja.
+	/// </summary>
+	public class GameSessionManager : MonoBehaviour
+	{
+		public static GameSessionManager Instance { get; private set; }
+
+		[Header("Persistence")]
+		[SerializeField] private bool autoLoadSaveOnStart = true;
+		[SerializeField] private bool autoSaveOnSceneTransition = true;
+		[SerializeField] private bool autoSaveOnDayEnd = true;
+
+		public GameSaveData CurrentData { get; private set; } = new GameSaveData();
+		public bool HasActiveSession { get; private set; }
+		public string PendingSpawnPointId { get; private set; } = string.Empty;
+
+		public event Action OnSessionDataChanged;
+
+		private GameDayManager _hookedDayManager;
+
+		public int Money => CurrentData.money;
+		public int DayNumber => CurrentData.dayNumber;
+		public int ShoppingBagCapacity => Mathf.Max(1, CurrentData.shoppingBagCapacity);
+
+		public int TotalShoppingBagItems
+		{
+			get
+			{
+				int total = 0;
+				for (int i = 0; i < CurrentData.shoppingBag.Count; i++)
+				{
+					total += Mathf.Max(0, CurrentData.shoppingBag[i].quantity);
+				}
+
+				return total;
+			}
+		}
+
+		private void Awake()
+		{
+			if (Instance != null && Instance != this)
+			{
+				Destroy(gameObject);
+				return;
+			}
+
+			Instance = this;
+			DontDestroyOnLoad(gameObject);
+
+			if (autoLoadSaveOnStart && SaveLoadManager.TryLoad(out GameSaveData loaded))
+			{
+				CurrentData = loaded;
+				HasActiveSession = true;
+				Debug.Log($"[GameSessionManager] Save dimuat: Hari {CurrentData.dayNumber}, Uang Rp{CurrentData.money:N0}");
+			}
+
+			SceneManager.sceneLoaded += OnSceneLoaded;
+		}
+
+		private void OnDestroy()
+		{
+			if (Instance == this)
+			{
+				SceneManager.sceneLoaded -= OnSceneLoaded;
+				UnhookDayManager();
+				Instance = null;
+			}
+		}
+
+		private void OnApplicationPause(bool pauseStatus)
+		{
+			// Penting untuk Android: simpan saat pemain minimize app
+			if (pauseStatus && HasActiveSession)
+			{
+				SaveNow();
+			}
+		}
+
+		private void OnApplicationQuit()
+		{
+			if (HasActiveSession)
+			{
+				SaveNow();
+			}
+		}
+
+		/// <summary>
+		/// Pindah ke scene lain sambil mengamankan seluruh data dan menentukan titik spawn tujuan.
+		/// Contoh: GameSessionManager.Instance.TransitionToScene("TownStreetScene", "FromKios");
+		/// </summary>
+		public void TransitionToScene(string targetSceneName, string spawnPointId = "")
+		{
+			if (string.IsNullOrWhiteSpace(targetSceneName))
+			{
+				Debug.LogWarning("[GameSessionManager] Nama scene tujuan kosong.");
+				return;
+			}
+
+			CaptureFromActiveScene();
+
+			if (autoSaveOnSceneTransition)
+			{
+				SaveLoadManager.Save(CurrentData);
+			}
+
+			PendingSpawnPointId = spawnPointId ?? string.Empty;
+			SceneManager.LoadScene(targetSceneName);
+		}
+
+		[ContextMenu("Simpan Sekarang")]
+		public void SaveNow()
+		{
+			CaptureFromActiveScene();
+			SaveLoadManager.Save(CurrentData);
+		}
+
+		[ContextMenu("Hapus Save Data")]
+		public void ResetSaveAndStartFresh()
+		{
+			SaveLoadManager.DeleteSave();
+			CurrentData = new GameSaveData();
+			HasActiveSession = false;
+			PendingSpawnPointId = string.Empty;
+			OnSessionDataChanged?.Invoke();
+		}
+
+		/// <summary>
+		/// Mengambil snapshot terbaru dari semua manager yang ada di scene aktif saat ini.
+		/// Aman dipanggil dari scene Kota/Toko yang tidak memiliki CustomerQueueManager/StockManager.
+		/// </summary>
+		public void CaptureFromActiveScene()
+		{
+			CustomerQueueManager queueManager = FindAnyObjectByType<CustomerQueueManager>();
+			if (queueManager != null)
+			{
+				CurrentData.money = queueManager.Money;
+			}
+
+			GameDayManager dayManager = FindAnyObjectByType<GameDayManager>();
+			if (dayManager != null)
+			{
+				CurrentData.dayNumber = dayManager.DayNumber;
+				CurrentData.currentTimeMinutes = dayManager.CurrentTimeMinutes;
+				CurrentData.isStoreOpen = dayManager.IsStoreOpen;
+			}
+
+			StoreRatingManager ratingManager = FindAnyObjectByType<StoreRatingManager>();
+			if (ratingManager != null)
+			{
+				CurrentData.rating = ratingManager.Rating;
+			}
+
+			MenuProgressionManager menuProgression = FindAnyObjectByType<MenuProgressionManager>();
+			if (menuProgression != null)
+			{
+				CurrentData.stoveLevel = menuProgression.StoveLevel;
+			}
+
+			KitchenStockManager stockManager = FindAnyObjectByType<KitchenStockManager>();
+			if (stockManager != null)
+			{
+				CurrentData.chillerLevel = stockManager.GetLevel("chiller");
+				CurrentData.pantryLevel = stockManager.GetLevel("pantry");
+				CopyStockMapToList(stockManager.GetRawStockMap("chiller"), CurrentData.chillerStock);
+				CopyStockMapToList(stockManager.GetRawStockMap("pantry"), CurrentData.pantryStock);
+			}
+
+			PlayerVitals vitals = FindAnyObjectByType<PlayerVitals>();
+			if (vitals != null)
+			{
+				CurrentData.playerEnergy = vitals.Energy;
+				CurrentData.playerSatiety = vitals.Satiety;
+			}
+
+			HasActiveSession = true;
+			OnSessionDataChanged?.Invoke();
+		}
+
+		private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+		{
+			StartCoroutine(ApplySessionAfterSceneStart());
+		}
+
+		private IEnumerator ApplySessionAfterSceneStart()
+		{
+			// Tunggu 1 frame agar Awake() dan Start() seluruh manager di scene selesai dulu
+			yield return null;
+
+			HookDayManager();
+
+			if (!HasActiveSession)
+			{
+				// Boot pertama tanpa save file: ambil nilai awal dari scene
+				CaptureFromActiveScene();
+			}
+			else
+			{
+				ApplyToActiveScene();
+			}
+
+			TeleportPlayerToPendingSpawn();
+			OnSessionDataChanged?.Invoke();
+		}
+
+		private void ApplyToActiveScene()
+		{
+			CustomerQueueManager queueManager = FindAnyObjectByType<CustomerQueueManager>();
+			if (queueManager != null)
+			{
+				queueManager.SetMoney(CurrentData.money);
+			}
+
+			StoreRatingManager ratingManager = FindAnyObjectByType<StoreRatingManager>();
+			if (ratingManager != null)
+			{
+				ratingManager.SetRating(CurrentData.rating);
+			}
+
+			MenuProgressionManager menuProgression = FindAnyObjectByType<MenuProgressionManager>();
+			if (menuProgression != null)
+			{
+				menuProgression.SetStoveLevel(CurrentData.stoveLevel);
+			}
+
+			KitchenStockManager stockManager = FindAnyObjectByType<KitchenStockManager>();
+			if (stockManager != null)
+			{
+				stockManager.ApplySnapshot(
+					ListToStockMap(CurrentData.chillerStock),
+					ListToStockMap(CurrentData.pantryStock),
+					CurrentData.chillerLevel,
+					CurrentData.pantryLevel);
+			}
+
+			GameDayManager dayManager = FindAnyObjectByType<GameDayManager>();
+			if (dayManager != null)
+			{
+				// Jangan buka toko otomatis saat baru pulang dari kota
+				dayManager.RestoreDayState(CurrentData.dayNumber, CurrentData.currentTimeMinutes, false);
+			}
+
+			PlayerVitals vitals = FindAnyObjectByType<PlayerVitals>();
+			if (vitals != null)
+			{
+				vitals.RestoreVitals(CurrentData.playerEnergy, CurrentData.playerSatiety);
+			}
+		}
+
+		private void TeleportPlayerToPendingSpawn()
+		{
+			if (string.IsNullOrEmpty(PendingSpawnPointId))
+			{
+				return;
+			}
+
+			GameObject spawnObj = GameObject.Find($"Spawn_{PendingSpawnPointId}");
+			if (spawnObj == null)
+			{
+				spawnObj = GameObject.Find(PendingSpawnPointId);
+			}
+
+			IsometricCharacterController player = FindAnyObjectByType<IsometricCharacterController>();
+			if (spawnObj != null && player != null)
+			{
+				CharacterController cc = player.GetComponent<CharacterController>();
+				if (cc != null) cc.enabled = false;
+
+				player.transform.position = spawnObj.transform.position;
+				player.transform.rotation = spawnObj.transform.rotation;
+
+				if (cc != null) cc.enabled = true;
+			}
+
+			PendingSpawnPointId = string.Empty;
+		}
+
+		private void HookDayManager()
+		{
+			UnhookDayManager();
+			_hookedDayManager = FindAnyObjectByType<GameDayManager>();
+			if (_hookedDayManager != null)
+			{
+				_hookedDayManager.OnStateChanged += HandleDayStateChanged;
+			}
+		}
+
+		private void UnhookDayManager()
+		{
+			if (_hookedDayManager != null)
+			{
+				_hookedDayManager.OnStateChanged -= HandleDayStateChanged;
+				_hookedDayManager = null;
+			}
+		}
+
+		private void HandleDayStateChanged()
+		{
+			if (autoSaveOnDayEnd && _hookedDayManager != null && _hookedDayManager.State == GameDayState.Summary)
+			{
+				SaveNow();
+			}
+		}
+
+		// =====================================================================
+		// Helper Ekonomi, Tas Belanja, & Kuota Kopdes (siap dipakai di Scene Kota/Toko)
+		// =====================================================================
+
+		public bool TrySpendMoney(int amount)
+		{
+			if (amount < 0) return false;
+
+			CustomerQueueManager queueManager = FindAnyObjectByType<CustomerQueueManager>();
+			if (queueManager != null)
+			{
+				if (!queueManager.TrySpendMoney(amount)) return false;
+				CurrentData.money = queueManager.Money;
+				OnSessionDataChanged?.Invoke();
+				return true;
+			}
+
+			if (CurrentData.money < amount) return false;
+			CurrentData.money -= amount;
+			OnSessionDataChanged?.Invoke();
+			return true;
+		}
+
+		public bool TryAddToShoppingBag(string ingredientId, int amount = 1)
+		{
+			if (string.IsNullOrEmpty(ingredientId) || amount <= 0) return false;
+			if (TotalShoppingBagItems + amount > ShoppingBagCapacity) return false;
+
+			for (int i = 0; i < CurrentData.shoppingBag.Count; i++)
+			{
+				if (CurrentData.shoppingBag[i].ingredientId == ingredientId)
+				{
+					CurrentData.shoppingBag[i].quantity += amount;
+					OnSessionDataChanged?.Invoke();
+					return true;
+				}
+			}
+
+			CurrentData.shoppingBag.Add(new StockItemData(ingredientId, amount));
+			OnSessionDataChanged?.Invoke();
+			return true;
+		}
+
+		public bool TryTakeFromShoppingBag(string ingredientId, int amount = 1)
+		{
+			if (string.IsNullOrEmpty(ingredientId) || amount <= 0) return false;
+
+			for (int i = 0; i < CurrentData.shoppingBag.Count; i++)
+			{
+				if (CurrentData.shoppingBag[i].ingredientId == ingredientId)
+				{
+					if (CurrentData.shoppingBag[i].quantity < amount) return false;
+					CurrentData.shoppingBag[i].quantity -= amount;
+					if (CurrentData.shoppingBag[i].quantity <= 0)
+					{
+						CurrentData.shoppingBag.RemoveAt(i);
+					}
+					OnSessionDataChanged?.Invoke();
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		public int GetKopdesUsedToday(string ingredientId)
+		{
+			for (int i = 0; i < CurrentData.kopdesDailyUsed.Count; i++)
+			{
+				KopdesQuotaData q = CurrentData.kopdesDailyUsed[i];
+				if (q.ingredientId == ingredientId && q.dayNumber == CurrentData.dayNumber)
+				{
+					return q.usedAmount;
+				}
+			}
+
+			return 0;
+		}
+
+		public void RecordKopdesPurchase(string ingredientId, int amount)
+		{
+			if (string.IsNullOrEmpty(ingredientId) || amount <= 0) return;
+
+			for (int i = 0; i < CurrentData.kopdesDailyUsed.Count; i++)
+			{
+				KopdesQuotaData q = CurrentData.kopdesDailyUsed[i];
+				if (q.ingredientId == ingredientId)
+				{
+					if (q.dayNumber != CurrentData.dayNumber)
+					{
+						q.dayNumber = CurrentData.dayNumber;
+						q.usedAmount = amount;
+					}
+					else
+					{
+						q.usedAmount += amount;
+					}
+
+					OnSessionDataChanged?.Invoke();
+					return;
+				}
+			}
+
+			CurrentData.kopdesDailyUsed.Add(new KopdesQuotaData(ingredientId, amount, CurrentData.dayNumber));
+			OnSessionDataChanged?.Invoke();
+		}
+
+		private static void CopyStockMapToList(IReadOnlyDictionary<string, int> map, List<StockItemData> target)
+		{
+			target.Clear();
+			if (map == null) return;
+			foreach (KeyValuePair<string, int> kv in map)
+			{
+				if (!string.IsNullOrEmpty(kv.Key) && kv.Value > 0)
+				{
+					target.Add(new StockItemData(kv.Key, kv.Value));
+				}
+			}
+		}
+
+		private static Dictionary<string, int> ListToStockMap(List<StockItemData> list)
+		{
+			Dictionary<string, int> map = new Dictionary<string, int>();
+			if (list == null) return map;
+			for (int i = 0; i < list.Count; i++)
+			{
+				StockItemData item = list[i];
+				if (item != null && !string.IsNullOrEmpty(item.ingredientId) && item.quantity > 0)
+				{
+					map[item.ingredientId] = item.quantity;
+				}
+			}
+
+			return map;
+		}
+	}
+}

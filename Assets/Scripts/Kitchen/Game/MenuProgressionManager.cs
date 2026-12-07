@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text;
 using UnityEngine;
 
@@ -375,5 +375,11 @@ namespace IsometricMobile.Kitchen
                 _usesRecipeProgression = null;
             }
         }
+	    /// <summary>Memulihkan level kompor dari GameSessionManager / Save file.</summary>
+	    public void SetStoveLevel(int level)
+	    {
+		    stoveLevel = Mathf.Clamp(level, 1, maxStoveLevel);
+		    OnMenuChanged?.Invoke();
+	    }
     }
 }

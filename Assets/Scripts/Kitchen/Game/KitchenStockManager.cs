@@ -223,5 +223,44 @@ namespace IsometricMobile.Kitchen
 		    OnStockChanged?.Invoke();
 		    return true;
 	    }
+	    /// <summary>Memulihkan stok & level container dari GameSessionManager / Save file.</summary>
+	    public void ApplySnapshot(
+		    Dictionary<string, int> chiller,
+		    Dictionary<string, int> pantry,
+		    int chillerLvl,
+		    int pantryLvl)
+	    {
+		    EnsureDefaultContainers();
+
+		    ApplyContainerLevel("chiller", chillerLvl);
+		    ApplyContainerLevel("pantry", pantryLvl);
+
+		    _chillerStock.Clear();
+		    if (chiller != null)
+		    {
+			    foreach (var kv in chiller)
+				    if (kv.Value > 0) _chillerStock[kv.Key] = kv.Value;
+		    }
+
+		    _pantryStock.Clear();
+		    if (pantry != null)
+		    {
+			    foreach (var kv in pantry)
+				    if (kv.Value > 0) _pantryStock[kv.Key] = kv.Value;
+		    }
+
+		    OnStockChanged?.Invoke();
+	    }
+
+	    private void ApplyContainerLevel(string containerId, int targetLevel)
+	    {
+		    var c = GetContainer(containerId);
+		    if (c == null) return;
+		    c.level = Mathf.Clamp(targetLevel, 1, c.MaxLevel);
+		    if (c.levelCapacities != null && c.levelCapacities.Length > 0)
+		    {
+			    c.capacitySlots = c.levelCapacities[Mathf.Clamp(c.level - 1, 0, c.levelCapacities.Length - 1)];
+		    }
+	    }
     }
 }
