@@ -82,19 +82,31 @@ namespace IsometricMobile.Kitchen
             SeedFrom(initialPantryStock, _pantryStock);
         }
 
-        private void EnsureDefaultContainers()
-        {
-            if (containers != null && containers.Length > 0)
-            {
-                return;
-            }
+	    private void EnsureDefaultContainers()
+	    {
+		    if (containers != null && containers.Length > 0)
+		    {
+			    return;
+		    }
 
-            containers = new[]
-            {
-                new ContainerState { containerId = "chiller", displayName = "Chiller", capacitySlots = 40 },
-                new ContainerState { containerId = "pantry", displayName = "Pantry", capacitySlots = 50 }
-            };
-        }
+		    containers = new[]
+		    {
+			    new ContainerState
+			    {
+			    containerId = "chiller",
+			    displayName = "Chiller",
+			    capacitySlots = 40,
+			    levelCapacities = new[] { 40, 65, 100 }
+			    },
+			    new ContainerState
+			    {
+			    containerId = "pantry",
+			    displayName = "Pantry",
+			    capacitySlots = 50,
+			    levelCapacities = new[] { 50, 80, 120 }
+			    }
+		    };
+	    }
 
         private static void SeedFrom(StockEntry[] entries, Dictionary<string, int> dict)
         {
@@ -251,7 +263,6 @@ namespace IsometricMobile.Kitchen
 
 		    OnStockChanged?.Invoke();
 	    }
-
 	    private void ApplyContainerLevel(string containerId, int targetLevel)
 	    {
 		    var c = GetContainer(containerId);
@@ -259,7 +270,8 @@ namespace IsometricMobile.Kitchen
 		    c.level = Mathf.Clamp(targetLevel, 1, c.MaxLevel);
 		    if (c.levelCapacities != null && c.levelCapacities.Length > 0)
 		    {
-			    c.capacitySlots = c.levelCapacities[Mathf.Clamp(c.level - 1, 0, c.levelCapacities.Length - 1)];
+			    int levelCap = c.levelCapacities[Mathf.Clamp(c.level - 1, 0, c.levelCapacities.Length - 1)];
+			    c.capacitySlots = Mathf.Max(c.capacitySlots, levelCap);
 		    }
 	    }
     }

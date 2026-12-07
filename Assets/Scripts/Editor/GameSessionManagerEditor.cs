@@ -4,7 +4,7 @@ using UnityEngine;
 namespace IsometricMobile.Kitchen
 {
 	[CustomEditor(typeof(GameSessionManager))]
-	public class GameSessionManagerEditor : Editor
+	public class GameSessionManagerEditor : UnityEditor.Editor
 	{
 		public override void OnInspectorGUI()
 		{

@@ -96,6 +96,15 @@ namespace IsometricMobile.Kitchen
 
 			_entries.Clear();
 			_listedIngredients.Clear();
+			int bagMatchingCount = CountMatchingBagItems();
+			bool hasBagDepositRow = bagMatchingCount > 0;
+			if (hasBagDepositRow)
+			{
+				_entries.Add(new ItemListPopupEntry(
+					$"SETOR DARI TAS BELANJA ({bagMatchingCount} item)",
+					"Masukkan semua bahan cocok ke penyimpanan",
+					new Color(0.22f, 0.78f, 0.42f)));
+			}
 			for (int i = 0; i < ingredients.Length; i++)
 			{
 				IngredientDefinition ingredient = ingredients[i];
@@ -109,7 +118,20 @@ namespace IsometricMobile.Kitchen
 			popup.Show(
 				$"CHILLER ({stockManager.GetUsedSlots(ContainerId)}/{stockManager.GetCapacity(ContainerId)})",
 				_entries,
-				index => TakeIngredient(player, index));
+				index =>
+				{
+					if (hasBagDepositRow)
+					{
+						if (index == 0)
+						{
+							DepositMatchingFromShoppingBag();
+							return;
+						}
+						index -= 1;
+					}
+
+					TakeIngredient(player, index);
+				});
 		}
 
 		public void SetHighlighted(bool highlighted)
@@ -200,6 +222,70 @@ namespace IsometricMobile.Kitchen
 
 			if (!stockManager.TryTake(ContainerId, ingredient, 1)) return;
 			player.TryGiveItem(new KitchenItemInstance(ingredient, ingredient.MaxFreshness));
+		}
+		private int CountMatchingBagItems()
+		{
+			GameSessionManager session = GameSessionManager.Instance;
+			if (session == null || ingredients == null) return 0;
+
+			int total = 0;
+			var bag = session.CurrentData.shoppingBag;
+			for (int i = 0; i < bag.Count; i++)
+			{
+				IngredientDefinition ing = FindSupportedIngredientById(bag[i].ingredientId);
+				if (ing != null && bag[i].quantity > 0)
+				{
+					total += bag[i].quantity;
+				}
+			}
+
+			return total;
+		}
+
+		private void DepositMatchingFromShoppingBag()
+		{
+			GameSessionManager session = GameSessionManager.Instance;
+			if (session == null || stockManager == null) return;
+
+			var bag = session.CurrentData.shoppingBag;
+			for (int i = bag.Count - 1; i >= 0; i--)
+			{
+				IngredientDefinition ing = FindSupportedIngredientById(bag[i].ingredientId);
+				if (ing == null) continue;
+
+				int qty = bag[i].quantity;
+				int stored = 0;
+				for (int k = 0; k < qty; k++)
+				{
+					if (stockManager.TryAdd(ContainerId, ing, 1))
+					{
+						stored++;
+					}
+					else
+					{
+						break; // Kapasitas penuh
+					}
+				}
+
+				if (stored > 0)
+				{
+					session.TryTakeFromShoppingBag(ing.IngredientId, stored);
+				}
+			}
+		}
+
+		private IngredientDefinition FindSupportedIngredientById(string id)
+		{
+			if (string.IsNullOrEmpty(id) || ingredients == null) return null;
+			for (int i = 0; i < ingredients.Length; i++)
+			{
+				if (ingredients[i] != null && ingredients[i].IngredientId == id)
+				{
+					return ingredients[i];
+				}
+			}
+
+			return null;
 		}
 	}
 }
