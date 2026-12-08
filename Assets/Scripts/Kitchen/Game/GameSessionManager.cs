@@ -16,6 +16,11 @@ namespace IsometricMobile.Kitchen
 		public static GameSessionManager Instance { get; private set; }
 
 		[Header("Persistence")]
+		[Header("Clock (Default 1 detik nyata = 1 menit game)")]
+		[SerializeField, Min(0.01f)] private float realSecondsPerGameMinute = 1f;
+		[SerializeField, Range(1, 30)] private int autoEndHour = 24;
+
+		
 		[SerializeField] private bool autoLoadSaveOnStart = true;
 		[SerializeField] private bool autoSaveOnSceneTransition = true;
 		[SerializeField] private bool autoSaveOnDayEnd = true;
@@ -31,6 +36,7 @@ namespace IsometricMobile.Kitchen
 		public int Money => CurrentData.money;
 		public int DayNumber => CurrentData.dayNumber;
 		public int ShoppingBagCapacity => Mathf.Max(1, CurrentData.shoppingBagCapacity);
+		public float RealSecondsPerGameMinute => Mathf.Max(0.01f, realSecondsPerGameMinute);
 
 		public int TotalShoppingBagItems
 		{
@@ -65,6 +71,32 @@ namespace IsometricMobile.Kitchen
 			}
 
 			SceneManager.sceneLoaded += OnSceneLoaded;
+		}
+		private void Update()
+		{
+			if (!HasActiveSession)
+			{
+				return;
+			}
+
+			// Jika di Kios (ada GameDayManager aktif), jam dijalankan oleh GameDayManager
+			if (_hookedDayManager != null)
+			{
+				if (_hookedDayManager.State == GameDayState.Running)
+				{
+					CurrentData.currentTimeMinutes = _hookedDayManager.CurrentTimeMinutes;
+				}
+				return;
+			}
+
+			// Di luar Kios (Kota/Toko): jalankan jam dengan kecepatan yang sama persis
+			float maxMinutes = Mathf.Max(1, autoEndHour) * 60f - 1f; // Mentok 23:59 sampai pulang ke Kios
+			if (CurrentData.currentTimeMinutes < maxMinutes)
+			{
+				CurrentData.currentTimeMinutes = Mathf.Min(
+					CurrentData.currentTimeMinutes + Time.deltaTime / RealSecondsPerGameMinute,
+					maxMinutes);
+			}
 		}
 
 		private void OnDestroy()
@@ -290,6 +322,7 @@ namespace IsometricMobile.Kitchen
 			_hookedDayManager = FindAnyObjectByType<GameDayManager>();
 			if (_hookedDayManager != null)
 			{
+				realSecondsPerGameMinute = _hookedDayManager.RealSecondsPerGameMinute;
 				_hookedDayManager.OnStateChanged += HandleDayStateChanged;
 			}
 		}

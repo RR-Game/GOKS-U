@@ -76,33 +76,13 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
-			// Jika tidak ada GameDayManager (scene Town/Toko), tick waktu sederhana agar jam berjalan
-			if (_dayManager == null)
+			_clockTickAccum += Time.deltaTime;
+			if (_clockTickAccum >= 0.25f)
 			{
-				float realSecondsPerGameMinute = 0.125f;
-				_clockTickAccum += Time.deltaTime;
-				float minutesToAdd = _clockTickAccum / Mathf.Max(0.01f, realSecondsPerGameMinute);
-				if (minutesToAdd >= 1f)
-				{
-					int whole = Mathf.FloorToInt(minutesToAdd);
-					_clockTickAccum -= whole * Mathf.Max(0.01f, realSecondsPerGameMinute);
-					var data = GameSessionManager.Instance.CurrentData;
-					data.currentTimeMinutes = Mathf.Min(data.currentTimeMinutes + whole, 24f * 60f);
-					RefreshTopInfo();
-				}
-			}
-			else
-			{
-				// Ada GameDayManager: refresh berkala supaya menit ikut update
-				_clockTickAccum += Time.deltaTime;
-				if (_clockTickAccum >= 0.25f)
-				{
-					_clockTickAccum = 0f;
-					RefreshTopInfo();
-				}
+				_clockTickAccum = 0f;
+				RefreshTopInfo();
 			}
 		}
-
 		private void OnDestroy()
 		{
 			if (_interactor != null)

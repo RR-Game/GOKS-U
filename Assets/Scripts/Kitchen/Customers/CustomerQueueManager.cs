@@ -21,21 +21,46 @@ namespace IsometricMobile.Kitchen
 		[SerializeField] private Font uiFont;
 
 		[Header("NPC Skins (Opsional)")]
-		[SerializeField] private GameObject[] npcVisualPrefabs; // Drag prefab NPC_Karyawan, NPC_Ojol, NPC_MbaKasual
+		[SerializeField] private GameObject[] npcVisualPrefabs;
 
 		[Header("NPC Movement, Ground & Sitting")]
 		[SerializeField, Min(0.3f)] private float npcWalkSpeed = 1.6f;
 		[SerializeField, Min(0.2f)] private float npcWalkAnimReferenceSpeed = 1.6f;
-		[Tooltip("Naikkan nilai ini jika kaki NPC sedikit tenggelam di lantai.")]
 		[SerializeField] private float npcGroundOffsetY = 0.15f;
 		[SerializeField] private Vector3 npcSitPositionOffset = Vector3.zero;
 		[SerializeField] private float npcSitRotationOffsetY = 0f;
 
 		[Header("NPC Carry Dish")]
-		[Tooltip("Dipakai jika prefab NPC tidak memiliki child bernama 'CarryPoint'.")]
 		[SerializeField] private Vector3 npcCarryLocalOffset = new Vector3(0f, 1.05f, 0.45f);
 		[SerializeField, Min(0.1f)] private float npcCarryItemScale = 1f;
 		[SerializeField] private bool hideCarriedDishWhileEating = true;
+		
+
+		[Header("Order Delay (Mikir), Dialog Indo & Double Order")]
+		[SerializeField, Min(0f)] private float orderThinkMinSeconds = 1.2f;
+		[SerializeField, Min(0f)] private float orderThinkMaxSeconds = 3.5f;
+		[SerializeField] private bool enableDoubleOrder = true;
+		[SerializeField, Range(0f, 1f)] private float doubleOrderChance = 0.25f;
+		[SerializeField, Range(1, 3)] private int maxOrderQuantity = 2;
+		[SerializeField, Range(0f, 1f)] private float partialOrderPatienceBonus = 0.35f;
+		[Tooltip("Gunakan {menu} untuk nama menu dan {qty} untuk jumlah porsi.")]
+		[SerializeField] private Color menuHighlightColor = new Color(1f, 0.84f, 0.31f); // Kuning terang
+		[SerializeField] private string[] orderDialogTemplates =
+		{
+			"{menu} {qty}, Mas!",
+			"Pesan {menu} {qty}, Kang!",
+			"{menu} {qty} ya, A!",
+			"Mas, {menu} {qty} dong!",
+			"{menu} {qty} porsi, Bang!",
+			"Mau {menu} {qty} nih, Mas"
+		};
+
+		[Header("Overhead UI Settings")]
+		[Tooltip("Dipakai jika prefab NPC tidak memiliki child bernama 'OverheadUiPoint'.")]
+		[SerializeField] private Vector3 overheadUiOffset = new Vector3(0f, 2.35f, 0f);
+		[SerializeField, Min(0.002f)] private float overheadUiScale = 0.012f;
+		[SerializeField] private Vector2 overheadUiSize = new Vector2(270f, 86f);
+		[SerializeField, Range(12, 32)] private int overheadFontSize = 18;
 
 		private readonly List<CustomerAgent> _queue = new List<CustomerAgent>();
 		private static Sprite _cachedWhiteSprite;
@@ -57,10 +82,19 @@ namespace IsometricMobile.Kitchen
 		public int QueueCount => _queue.Count;
 		public RecipeDefinition[] MenuRecipes => menuRecipes;
 
-		public string FrontOrderName =>
-		_queue.Count > 0 && _queue[0].RequestedRecipe != null
-		? _queue[0].RequestedRecipe.DisplayName
-		: "-";
+		public string FrontOrderName
+		{
+			get
+			{
+				if (_queue.Count == 0 || _queue[0] == null) return "-";
+				CustomerAgent front = _queue[0];
+				if (front.IsThinkingOrder) return "Mikir...";
+				if (front.RequestedRecipe == null) return "-";
+				return front.RequestedQuantity > 1
+					? $"{front.RequestedRecipe.DisplayName} ({front.DeliveredQuantity}/{front.RequestedQuantity})"
+					: front.RequestedRecipe.DisplayName;
+			}
+		}
 
 		public event Action OnStatsChanged;
 
@@ -71,20 +105,9 @@ namespace IsometricMobile.Kitchen
 
 		private void Update()
 		{
-			if (!_spawningEnabled)
-			{
-				return;
-			}
-
-			if (menuRecipes == null || menuRecipes.Length == 0 || queueSlots == null || queueSlots.Length == 0)
-			{
-				return;
-			}
-
-			if (_queue.Count >= queueSlots.Length)
-			{
-				return;
-			}
+			if (!_spawningEnabled) return;
+			if (menuRecipes == null || menuRecipes.Length == 0 || queueSlots == null || queueSlots.Length == 0) return;
+			if (_queue.Count >= queueSlots.Length) return;
 
 			_spawnTimer -= Time.deltaTime;
 			if (_spawnTimer <= 0f)
@@ -113,7 +136,6 @@ namespace IsometricMobile.Kitchen
 			_spawnInterval = spawnInterval;
 		}
 
-		/// <summary>Applies the current day's spawn speed and patience scaling.</summary>
 		public void ApplyDifficulty(float spawnIntervalSeconds, float patienceMultiplier)
 		{
 			_spawnInterval = Mathf.Max(1f, spawnIntervalSeconds);
@@ -128,31 +150,16 @@ namespace IsometricMobile.Kitchen
 
 		public bool TrySpendMoney(int amount)
 		{
-			if (amount < 0 || Money < amount)
-			{
-				return false;
-			}
-
+			if (amount < 0 || Money < amount) return false;
 			SetMoney(Money - amount);
 			return true;
 		}
 
-		public void SetRatingManager(StoreRatingManager manager)
-		{
-			ratingManager = manager;
-		}
+		public void SetRatingManager(StoreRatingManager manager) => ratingManager = manager;
+		public void SetMenuProgression(MenuProgressionManager manager) => menuProgression = manager;
+		public void ResetSpawnTimer(float seconds) => _spawnTimer = Mathf.Max(0f, seconds);
+		public void NotifyCustomerOrderReady() => OnStatsChanged?.Invoke();
 
-		public void SetMenuProgression(MenuProgressionManager manager)
-		{
-			menuProgression = manager;
-		}
-
-		public void ResetSpawnTimer(float seconds)
-		{
-			_spawnTimer = Mathf.Max(0f, seconds);
-		}
-
-		/// <summary>Removes every customer and frees all dining seats (used at day end).</summary>
 		public void ClearAllCustomers()
 		{
 			_queue.Clear();
@@ -179,31 +186,32 @@ namespace IsometricMobile.Kitchen
 
 		public bool CanServeFrontCustomer(RecipeDefinition dishRecipe)
 		{
-			if (_queue.Count == 0 || dishRecipe == null)
-			{
-				return false;
-			}
-
+			if (_queue.Count == 0 || dishRecipe == null) return false;
 			CustomerAgent front = _queue[0];
 			return front != null
-				&& front.IsAtQueueDestination
+				&& front.IsReadyToBeServed
 				&& front.RequestedRecipe == dishRecipe;
 		}
 
 		public void ServeFrontCustomer(KitchenItemInstance dish)
 		{
-			if (_queue.Count == 0 || dish == null || dish.Recipe == null)
+			if (_queue.Count == 0 || dish == null || dish.Recipe == null) return;
+
+			CustomerAgent front = _queue[0];
+			if (front == null || !front.IsReadyToBeServed) return;
+
+			Money += dish.Recipe.SellPrice;
+
+			// Setor bertahap untuk double order: jika belum lengkap, NPC tetap menunggu porsi berikutnya
+			bool orderCompleted = front.TryReceiveDishPortion(partialOrderPatienceBonus);
+			if (!orderCompleted)
 			{
+				OnStatsChanged?.Invoke();
 				return;
 			}
 
-			CustomerAgent front = _queue[0];
-			float patienceRatio = front != null ? front.PatienceRatio : 1f;
+			float patienceRatio = front.PatienceRatio;
 			_queue.RemoveAt(0);
-
-			int earned = dish.Recipe.SellPrice;
-
-			Money += earned;
 			ServedCount++;
 
 			if (ratingManager != null)
@@ -238,16 +246,14 @@ namespace IsometricMobile.Kitchen
 				? menuProgression.GetUnlockedRecipes()
 				: menuRecipes;
 
-			if (availableRecipes == null || availableRecipes.Length == 0)
-			{
-				return;
-			}
+			if (availableRecipes == null || availableRecipes.Length == 0) return;
 
 			RecipeDefinition recipe = availableRecipes[UnityEngine.Random.Range(0, availableRecipes.Length)];
 
 			GameObject go = new GameObject($"Customer_{ServedCount + LostCount + _queue.Count + 1}");
 			go.transform.position = spawnPoint != null ? spawnPoint.position : Vector3.zero;
 
+			Transform overheadAnchor = null;
 			GameObject visualPrefab = PickRandomNpcPrefab();
 			if (visualPrefab != null)
 			{
@@ -261,6 +267,8 @@ namespace IsometricMobile.Kitchen
 				{
 					cols[i].enabled = false;
 				}
+
+				overheadAnchor = FindChildByName(body.transform, "OverheadUiPoint");
 			}
 			else
 			{
@@ -276,7 +284,13 @@ namespace IsometricMobile.Kitchen
 				Destroy(body.GetComponent<Collider>());
 			}
 
-			CreateCustomerOverheadUI(go.transform, out Transform canvasTransform, out Text label, out Image badge, out Image patienceBar);
+			CreateCustomerOverheadUI(go.transform, overheadAnchor, out Transform canvasTransform, out Text label, out Image badge, out Image patienceBar);
+
+			int qty = RollOrderQuantity();
+			string dialog = BuildOrderDialog(recipe, qty);
+			float thinkTime = UnityEngine.Random.Range(
+				Mathf.Min(orderThinkMinSeconds, orderThinkMaxSeconds),
+				Mathf.Max(orderThinkMinSeconds, orderThinkMaxSeconds));
 
 			CustomerAgent agent = go.AddComponent<CustomerAgent>();
 			agent.ConfigureMovementAndSitting(
@@ -288,27 +302,83 @@ namespace IsometricMobile.Kitchen
 				npcCarryLocalOffset,
 				npcCarryItemScale,
 				hideCarriedDishWhileEating);
-			agent.Initialize(this, recipe, queueSlots[slotIndex], exitPoint, canvasTransform, label, badge, patienceBar, _patienceMultiplier);
+			// Di dalam SpawnCustomer() -> pemanggilan agent.Initialize(...):
+			agent.Initialize(
+				this,
+				recipe,
+				queueSlots[slotIndex],
+				exitPoint,
+				canvasTransform,
+				label,
+				badge,
+				patienceBar,
+				_patienceMultiplier,
+				qty,
+				dialog,
+				thinkTime,
+				slotIndex == 0);
 
 			_queue.Add(agent);
 			OnStatsChanged?.Invoke();
 		}
 
+		private int RollOrderQuantity()
+		{
+			if (!enableDoubleOrder || maxOrderQuantity <= 1) return 1;
+			if (UnityEngine.Random.value <= doubleOrderChance)
+			{
+				return UnityEngine.Random.Range(2, maxOrderQuantity + 1);
+			}
+
+			return 1;
+		}
+
+		private string BuildOrderDialog(RecipeDefinition recipe, int qty)
+		{
+			string menuName = recipe != null ? recipe.DisplayName : "Menu";
+			string hex = ColorUtility.ToHtmlStringRGB(menuHighlightColor);
+			string coloredMenu = $"<color=#{hex}>{menuName}</color>";
+
+			if (orderDialogTemplates == null || orderDialogTemplates.Length == 0)
+			{
+				return $"{coloredMenu} {qty}, Mas!";
+			}
+
+			string tpl = orderDialogTemplates[UnityEngine.Random.Range(0, orderDialogTemplates.Length)];
+			if (string.IsNullOrWhiteSpace(tpl))
+			{
+				return $"{coloredMenu} {qty}, Mas!";
+			}
+
+			return tpl.Replace("{menu}", coloredMenu).Replace("{qty}", qty.ToString());
+		}
+
+		private static Transform FindChildByName(Transform root, string targetName)
+		{
+			for (int i = 0; i < root.childCount; i++)
+			{
+				Transform child = root.GetChild(i);
+				if (string.Equals(child.name, targetName, StringComparison.OrdinalIgnoreCase))
+				{
+					return child;
+				}
+
+				Transform nested = FindChildByName(child, targetName);
+				if (nested != null) return nested;
+			}
+
+			return null;
+		}
+
 		private GameObject PickRandomNpcPrefab()
 		{
-			if (npcVisualPrefabs == null || npcVisualPrefabs.Length == 0)
-			{
-				return null;
-			}
+			if (npcVisualPrefabs == null || npcVisualPrefabs.Length == 0) return null;
 
 			int start = UnityEngine.Random.Range(0, npcVisualPrefabs.Length);
 			for (int i = 0; i < npcVisualPrefabs.Length; i++)
 			{
 				GameObject candidate = npcVisualPrefabs[(start + i) % npcVisualPrefabs.Length];
-				if (candidate != null)
-				{
-					return candidate;
-				}
+				if (candidate != null) return candidate;
 			}
 
 			return null;
@@ -316,21 +386,31 @@ namespace IsometricMobile.Kitchen
 
 		private void CreateCustomerOverheadUI(
 			Transform parent,
+			Transform customAnchor,
 			out Transform canvasTransform,
 			out Text label,
 			out Image badge,
 			out Image patienceBar)
 		{
 			GameObject canvasGo = new GameObject("OrderBubbleCanvas", typeof(Canvas));
-			canvasGo.transform.SetParent(parent, false);
-			canvasGo.transform.localPosition = new Vector3(0f, 2.35f, 0f);
-			canvasGo.transform.localScale = Vector3.one * 0.012f;
+			if (customAnchor != null)
+			{
+				canvasGo.transform.SetParent(customAnchor, false);
+				canvasGo.transform.localPosition = Vector3.zero;
+			}
+			else
+			{
+				canvasGo.transform.SetParent(parent, false);
+				canvasGo.transform.localPosition = overheadUiOffset;
+			}
+
+			canvasGo.transform.localScale = Vector3.one * overheadUiScale;
 
 			Canvas canvas = canvasGo.GetComponent<Canvas>();
 			canvas.renderMode = RenderMode.WorldSpace;
 
 			RectTransform rootRect = canvasGo.GetComponent<RectTransform>();
-			rootRect.sizeDelta = new Vector2(180f, 70f);
+			rootRect.sizeDelta = overheadUiSize;
 
 			GameObject bgGo = new GameObject("BubbleBg", typeof(Image));
 			bgGo.transform.SetParent(canvasGo.transform, false);
@@ -344,8 +424,8 @@ namespace IsometricMobile.Kitchen
 			GameObject badgeGo = new GameObject("DishColor", typeof(Image));
 			badgeGo.transform.SetParent(bgGo.transform, false);
 			RectTransform badgeRect = badgeGo.GetComponent<RectTransform>();
-			badgeRect.anchorMin = new Vector2(0.05f, 0.35f);
-			badgeRect.anchorMax = new Vector2(0.22f, 0.85f);
+			badgeRect.anchorMin = new Vector2(0.04f, 0.34f);
+			badgeRect.anchorMax = new Vector2(0.16f, 0.84f);
 			badgeRect.offsetMin = Vector2.zero;
 			badgeRect.offsetMax = Vector2.zero;
 			badge = badgeGo.GetComponent<Image>();
@@ -353,22 +433,26 @@ namespace IsometricMobile.Kitchen
 			GameObject txtGo = new GameObject("OrderText", typeof(Text));
 			txtGo.transform.SetParent(bgGo.transform, false);
 			RectTransform txtRect = txtGo.GetComponent<RectTransform>();
-			txtRect.anchorMin = new Vector2(0.26f, 0.30f);
+			txtRect.anchorMin = new Vector2(0.20f, 0.28f);
 			txtRect.anchorMax = new Vector2(0.96f, 0.92f);
 			txtRect.offsetMin = Vector2.zero;
 			txtRect.offsetMax = Vector2.zero;
 			label = txtGo.GetComponent<Text>();
 			label.font = uiFont != null ? uiFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-			label.fontSize = 20;
+			label.fontSize = overheadFontSize;
 			label.fontStyle = FontStyle.Bold;
 			label.alignment = TextAnchor.MiddleLeft;
+			label.horizontalOverflow = HorizontalWrapMode.Wrap;
+			label.verticalOverflow = VerticalWrapMode.Truncate;
 			label.color = Color.white;
+			label.color = Color.white;
+			label.supportRichText = true;
 
 			GameObject barBg = new GameObject("PatienceBg", typeof(Image));
 			barBg.transform.SetParent(bgGo.transform, false);
 			RectTransform barBgRect = barBg.GetComponent<RectTransform>();
-			barBgRect.anchorMin = new Vector2(0.05f, 0.10f);
-			barBgRect.anchorMax = new Vector2(0.95f, 0.24f);
+			barBgRect.anchorMin = new Vector2(0.04f, 0.10f);
+			barBgRect.anchorMax = new Vector2(0.96f, 0.22f);
 			barBgRect.offsetMin = Vector2.zero;
 			barBgRect.offsetMax = Vector2.zero;
 			barBg.GetComponent<Image>().color = new Color(0.25f, 0.25f, 0.28f, 1f);
@@ -403,7 +487,7 @@ namespace IsometricMobile.Kitchen
 		{
 			for (int i = 0; i < _queue.Count && i < queueSlots.Length; i++)
 			{
-				_queue[i].AssignQueueSpot(queueSlots[i]);
+				_queue[i].AssignQueueSpot(queueSlots[i], i == 0);
 			}
 		}
 

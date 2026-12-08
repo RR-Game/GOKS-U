@@ -31,14 +31,13 @@ namespace IsometricMobile.Kitchen
         [SerializeField] private StoreRatingManager ratingManager;
 
         [Header("Clock (hours)")]
-        [SerializeField, Range(0, 23)] private int dayStartHour = 6;
+        [SerializeField, Range(0, 23)] private int dayStartHour = 1;
 
         [Tooltip("Hour when the day automatically ends. 24 = tengah malam.")]
         [SerializeField, Range(1, 30)] private int autoEndHour = 24;
 
-        [Tooltip("Real seconds for one in-game minute. 0.125 = 18 jam permainan dalam 135 detik.")]
-        [SerializeField, Min(0.01f)] private float realSecondsPerGameMinute = 0.125f;
-
+	    [Tooltip("Real seconds for one in-game minute. 1 = 1 menit game per 1 detik nyata.")]
+	    [SerializeField, Min(0.01f)] private float realSecondsPerGameMinute = 1f;
         [Header("Day Loop")]
         [SerializeField, Min(1)] private int startingDay = 1;
         [SerializeField] private bool autoStart = true;
@@ -58,7 +57,8 @@ namespace IsometricMobile.Kitchen
         public bool IsStoreOpen { get; private set; }
         public int DayNumber { get; private set; } = 1;
         public int DayEarnings { get; private set; }
-        public float CurrentTimeMinutes { get; private set; }
+	    public float CurrentTimeMinutes { get; private set; }
+	    public float RealSecondsPerGameMinute => Mathf.Max(0.01f, realSecondsPerGameMinute);
 
         public GameDayPhase Phase
         {
@@ -202,10 +202,10 @@ namespace IsometricMobile.Kitchen
                 autoEndHour = 24;
             }
 
-            if (realSecondsPerGameMinute <= 0f)
-            {
-                realSecondsPerGameMinute = 0.125f;
-            }
+	        if (realSecondsPerGameMinute <= 0f)
+	        {
+		        realSecondsPerGameMinute = 1f;
+	        }
         }
 
         private void Start()
