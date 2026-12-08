@@ -5,17 +5,19 @@ namespace IsometricMobile.Kitchen
 {
 	/// <summary>
 	/// HUD mobile untuk scene Kota/Toko (analog gaya Kios): joystick, tombol aksi,
-	/// panel atas (uang/hari/jam/tas), vitals, hotbar carry, label carry di atas pemain.
+	/// panel atas (uang/hari/tanggal/jam/tas), vitals, hotbar carry, label carry di atas pemain.
 	/// </summary>
 	public class TownHudBootstrap : MonoBehaviour
 	{
 		private PlayerCarryInteractor _interactor;
 		private IsometricCharacterController _controller;
+		private GameDayManager _dayManager;
 
 		private Button _actionButton;
 		private Image _actionButtonImage;
 		private Text _actionButtonText;
 		private Text _topInfoText;
+		private float _clockTickAccum;
 
 		private static readonly Color ActiveBtnColor = new Color(0.18f, 0.72f, 0.36f, 0.95f);
 		private static readonly Color IdleBtnColor = new Color(0.22f, 0.25f, 0.30f, 0.65f);
@@ -38,6 +40,7 @@ namespace IsometricMobile.Kitchen
 			_controller = _interactor != null
 				? _interactor.GetComponent<IsometricCharacterController>()
 				: FindAnyObjectByType<IsometricCharacterController>();
+			_dayManager = FindAnyObjectByType<GameDayManager>();
 
 			if (_interactor == null)
 			{
@@ -57,9 +60,47 @@ namespace IsometricMobile.Kitchen
 			{
 				GameSessionManager.Instance.OnSessionDataChanged += RefreshTopInfo;
 			}
+			if (_dayManager != null)
+			{
+				_dayManager.OnStateChanged += RefreshTopInfo;
+			}
 
 			RefreshActionButton();
 			RefreshTopInfo();
+		}
+
+		private void Update()
+		{
+			if (GameSessionManager.Instance == null)
+			{
+				return;
+			}
+
+			// Jika tidak ada GameDayManager (scene Town/Toko), tick waktu sederhana agar jam berjalan
+			if (_dayManager == null)
+			{
+				float realSecondsPerGameMinute = 0.125f;
+				_clockTickAccum += Time.deltaTime;
+				float minutesToAdd = _clockTickAccum / Mathf.Max(0.01f, realSecondsPerGameMinute);
+				if (minutesToAdd >= 1f)
+				{
+					int whole = Mathf.FloorToInt(minutesToAdd);
+					_clockTickAccum -= whole * Mathf.Max(0.01f, realSecondsPerGameMinute);
+					var data = GameSessionManager.Instance.CurrentData;
+					data.currentTimeMinutes = Mathf.Min(data.currentTimeMinutes + whole, 24f * 60f);
+					RefreshTopInfo();
+				}
+			}
+			else
+			{
+				// Ada GameDayManager: refresh berkala supaya menit ikut update
+				_clockTickAccum += Time.deltaTime;
+				if (_clockTickAccum >= 0.25f)
+				{
+					_clockTickAccum = 0f;
+					RefreshTopInfo();
+				}
+			}
 		}
 
 		private void OnDestroy()
@@ -72,6 +113,10 @@ namespace IsometricMobile.Kitchen
 			if (GameSessionManager.Instance != null)
 			{
 				GameSessionManager.Instance.OnSessionDataChanged -= RefreshTopInfo;
+			}
+			if (_dayManager != null)
+			{
+				_dayManager.OnStateChanged -= RefreshTopInfo;
 			}
 		}
 
@@ -210,13 +255,13 @@ namespace IsometricMobile.Kitchen
 				new Vector2(0f, 1f),
 				new Vector2(0f, 1f),
 				new Vector2(24f, -24f),
-				new Vector2(620f, 72f));
+				new Vector2(760f, 72f));
 
 			_topInfoText = RuntimeUiFactory.CreateText(
 				panel.transform,
 				"TownInfoText",
-				"Rp0  |  Hari 1  |  Tas 0/10",
-				22,
+				"Rp0  |  ...",
+				20,
 				Color.white,
 				TextAnchor.MiddleLeft);
 			RuntimeUiFactory.Stretch(_topInfoText.rectTransform, 16f);
@@ -299,12 +344,23 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
-			int totalMin = Mathf.FloorToInt(session.CurrentData.currentTimeMinutes);
+			int dayNum = session.DayNumber;
+			int totalMin;
+			if (_dayManager != null)
+			{
+				totalMin = _dayManager.CurrentClockMinutes;
+			}
+			else
+			{
+				totalMin = Mathf.FloorToInt(session.CurrentData.currentTimeMinutes);
+			}
 			int hour = totalMin / 60;
 			int min = totalMin % 60;
+			var date = BusinessCalendar.GetDate(dayNum);
+			string dateStr = $"{date.ShortDayName}, {date.DayOfMonth} {date.ShortMonthName} {date.Year}";
 
 			_topInfoText.text =
-				$"Rp{session.Money:N0}   |   Hari {session.DayNumber} ({hour:00}:{min:00})   |   Tas {session.TotalShoppingBagItems}/{session.ShoppingBagCapacity}";
+				$"Rp{session.Money:N0}   |   {dateStr}   |   {hour:00}:{min:00}   |   Tas {session.TotalShoppingBagItems}/{session.ShoppingBagCapacity}";
 		}
 	}
 }
