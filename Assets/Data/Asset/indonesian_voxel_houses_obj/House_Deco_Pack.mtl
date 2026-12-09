@@ -1,0 +1,9 @@
+# Shared Material for Indonesian Voxel Deco House Pack (Single Texture Atlas)
+newmtl HouseAtlasMat
+Ka 1.000 1.000 1.000
+Kd 1.000 1.000 1.000
+Ks 0.040 0.040 0.040
+Ns 12.0
+d 1.0
+illum 2
+map_Kd House_Atlas.png

@@ -1,0 +1,9 @@
+# Shared Material for Indonesian Voxel Rental Kiosk Row (Single Texture Atlas)
+newmtl KiosRowAtlasMat
+Ka 1.000 1.000 1.000
+Kd 1.000 1.000 1.000
+Ks 0.040 0.040 0.040
+Ns 12.0
+d 1.0
+illum 2
+map_Kd Kios_Row_Atlas.png
