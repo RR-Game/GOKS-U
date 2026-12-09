@@ -1,0 +1,9 @@
+# Shared Material for Modular Voxel Road Pack (Single Texture Atlas)
+newmtl RoadAtlasMat
+Ka 1.000 1.000 1.000
+Kd 1.000 1.000 1.000
+Ks 0.050 0.050 0.050
+Ns 16.0
+d 1.0
+illum 2
+map_Kd Road_Atlas.png
