@@ -295,27 +295,53 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
-			GameObject spawnObj = GameObject.Find($"Spawn_{PendingSpawnPointId}");
-			if (spawnObj == null)
-			{
-				spawnObj = GameObject.Find(PendingSpawnPointId);
-			}
-
+			Transform targetSpawn = FindSpawnTransform(PendingSpawnPointId);
 			IsometricCharacterController player = FindAnyObjectByType<IsometricCharacterController>();
-			if (spawnObj != null && player != null)
+
+			if (targetSpawn != null && player != null)
 			{
 				CharacterController cc = player.GetComponent<CharacterController>();
 				if (cc != null) cc.enabled = false;
 
-				player.transform.position = spawnObj.transform.position;
-				player.transform.rotation = spawnObj.transform.rotation;
+				player.transform.position = targetSpawn.position;
+				player.transform.rotation = targetSpawn.rotation;
 
 				if (cc != null) cc.enabled = true;
+			}
+			else if (targetSpawn == null)
+			{
+				Debug.LogWarning($"[GameSessionManager] Titik spawn '{PendingSpawnPointId}' tidak ditemukan di scene aktif.");
 			}
 
 			PendingSpawnPointId = string.Empty;
 		}
 
+		private static Transform FindSpawnTransform(string spawnId)
+		{
+			// 1) Prioritas utama: cari komponen SceneSpawnPoint dengan SpawnId cocok (tidak peka huruf besar/kecil)
+			SceneSpawnPoint[] points = FindObjectsByType<SceneSpawnPoint>(FindObjectsSortMode.None);
+			SceneSpawnPoint fallbackDefault = null;
+
+			for (int i = 0; i < points.Length; i++)
+			{
+				if (points[i] == null) continue;
+				if (string.Equals(points[i].SpawnId, spawnId, StringComparison.OrdinalIgnoreCase))
+				{
+					return points[i].transform;
+				}
+				if (points[i].IsDefaultSpawn && fallbackDefault == null)
+				{
+					fallbackDefault = points[i];
+				}
+			}
+
+			// 2) Kompatibilitas lama: cari nama GameObject "Spawn_<ID>" atau "<ID>"
+			GameObject byName = GameObject.Find($"Spawn_{spawnId}") ?? GameObject.Find(spawnId);
+			if (byName != null) return byName.transform;
+
+			// 3) Fallback ke default spawn jika ada
+			return fallbackDefault != null ? fallbackDefault.transform : null;
+		}
 		private void HookDayManager()
 		{
 			UnhookDayManager();

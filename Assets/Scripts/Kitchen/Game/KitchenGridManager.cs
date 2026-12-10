@@ -92,16 +92,47 @@ namespace IsometricMobile.Kitchen
 				return false;
 			}
 
-			for (int x = origin.x; x < origin.x + size.x; x++)
+			// 1) Cek langsung terhadap SEMUA PlaceableEquipment aktif di scene berdasarkan posisi & ukuran grid-nya
+			//    (tetap akurat walaupun ada alat yang belum sempat Register ke _cells)
+			PlaceableEquipment[] allEquipments = FindObjectsByType<PlaceableEquipment>(FindObjectsSortMode.None);
+			for (int i = 0; i < allEquipments.Length; i++)
 			{
-				for (int y = origin.y; y < origin.y + size.y; y++)
+				PlaceableEquipment other = allEquipments[i];
+				if (other == null || other == ignore || !other.isActiveAndEnabled) continue;
+
+				// Abaikan objek di luar area lantai grid (misal CustomerSpawn / CustomerExit)
+				Vector3 localPos = other.transform.position - gridOriginWorld;
+				if (localPos.x < -tileSize || localPos.z < -tileSize ||
+					localPos.x > (gridWidth + 1) * tileSize || localPos.z > (gridHeight + 1) * tileSize)
 				{
-					PlaceableEquipment occupant = _cells[x, y];
-					if (occupant != null && occupant != ignore)
-					{
-						return false;
-					}
+					continue;
 				}
+
+				Vector2Int otherSize = other.CurrentSize;
+				Vector2Int otherOrigin = SnapWorldToGridOriginForSize(other.transform.position, otherSize);
+
+				bool overlapX = origin.x < otherOrigin.x + otherSize.x && origin.x + size.x > otherOrigin.x;
+				bool overlapY = origin.y < otherOrigin.y + otherSize.y && origin.y + size.y > otherOrigin.y;
+				if (overlapX && overlapY)
+				{
+					return false;
+				}
+			}
+
+			// 2) Cek tabrakan fisik (OverlapBox) terhadap meja/halangan lain yang tidak punya PlaceableEquipment
+			Vector3 worldCenter = GridToWorldCenter(origin, size);
+			Vector3 boxCenter = new Vector3(worldCenter.x, gridOriginWorld.y + 0.65f, worldCenter.z);
+			Vector3 halfExtents = new Vector3(size.x * tileSize * 0.45f, 0.45f, size.y * tileSize * 0.45f);
+
+			Collider[] hits = Physics.OverlapBox(boxCenter, halfExtents, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+			for (int i = 0; i < hits.Length; i++)
+			{
+				Collider col = hits[i];
+				if (col == null) continue;
+				if (ignore != null && col.transform.IsChildOf(ignore.transform)) continue;
+				if (col.bounds.max.y <= gridOriginWorld.y + 0.08f) continue; // Abaikan lantai
+				if (col.GetComponentInParent<IsometricCharacterController>() != null) continue; // Abaikan player
+				return false;
 			}
 
 			return true;

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.RecipeDefinition
   recipeId: nasi_sapi_lada_hitam
   displayName: Nasi Sapi Lada Hitam
-  requiredIngredient: {fileID: 11400000, guid: b8f3c55059ad3824294b629c78592b7f, type: 2}
+  requiredIngredient: {fileID: 11400000, guid: 9ff7ea1d843a3b54ba8986eeea7cb0cf, type: 2}
   requiredIngredients:
   - ingredient: {fileID: 11400000, guid: 9ff7ea1d843a3b54ba8986eeea7cb0cf, type: 2}
     amount: 1
