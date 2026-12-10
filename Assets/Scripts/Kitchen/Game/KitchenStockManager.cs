@@ -71,7 +71,11 @@ namespace IsometricMobile.Kitchen
 #endif
 
         private readonly Dictionary<string, int> _chillerStock = new Dictionary<string, int>();
-        private readonly Dictionary<string, int> _pantryStock = new Dictionary<string, int>();
+	    private readonly Dictionary<string, int> _pantryStock = new Dictionary<string, int>();
+	    private readonly Dictionary<string, Queue<IngredientStar>> _chillerStars =
+		    new Dictionary<string, Queue<IngredientStar>>();
+	    private readonly Dictionary<string, Queue<IngredientStar>> _pantryStars =
+		    new Dictionary<string, Queue<IngredientStar>>();
 
         public event Action OnStockChanged;
 
@@ -259,6 +263,7 @@ namespace IsometricMobile.Kitchen
 		    {
 			    foreach (var kv in pantry)
 				    if (kv.Value > 0) _pantryStock[kv.Key] = kv.Value;
+				    
 		    }
 
 		    OnStockChanged?.Invoke();
@@ -273,6 +278,35 @@ namespace IsometricMobile.Kitchen
 			    int levelCap = c.levelCapacities[Mathf.Clamp(c.level - 1, 0, c.levelCapacities.Length - 1)];
 			    c.capacitySlots = Mathf.Max(c.capacitySlots, levelCap);
 		    }
+	    }
+	    private Dictionary<string, Queue<IngredientStar>> GetStarDict(string containerId)
+	    {
+		    if (containerId == "chiller") return _chillerStars;
+		    if (containerId == "pantry") return _pantryStars;
+		    return null;
+	    }
+
+	    public void RecordStar(string containerId, string ingredientId, IngredientStar star)
+	    {
+		    var map = GetStarDict(containerId);
+		    if (map == null || string.IsNullOrEmpty(ingredientId)) return;
+		    if (!map.TryGetValue(ingredientId, out var q))
+		    {
+			    q = new Queue<IngredientStar>();
+			    map[ingredientId] = q;
+		    }
+		    q.Enqueue(star);
+	    }
+
+	    public IngredientStar PopStar(string containerId, string ingredientId)
+	    {
+		    var map = GetStarDict(containerId);
+		    if (map != null && !string.IsNullOrEmpty(ingredientId) &&
+			    map.TryGetValue(ingredientId, out var q) && q.Count > 0)
+		    {
+			    return q.Dequeue();
+		    }
+		    return IngredientStar.Biasa;
 	    }
     }
 }

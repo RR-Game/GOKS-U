@@ -7021,8 +7021,8 @@ Transform:
   m_GameObject: {fileID: 385762669}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 1, z: -0, w: 0.0000004172325}
-  m_LocalPosition: {x: -6.0451226, y: 0.9546666, z: 0.780108}
-  m_LocalScale: {x: 1.4666667, y: 1.3333334, z: 0.73332}
+  m_LocalPosition: {x: -6.0451226, y: 0.9546666, z: 0.94677466}
+  m_LocalScale: {x: 1.4666667, y: 1.3333334, z: 0.39995274}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1356227467}
@@ -16473,7 +16473,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 930082591}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -16552,13 +16552,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 930082591}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -5, y: 1, z: 6}
-  m_LocalScale: {x: 2.2, y: 2, z: 0.6}
+  m_LocalRotation: {x: -0, y: -1, z: -0, w: 0.0000004172325}
+  m_LocalPosition: {x: 2.4999995, y: 1.0833334, z: -1.500001}
+  m_LocalScale: {x: 1.4666667, y: 2.5, z: 0.40000004}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_Father: {fileID: 253207196}
+  m_LocalEulerAnglesHint: {x: 0, y: -180, z: 0}
 --- !u!1 &933636504 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8164078558771037576, guid: 5a57451aceb154241af43453572e50a6, type: 3}
@@ -30448,7 +30448,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 8e5c5bec8f18cf74caaff74b01b1e675, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 930082596}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 8164078558771037576, guid: 8e5c5bec8f18cf74caaff74b01b1e675, type: 3}
       insertIndex: -1
@@ -36022,7 +36025,6 @@ SceneRoots:
   - {fileID: 1051359598}
   - {fileID: 1208215479}
   - {fileID: 461857343}
-  - {fileID: 930082596}
   - {fileID: 1782410782}
   - {fileID: 926246469}
   - {fileID: 767944933}

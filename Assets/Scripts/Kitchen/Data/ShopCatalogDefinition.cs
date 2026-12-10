@@ -8,6 +8,7 @@ namespace IsometricMobile.Kitchen
 	{
 		public IngredientDefinition ingredient;
 		[Min(100)] public int price = 5000;
+		public IngredientStar quality = IngredientStar.Biasa;
 		[Tooltip("0 = tanpa batas. Khusus Kopdes isi misal 5 atau 10 untuk kuota subsidi per hari.")]
 		[Min(0)] public int dailyQuota = 0;
 	}

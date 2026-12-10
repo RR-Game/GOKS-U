@@ -188,11 +188,12 @@ namespace IsometricMobile.Kitchen
 			{
 				return;
 			}
-
 			IngredientDefinition ingredient = player.HeldItem.Ingredient;
+			IngredientStar heldStar = player.HeldItem.Star;
 			if (stockManager.TryAdd(ContainerId, ingredient, 1))
 			{
-				player.TakeHeldItem();
+			    stockManager.RecordStar(ContainerId, ingredient.IngredientId, heldStar);
+			    player.TakeHeldItem();
 			}
 		}
 
@@ -222,7 +223,10 @@ namespace IsometricMobile.Kitchen
 			if (ingredient == null || stockManager == null) return;
 
 			if (!stockManager.TryTake(ContainerId, ingredient, 1)) return;
-			player.TryGiveItem(new KitchenItemInstance(ingredient, ingredient.MaxFreshness));
+			IngredientStar star = stockManager.PopStar(ContainerId, ingredient.IngredientId);
+			var takenItem = new KitchenItemInstance(ingredient, ingredient.MaxFreshness);
+			takenItem.Star = star;
+			player.TryGiveItem(takenItem);
 		}
 		private int CountMatchingBagItems()
 		{
@@ -260,11 +264,9 @@ namespace IsometricMobile.Kitchen
 				{
 					if (stockManager.TryAdd(ContainerId, ing, 1))
 					{
+						IngredientStar bagStar = CookingQualitySystem.PopBagStar(ing.IngredientId);
+						stockManager.RecordStar(ContainerId, ing.IngredientId, bagStar);
 						stored++;
-					}
-					else
-					{
-						break; // Kapasitas penuh
 					}
 				}
 

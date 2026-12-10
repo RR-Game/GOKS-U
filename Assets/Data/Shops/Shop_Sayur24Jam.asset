@@ -18,4 +18,8 @@ MonoBehaviour:
   closeHour: 24
   isKopdes: 0
   requireKopdesCard: 0
-  items: []
+  items:
+  - ingredient: {fileID: 11400000, guid: 3ec809e42a081104d867fc854646eaaf, type: 2}
+    price: 0
+    quality: 2
+    dailyQuota: 0

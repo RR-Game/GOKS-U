@@ -57,6 +57,12 @@ namespace IsometricMobile.Kitchen
 				if (_cookTimer >= _activeRecipe.CookDuration)
 				{
 					_currentItem.State = KitchenItemState.Cooked;
+					if (CookingQualitySystem.Instance != null)
+					{
+						_currentItem.QualityData = CookingQualitySystem.Instance.EvaluateCookedDish(
+							_currentItem.Star, _activeRecipe.SellPrice, false, _currentItem.Freshness);
+						CookingQualitySystem.Instance.AddCookExp();
+					}
 					_currentItem.Recipe = _activeRecipe;
 					_burnTimer = 0f;
 
@@ -77,6 +83,11 @@ namespace IsometricMobile.Kitchen
 				if (_burnTimer >= _activeRecipe.BurnGraceDuration)
 				{
 					_currentItem.State = KitchenItemState.Burned;
+					if (CookingQualitySystem.Instance != null && _activeRecipe != null)
+					{
+						_currentItem.QualityData = CookingQualitySystem.Instance.EvaluateCookedDish(
+							_currentItem.Star, _activeRecipe.SellPrice, true, _currentItem.Freshness);
+					}
 					if (contentsVisual != null)
 					{
 						contentsVisual.Refresh(_currentItem);

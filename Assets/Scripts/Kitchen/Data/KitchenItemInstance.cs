@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -21,7 +21,9 @@ namespace IsometricMobile.Kitchen
         public IngredientDefinition Ingredient;
         public RecipeDefinition Recipe;
         public KitchenItemState State;
-        public float Freshness;
+	    public float Freshness;
+	    public IngredientStar Star = IngredientStar.Biasa;
+	    public DishQualityData QualityData;
 
         private readonly List<IngredientDefinition> _ingredients = new List<IngredientDefinition>();
         private float _decayPerSecond = 0.25f;

@@ -111,7 +111,10 @@ namespace IsometricMobile.Kitchen
 					}
 
 					string id = item.ingredient.IngredientId;
-					string sub = $"Rp{item.price:N0}";
+					string starLabel = item.quality == IngredientStar.Premium ? "★★★ Premium"
+						: item.quality == IngredientStar.Segar ? "★★ Segar"
+						: "★ Biasa";
+					string sub = $"Rp{item.price:N0}  |  {starLabel}";
 
 					if (item.dailyQuota > 0)
 					{
@@ -176,6 +179,7 @@ namespace IsometricMobile.Kitchen
 			}
 
 			session.TryAddToShoppingBag(id, 1);
+			CookingQualitySystem.RecordBagStar(id, item.quality);
 
 			if (item.dailyQuota > 0)
 			{

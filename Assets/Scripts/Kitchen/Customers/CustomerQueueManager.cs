@@ -200,7 +200,11 @@ namespace IsometricMobile.Kitchen
 			CustomerAgent front = _queue[0];
 			if (front == null || !front.IsReadyToBeServed) return;
 
-			Money += dish.Recipe.SellPrice;
+			var qSys = CookingQualitySystem.Instance;
+			int sellPrice = qSys != null
+    			? qSys.GetMenuPrice(dish.Recipe.RecipeId, dish.Recipe.SellPrice)
+    			: dish.Recipe.SellPrice;
+			Money += sellPrice;
 
 			// Setor bertahap untuk double order: jika belum lengkap, NPC tetap menunggu porsi berikutnya
 			bool orderCompleted = front.TryReceiveDishPortion(partialOrderPatienceBonus);
@@ -216,10 +220,12 @@ namespace IsometricMobile.Kitchen
 
 			if (ratingManager != null)
 			{
-				float foodGrade = Mathf.Clamp01(dish.Freshness / 100f);
-				float serviceGrade = Mathf.Clamp01(patienceRatio);
-				float reviewScore = Mathf.Lerp(1f, 5f, foodGrade * 0.65f + serviceGrade * 0.35f);
-				ratingManager.RecordServedCustomer(reviewScore);
+			    float foodReview = qSys != null
+				    ? qSys.CalculateReviewScore(dish.QualityData, sellPrice)
+				    : Mathf.Lerp(1f, 5f, Mathf.Clamp01(dish.Freshness / 100f));
+			    float serviceReview = Mathf.Lerp(1f, 5f, Mathf.Clamp01(patienceRatio));
+			    float reviewScore = foodReview * 0.7f + serviceReview * 0.3f;
+			    ratingManager.RecordServedCustomer(reviewScore);
 			}
 
 			TryReserveAnySeat(out DiningTable table, out Transform seat);

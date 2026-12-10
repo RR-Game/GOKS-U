@@ -4646,6 +4646,7 @@ GameObject:
   - component: {fileID: 828335413}
   - component: {fileID: 828335411}
   - component: {fileID: 828335409}
+  - component: {fileID: 828335415}
   m_Layer: 0
   m_Name: KioskSystems
   m_TagString: Untagged
@@ -4857,6 +4858,22 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &828335415
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828335408}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a06046f7e2b5603429b8150560987960, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.CookingQualitySystem
+  skillLevel: 1
+  currentExp: 0
+  expPerLevelStep: 50
+  expPerCook: 2
 --- !u!1 &830048497
 GameObject:
   m_ObjectHideFlags: 0
@@ -9394,7 +9411,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameSessionManager
   realSecondsPerGameMinute: 1
   autoEndHour: 24
-  autoLoadSaveOnStart: 1
+  autoLoadSaveOnStart: 0
   autoSaveOnSceneTransition: 1
   autoSaveOnDayEnd: 1
 --- !u!4 &1750561258
