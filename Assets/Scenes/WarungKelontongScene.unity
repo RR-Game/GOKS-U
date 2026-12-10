@@ -1623,7 +1623,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.ShopCounterStation
   catalog: {fileID: 11400000, guid: 5e5477f257904324ba772d77283c7d00, type: 2}
   highlightVisual: {fileID: 0}
-  popup: {fileID: 0}
+  popup: {fileID: 1169125121}
 --- !u!23 &1679927004
 MeshRenderer:
   m_ObjectHideFlags: 0

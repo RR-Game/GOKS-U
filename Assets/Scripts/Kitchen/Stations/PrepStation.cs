@@ -321,20 +321,27 @@ namespace IsometricMobile.Kitchen
 		{
 			_ingredientBuffer.Clear();
 			float totalFreshness = 0f;
+			float totalStars = 0f;
 
 			for (int i = 0; i < _addedItems.Count; i++)
 			{
 				_ingredientBuffer.Add(_addedItems[i].Ingredient);
 				totalFreshness += _addedItems[i].Freshness;
+				totalStars += (int)_addedItems[i].Star;
 			}
 
 			float averageFreshness = _addedItems.Count > 0
 				? totalFreshness / _addedItems.Count
 				: 100f;
 
-			return new KitchenItemInstance(recipe, _ingredientBuffer, averageFreshness);
-		}
+			int avgStarInt = _addedItems.Count > 0
+				? Mathf.Clamp(Mathf.RoundToInt(totalStars / _addedItems.Count), 1, 3)
+				: 1;
 
+			KitchenItemInstance dish = new KitchenItemInstance(recipe, _ingredientBuffer, averageFreshness);
+			dish.Star = (IngredientStar)avgStarInt;
+			return dish;
+		}
 		private void RefreshVisual()
 		{
 			_floatingLabel?.ForceRefresh();

@@ -190,5 +190,46 @@ namespace IsometricMobile.Kitchen
 			}
 			return IngredientStar.Biasa;
 		}
+		/// <summary>
+		/// Peluang (0.0 - 1.0) calon pelanggan jadi masuk warung berdasarkan harga jual vs harga wajar.
+		/// > 2.0x harga standar = 0% (tidak ada pelanggan yang mau datang sama sekali).
+		/// </summary>
+		public float GetPriceDemandChance(RecipeDefinition recipe)
+		{
+			if (recipe == null) return 1f;
+
+			int sellPrice = GetMenuPrice(recipe.RecipeId, recipe.SellPrice);
+			// Patokan harga wajar naik seiring level skill player (Lv 1: 1.0x, Lv 10: 1.45x)
+			float skillAllowance = Mathf.Lerp(1.0f, 1.45f, (Mathf.Clamp(skillLevel, 1, 10) - 1f) / 9f);
+			float standardPrice = Mathf.Max(1000f, recipe.SellPrice * skillAllowance);
+			float ratio = sellPrice / standardPrice;
+
+			if (ratio <= 1.15f) return 1.0f;                                        // Normal / Murah -> 100% ramai
+			if (ratio <= 1.50f) return Mathf.Lerp(1.0f, 0.40f, (ratio - 1.15f) / 0.35f); // Agak sepi
+			if (ratio <= 2.00f) return Mathf.Lerp(0.40f, 0.05f, (ratio - 1.50f) / 0.50f); // Sepi banget!
+			return 0f;                                                              // > 2x harga standar -> 0 pelanggan!
+		}
+
+		public string GetPriceStatusLabel(RecipeDefinition recipe, out Color statusColor)
+		{
+			float chance = GetPriceDemandChance(recipe);
+			if (chance <= 0.001f)
+			{
+				statusColor = new Color(1f, 0.32f, 0.32f);
+				return "KEMAHALAN! (0 Pelanggan)";
+			}
+			if (chance < 0.35f)
+			{
+				statusColor = new Color(1f, 0.60f, 0.25f);
+				return $"Sepi Banget ({Mathf.RoundToInt(chance * 100f)}%)";
+			}
+			if (chance < 0.85f)
+			{
+				statusColor = new Color(0.98f, 0.86f, 0.36f);
+				return $"Agak Sepi ({Mathf.RoundToInt(chance * 100f)}%)";
+			}
+			statusColor = new Color(0.55f, 0.95f, 0.65f);
+			return "Harga Pas (Ramai)";
+		}
 	}
 }

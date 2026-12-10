@@ -20,8 +20,10 @@ MonoBehaviour:
   requireKopdesCard: 0
   items:
   - ingredient: {fileID: 11400000, guid: 27646f8b2635b0643a1f86a3a14db998, type: 2}
-    price: 1000000
+    price: 100
+    quality: 1
     dailyQuota: 0
-  - ingredient: {fileID: 0}
-    price: 0
+  - ingredient: {fileID: 11400000, guid: a695bd3899d24894980f110eb8f328ff, type: 2}
+    price: 100
+    quality: 1
     dailyQuota: 0

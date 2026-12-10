@@ -255,6 +255,16 @@ namespace IsometricMobile.Kitchen
 			if (availableRecipes == null || availableRecipes.Length == 0) return;
 
 			RecipeDefinition recipe = availableRecipes[UnityEngine.Random.Range(0, availableRecipes.Length)];
+			// Cek minat pelanggan terhadap harga menu; jika kemahalan, calon pelanggan batal masuk!
+			var qSys = CookingQualitySystem.Instance;
+			if (qSys != null)
+			{
+				float demandChance = qSys.GetPriceDemandChance(recipe);
+				if (UnityEngine.Random.value > demandChance)
+				{
+					return;
+				}
+			}
 
 			GameObject go = new GameObject($"Customer_{ServedCount + LostCount + _queue.Count + 1}");
 			go.transform.position = spawnPoint != null ? spawnPoint.position : Vector3.zero;

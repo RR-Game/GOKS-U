@@ -9411,7 +9411,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameSessionManager
   realSecondsPerGameMinute: 1
   autoEndHour: 24
-  autoLoadSaveOnStart: 0
+  autoLoadSaveOnStart: 1
   autoSaveOnSceneTransition: 1
   autoSaveOnDayEnd: 1
 --- !u!4 &1750561258

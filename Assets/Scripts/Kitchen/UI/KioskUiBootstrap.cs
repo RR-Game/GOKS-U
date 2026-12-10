@@ -92,6 +92,10 @@ namespace IsometricMobile.Kitchen
 				FindAnyObjectByType<SmartphoneUI>() == null)
 			{
 				SmartphoneUI.Create(canvas.transform, menuProgression, queueManager);
+				if (menuProgression != null && FindAnyObjectByType<MenuPriceUI>() == null)
+				{
+					MenuPriceUI.Create(canvas.transform, menuProgression);
+				}
 			}
 
 			RuntimeClockUI.Ensure(canvas.transform, dayManager);
