@@ -1,16 +1,18 @@
-﻿using System.Collections.Generic;
+﻿using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace IsometricMobile.Kitchen
 {
 	/// <summary>
-	/// Chiller storage: takes ingredients from KitchenStockManager (container "chiller")
-	/// and allows storing raw chiller ingredients back when held by the player.
+	/// Chiller storage: mengambil bahan dari KitchenStockManager (container "chiller"),
+	/// menyimpan bahan mentah yang dipegang, dan menyetor belanjaan cocok dari Tas Belanja.
 	/// </summary>
 	public class ChillerStorageStation : MonoBehaviour, IInteractable
 	{
 		private const string ContainerId = "chiller";
 
+		[Tooltip("Daftar jenis bahan yang BOLEH disimpan di Chiller (bukan stok awal).")]
 		[SerializeField] private IngredientDefinition[] ingredients;
 		[SerializeField] private StationHighlightVisual highlightVisual;
 		[SerializeField] private ItemListPopupUI popup;
@@ -37,7 +39,7 @@ namespace IsometricMobile.Kitchen
 
 		public bool CanInteract(PlayerCarryInteractor player)
 		{
-			if (player == null || ingredients == null || ingredients.Length == 0)
+			if (player == null)
 			{
 				return false;
 			}
@@ -62,6 +64,12 @@ namespace IsometricMobile.Kitchen
 				return $"SIMPAN\n{player.HeldItem.Ingredient.DisplayName}";
 			}
 
+			int matchingBag = CountMatchingBagItems();
+			if (matchingBag > 0)
+			{
+				return $"CHILLER\nSETOR +{matchingBag} TAS";
+			}
+
 			int used = stockManager.GetUsedSlots(ContainerId);
 			int cap = stockManager.GetCapacity(ContainerId);
 			return $"CHILLER\n{used}/{cap}";
@@ -80,37 +88,76 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
-			// Cabang 1: Player memegang bahan segar yang cocok -> simpan kembali ke Chiller
+			// Cabang 1: Player memegang bahan mentah yang cocok -> simpan kembali ke Chiller
 			if (player.HasItem)
 			{
 				StoreHeldItem(player);
 				return;
 			}
 
-			// Cabang 2: Tangan kosong -> buka popup ambil bahan
+			// Cabang 2: Tangan kosong -> buka popup setor / ambil bahan
 			if (popup == null)
 			{
 				Debug.LogWarning("[ChillerStorageStation] Popup UI reference is missing.");
 				return;
 			}
 
+			OpenPopup(player);
+		}
+
+		private void OpenPopup(PlayerCarryInteractor player)
+		{
 			_entries.Clear();
 			_listedIngredients.Clear();
+
+			if (ingredients == null || ingredients.Length == 0)
+			{
+				Debug.LogWarning("[ChillerStorageStation] Array 'ingredients' kosong! Isi daftar bahan Chiller di Inspector.");
+				_entries.Add(new ItemListPopupEntry(
+					"Daftar Bahan Chiller Belum Diisi",
+					"Isi array Ingredients di Inspector (bukan stok awal)",
+					new Color(0.85f, 0.35f, 0.25f)));
+				popup.Show("CHILLER", _entries, _ => { });
+				return;
+			}
+
+			GameSessionManager session = GameSessionManager.Instance;
 			int bagMatchingCount = CountMatchingBagItems();
+			int totalBagItems = session != null ? session.TotalShoppingBagItems : 0;
+
 			bool hasBagDepositRow = bagMatchingCount > 0;
+			bool hasBagMismatchRow = !hasBagDepositRow && totalBagItems > 0;
+			int headerRows = (hasBagDepositRow || hasBagMismatchRow) ? 1 : 0;
+
 			if (hasBagDepositRow)
 			{
 				_entries.Add(new ItemListPopupEntry(
-					$"SETOR DARI TAS BELANJA ({bagMatchingCount} item)",
-					"Masukkan semua bahan cocok ke penyimpanan",
+					$"SETOR SEMUA DARI TAS ({bagMatchingCount} item)",
+					"Masukkan semua bahan Chiller dari tas ke penyimpanan",
 					new Color(0.22f, 0.78f, 0.42f)));
 			}
+			else if (hasBagMismatchRow)
+			{
+				_entries.Add(new ItemListPopupEntry(
+					$"TAS BELANJA ({totalBagItems} item)",
+					"Tidak ada bahan Chiller di tas — coba setor ke Pantry",
+					new Color(0.88f, 0.66f, 0.22f)));
+			}
+
 			for (int i = 0; i < ingredients.Length; i++)
 			{
 				IngredientDefinition ingredient = ingredients[i];
 				if (ingredient == null) continue;
+
 				int qty = stockManager.GetStock(ContainerId, ingredient);
-				string status = qty > 0 ? $"Stok: {qty}  |  Dingin" : "Habis";
+				int inBag = GetBagItemCount(ingredient.IngredientId);
+
+				string status = qty > 0 ? $"Stok: {qty}" : "Habis";
+				if (inBag > 0)
+				{
+					status += qty > 0 ? $"  |  Di Tas: {inBag}" : $"  |  Di Tas: {inBag} (Tap untuk setor)";
+				}
+
 				_listedIngredients.Add(ingredient);
 				_entries.Add(new ItemListPopupEntry(ingredient.DisplayName, status, ingredient.VisualColor));
 			}
@@ -120,18 +167,42 @@ namespace IsometricMobile.Kitchen
 				_entries,
 				index =>
 				{
-					if (hasBagDepositRow)
+					if (hasBagDepositRow && index == 0)
 					{
-						if (index == 0)
-						{
-							DepositMatchingFromShoppingBag();
-							return;
-						}
-						index -= 1;
+						DepositMatchingFromShoppingBag();
+						StartCoroutine(ReopenPopupNextFrame(player));
+						return;
 					}
 
-					TakeIngredient(player, index);
+					if (hasBagMismatchRow && index == 0)
+					{
+						return;
+					}
+
+					int ingIndex = index - headerRows;
+					if (ingIndex < 0 || ingIndex >= _listedIngredients.Count) return;
+
+					IngredientDefinition chosen = _listedIngredients[ingIndex];
+					if (chosen != null &&
+						stockManager.GetStock(ContainerId, chosen) <= 0 &&
+						GetBagItemCount(chosen.IngredientId) > 0)
+					{
+						DepositSingleIngredientFromBag(chosen);
+						StartCoroutine(ReopenPopupNextFrame(player));
+						return;
+					}
+
+					TakeIngredient(player, ingIndex);
 				});
+		}
+
+		private IEnumerator ReopenPopupNextFrame(PlayerCarryInteractor player)
+		{
+			yield return null;
+			if (player != null && !player.HasItem && popup != null && stockManager != null)
+			{
+				OpenPopup(player);
+			}
 		}
 
 		public void SetHighlighted(bool highlighted)
@@ -142,9 +213,6 @@ namespace IsometricMobile.Kitchen
 			}
 		}
 
-		/// <summary>
-		/// Menyimpan sejumlah bahan mentah ke Chiller (bisa dipakai juga oleh sistem belanja/tas nanti).
-		/// </summary>
 		public bool TryStoreIngredient(IngredientDefinition ingredient, int amount = 1)
 		{
 			if (stockManager == null || ingredient == null || amount <= 0)
@@ -187,12 +255,13 @@ namespace IsometricMobile.Kitchen
 			{
 				return;
 			}
+
 			IngredientDefinition ingredient = player.HeldItem.Ingredient;
 			IngredientStar heldStar = player.HeldItem.Star;
 			if (stockManager.TryAdd(ContainerId, ingredient, 1))
 			{
-			    stockManager.RecordStar(ContainerId, ingredient.IngredientId, heldStar);
-			    player.TakeHeldItem();
+				stockManager.RecordStar(ContainerId, ingredient.IngredientId, heldStar);
+				player.TakeHeldItem();
 			}
 		}
 
@@ -218,16 +287,35 @@ namespace IsometricMobile.Kitchen
 		{
 			if (player == null || player.HasItem) return;
 			if (index < 0 || index >= _listedIngredients.Count) return;
+
 			IngredientDefinition ingredient = _listedIngredients[index];
 			if (ingredient == null || stockManager == null) return;
 
 			if (!stockManager.TryTake(ContainerId, ingredient, 1)) return;
+
 			IngredientStar star = stockManager.PopStar(ContainerId, ingredient.IngredientId);
 			var takenItem = new KitchenItemInstance(ingredient, ingredient.MaxFreshness);
 			takenItem.Star = star;
 			player.TryGiveItem(takenItem);
-			player.TryGiveItem(new KitchenItemInstance(ingredient, ingredient.MaxFreshness));
 		}
+
+		private int GetBagItemCount(string ingredientId)
+		{
+			GameSessionManager session = GameSessionManager.Instance;
+			if (session == null || string.IsNullOrEmpty(ingredientId)) return 0;
+
+			var bag = session.CurrentData.shoppingBag;
+			for (int i = 0; i < bag.Count; i++)
+			{
+				if (bag[i].ingredientId == ingredientId)
+				{
+					return Mathf.Max(0, bag[i].quantity);
+				}
+			}
+
+			return 0;
+		}
+
 		private int CountMatchingBagItems()
 		{
 			GameSessionManager session = GameSessionManager.Instance;
@@ -253,27 +341,47 @@ namespace IsometricMobile.Kitchen
 			if (session == null || stockManager == null) return;
 
 			var bag = session.CurrentData.shoppingBag;
+			int totalStored = 0;
 			for (int i = bag.Count - 1; i >= 0; i--)
 			{
 				IngredientDefinition ing = FindSupportedIngredientById(bag[i].ingredientId);
 				if (ing == null) continue;
+				totalStored += DepositSingleIngredientFromBag(ing);
+			}
 
-				int qty = bag[i].quantity;
-				int stored = 0;
-				for (int k = 0; k < qty; k++)
+			if (totalStored == 0)
+			{
+				Debug.Log("[ChillerStorageStation] Chiller penuh atau tidak ada item cocok untuk disetor.");
+			}
+		}
+
+		private int DepositSingleIngredientFromBag(IngredientDefinition ing)
+		{
+			GameSessionManager session = GameSessionManager.Instance;
+			if (session == null || stockManager == null || ing == null) return 0;
+
+			int qty = GetBagItemCount(ing.IngredientId);
+			int stored = 0;
+			for (int k = 0; k < qty; k++)
+			{
+				if (stockManager.TryAdd(ContainerId, ing, 1))
 				{
-					if (stockManager.TryAdd(ContainerId, ing, 1))
-					{
-						IngredientStar bagStar = CookingQualitySystem.PopBagStar(ing.IngredientId);
-						stockManager.RecordStar(ContainerId, ing.IngredientId, bagStar);
-						stored++;
-					}
+					IngredientStar bagStar = CookingQualitySystem.PopBagStar(ing.IngredientId);
+					stockManager.RecordStar(ContainerId, ing.IngredientId, bagStar);
+					stored++;
 				}
-				if (stored > 0)
+				else
 				{
-					session.TryTakeFromShoppingBag(ing.IngredientId, stored);
+					break;
 				}
 			}
+
+			if (stored > 0)
+			{
+				session.TryTakeFromShoppingBag(ing.IngredientId, stored);
+			}
+
+			return stored;
 		}
 
 		private IngredientDefinition FindSupportedIngredientById(string id)

@@ -18,4 +18,44 @@ MonoBehaviour:
   closeHour: 22
   isKopdes: 0
   requireKopdesCard: 0
-  items: []
+  items:
+  - ingredient: {fileID: 11400000, guid: b8f3c55059ad3824294b629c78592b7f, type: 2}
+    price: 20000
+    quality: 0
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: 31e0d88143e99cd4d9da3ac813a8f387, type: 2}
+    price: 4000
+    quality: 3
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: 31e0d88143e99cd4d9da3ac813a8f387, type: 2}
+    price: 5500
+    quality: 0
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: da9c403bfe973534082d4f5e2faec884, type: 2}
+    price: 7000
+    quality: 0
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: b252b8c6b71878b49a5fea62d6f9a110, type: 2}
+    price: 5500
+    quality: 0
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: dfa6359df8d4cd04089899733770a9fc, type: 2}
+    price: 5000
+    quality: 0
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: 40552eafaf130c342ad19b6d618fabdf, type: 2}
+    price: 9500
+    quality: 0
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: 8b996d6a5ed80ca4e97032a0caa1413b, type: 2}
+    price: 8500
+    quality: 0
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: 00db4eb270e648e439be5222d9512772, type: 2}
+    price: 14000
+    quality: 0
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: e89b8a62a4f308e44bd3418045f7c2d8, type: 2}
+    price: 18500
+    quality: 0
+    dailyQuota: 0

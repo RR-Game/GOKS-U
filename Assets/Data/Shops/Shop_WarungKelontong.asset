@@ -19,11 +19,31 @@ MonoBehaviour:
   isKopdes: 0
   requireKopdesCard: 0
   items:
-  - ingredient: {fileID: 11400000, guid: 27646f8b2635b0643a1f86a3a14db998, type: 2}
-    price: 100
-    quality: 1
+  - ingredient: {fileID: 11400000, guid: b8f3c55059ad3824294b629c78592b7f, type: 2}
+    price: 15000
+    quality: 2
     dailyQuota: 0
-  - ingredient: {fileID: 11400000, guid: a695bd3899d24894980f110eb8f328ff, type: 2}
-    price: 100
-    quality: 1
+  - ingredient: {fileID: 11400000, guid: 31e0d88143e99cd4d9da3ac813a8f387, type: 2}
+    price: 3000
+    quality: 2
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: da9c403bfe973534082d4f5e2faec884, type: 2}
+    price: 4000
+    quality: 2
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: b252b8c6b71878b49a5fea62d6f9a110, type: 2}
+    price: 3000
+    quality: 2
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: dfa6359df8d4cd04089899733770a9fc, type: 2}
+    price: 2500
+    quality: 2
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: 40552eafaf130c342ad19b6d618fabdf, type: 2}
+    price: 6000
+    quality: 2
+    dailyQuota: 0
+  - ingredient: {fileID: 11400000, guid: 8b996d6a5ed80ca4e97032a0caa1413b, type: 2}
+    price: 5000
+    quality: 2
     dailyQuota: 0

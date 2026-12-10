@@ -147,21 +147,19 @@ namespace IsometricMobile.Kitchen
             }
         }
 
-        public string NextUnlockSummary
-        {
-            get
-            {
-                if (IsMaxLevel)
-                {
-                    return "Semua menu sudah terbuka";
-                }
+	    public string NextUnlockSummary
+	    {
+		    get
+		    {
+			    RecipeDefinition next = NextLockedRecipe;
+			    if (next == null)
+			    {
+				    return "Semua menu sudah terbuka";
+			    }
 
-                RecipeDefinition next = NextLockedRecipe;
-                return next != null
-                    ? $"Berikutnya: {next.DisplayName}"
-                    : "Tidak ada menu baru";
-            }
-        }
+			    return $"Berikutnya: {next.DisplayName} (Kompor Lv.{next.RequiredStoveLevel} & Skill Lv.{next.RequiredSkillLevel})";
+		    }
+	    }
 
         private void Awake()
         {
@@ -172,6 +170,29 @@ namespace IsometricMobile.Kitchen
         {
             ResolveReferences();
         }
+	    private int CurrentSkillLevel =>
+	    CookingQualitySystem.Instance != null ? CookingQualitySystem.Instance.SkillLevel : 1;
+
+	    private void OnEnable()
+	    {
+		    if (CookingQualitySystem.Instance != null)
+		    {
+			    CookingQualitySystem.Instance.OnSkillUpdated += HandleSkillUpdated;
+		    }
+	    }
+
+	    private void OnDisable()
+	    {
+		    if (CookingQualitySystem.Instance != null)
+		    {
+			    CookingQualitySystem.Instance.OnSkillUpdated -= HandleSkillUpdated;
+		    }
+	    }
+
+	    private void HandleSkillUpdated()
+	    {
+		    OnMenuChanged?.Invoke();
+	    }
 
         public void Configure(CustomerQueueManager queue, RecipeDefinition[] recipes)
         {
@@ -279,10 +300,12 @@ namespace IsometricMobile.Kitchen
                 return true;
             }
 
-            if (UsesRecipeProgression())
-            {
-                return recipe.UnlockedAtStart || recipe.RequiredStoveLevel <= stoveLevel;
-            }
+	        if (UsesRecipeProgression())
+	        {
+		        if (recipe.UnlockedAtStart) return true;
+		        return recipe.RequiredStoveLevel <= stoveLevel
+			        && recipe.RequiredSkillLevel <= CurrentSkillLevel;
+	        }
 
             return index < ResolveUnlockedCountByIndex();
         }
@@ -301,7 +324,7 @@ namespace IsometricMobile.Kitchen
                 for (int i = 0; i < allRecipes.Length; i++)
                 {
                     RecipeDefinition recipe = allRecipes[i];
-                    if (recipe != null && (recipe.UnlockedAtStart || recipe.RequiredStoveLevel > 1))
+	                if (recipe != null && (recipe.UnlockedAtStart || recipe.RequiredStoveLevel > 1 || recipe.RequiredSkillLevel > 1))
                     {
                         usesRecipeProgression = true;
                         break;

@@ -25,9 +25,10 @@ namespace IsometricMobile.Kitchen
         [SerializeField, Min(100)] private int sellPrice = 15000;
         [SerializeField] private Color dishColor = new Color(0.85f, 0.48f, 0.18f);
 
-        [Header("Menu Progression")]
-        [SerializeField] private bool unlockedAtStart;
+	    [Header("Menu Progression")]
+	    [SerializeField] private bool unlockedAtStart;
 	    [SerializeField, Min(1)] private int requiredStoveLevel = 1;
+	    [SerializeField, Range(1, 10)] private int requiredSkillLevel = 1;
         
 	    [Header("3D Visual (Opsional)")]
 	    [SerializeField] private GameObject rawDishPrefab;     // Saat baru diracik (Raw)
@@ -48,7 +49,8 @@ namespace IsometricMobile.Kitchen
         public int SellPrice => sellPrice;
         public Color DishColor => dishColor;
         public bool UnlockedAtStart => unlockedAtStart;
-        public int RequiredStoveLevel => Mathf.Max(1, requiredStoveLevel);
+	    public int RequiredStoveLevel => Mathf.Max(1, requiredStoveLevel);
+	    public int RequiredSkillLevel => Mathf.Clamp(requiredSkillLevel, 1, 10);
 
         /// <summary>First required ingredient, kept for code that only needs a representative ingredient.</summary>
         public IngredientDefinition RequiredIngredient

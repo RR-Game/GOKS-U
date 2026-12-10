@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: beaf1b15dedbbf84fb7045d044d375cf, type: 3}
+  m_Name: Recipe_MieAyam
+  m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.RecipeDefinition
+  recipeId: mie_ayam
+  displayName: Mie Ayam
+  requiredIngredient: {fileID: 11400000, guid: 31e0d88143e99cd4d9da3ac813a8f387, type: 2}
+  requiredIngredients:
+  - ingredient: {fileID: 11400000, guid: 31e0d88143e99cd4d9da3ac813a8f387, type: 2}
+    amount: 1
+  - ingredient: {fileID: 11400000, guid: 40552eafaf130c342ad19b6d618fabdf, type: 2}
+    amount: 1
+  cookDuration: 4
+  burnGraceDuration: 4.5
+  sellPrice: 21000
+  dishColor: {r: 0.85, g: 0.48, b: 0.18, a: 1}
+  unlockedAtStart: 0
+  requiredStoveLevel: 3
+  requiredSkillLevel: 4
+  rawDishPrefab: {fileID: 0}
+  wokDishPrefab: {fileID: 0}
+  cookedDishPrefab: {fileID: 0}
+  burnedDishPrefab: {fileID: 0}
