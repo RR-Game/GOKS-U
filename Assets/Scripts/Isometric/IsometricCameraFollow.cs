@@ -3,11 +3,18 @@
 namespace IsometricMobile
 {
 	/// <summary>
-	/// Smooth 3D isometric follow camera supporting both orthographic and narrow-FOV perspective modes.
+	/// Smooth 3D isometric camera supporting both follow mode (outdoor / large interior)
+	/// and static/still mode (small interior like Kios & Warung Kelontong).
 	/// </summary>
 	[RequireComponent(typeof(Camera))]
 	public class IsometricCameraFollow : MonoBehaviour
 	{
+		[Header("Follow Mode")]
+		[Tooltip("Matikan di interior kecil (Kios, Warung Kelontong) agar kamera diam (still). Nyalakan di Kota atau interior luas.")]
+		[SerializeField] private bool followTarget = true;
+		[Tooltip("Jika dimatikan, skrip lain (seperti TownHudBootstrap) tidak akan otomatis mengisi Target saat Start.")]
+		[SerializeField] private bool allowAutoAssignTarget = true;
+
 		[Header("Target")]
 		[SerializeField] private Transform target;
 		[SerializeField] private Vector3 targetOffset = new Vector3(0f, 1f, 0f);
@@ -19,13 +26,16 @@ namespace IsometricMobile
 		[SerializeField, Min(0f)] private float smoothTime = 0.14f;
 
 		[Header("Projection")]
-		[SerializeField] private bool useOrthographic = false;
+		[SerializeField] private bool useOrthographic = true;
 		[SerializeField, Min(2f)] private float orthographicSize = 6.5f;
 		[SerializeField, Range(15f, 60f)] private float perspectiveFov = 32f;
 
 		private Camera _camera;
 		private Vector3 _followVelocity;
 		private float _zoomMultiplier = 1f;
+
+		public bool IsFollowingTarget => followTarget;
+		public bool AllowAutoAssignTarget => allowAutoAssignTarget;
 
 		private void Awake()
 		{
@@ -41,12 +51,15 @@ namespace IsometricMobile
 			}
 
 			ApplyCameraProjection();
-			SnapToTarget();
+			if (followTarget && target != null)
+			{
+				SnapToTarget();
+			}
 		}
 
 		private void LateUpdate()
 		{
-			if (target == null)
+			if (!followTarget || target == null)
 			{
 				return;
 			}
@@ -56,12 +69,36 @@ namespace IsometricMobile
 			transform.rotation = Quaternion.Euler(pitchAngle, yawAngle, 0f);
 		}
 
-		/// <summary>Assigns follow target and snaps camera immediately.</summary>
-		public void SetTarget(Transform followTarget)
+		/// <summary>Dipanggil oleh skrip otomatis (seperti TownHudBootstrap). Menghormati setting followTarget & allowAutoAssignTarget.</summary>
+		public void TryAutoSetTarget(Transform followTargetTransform)
 		{
-			target = followTarget;
+			if (!followTarget || !allowAutoAssignTarget)
+			{
+				return;
+			}
+
+			SetTarget(followTargetTransform);
+		}
+
+		/// <summary>Assigns follow target manually and snaps camera immediately if followTarget is enabled.</summary>
+		public void SetTarget(Transform followTargetTransform)
+		{
+			target = followTargetTransform;
 			ApplyCameraProjection();
-			SnapToTarget();
+			if (followTarget && target != null)
+			{
+				SnapToTarget();
+			}
+		}
+
+		/// <summary>Mengaktifkan atau mematikan mode follow saat runtime.</summary>
+		public void SetFollowEnabled(bool enabled, bool snapImmediately = false)
+		{
+			followTarget = enabled;
+			if (followTarget && snapImmediately && target != null)
+			{
+				SnapToTarget();
+			}
 		}
 
 		/// <summary>Applies orthographic or perspective projection settings to the Camera component.</summary>
@@ -94,7 +131,7 @@ namespace IsometricMobile
 
 		private void SnapToTarget()
 		{
-			if (target == null)
+			if (!followTarget || target == null)
 			{
 				return;
 			}

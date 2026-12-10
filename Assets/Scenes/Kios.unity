@@ -1916,6 +1916,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 871e64bbef36d864b85b7dad0c844e72, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.IsometricCameraFollow
+  followTarget: 1
+  allowAutoAssignTarget: 1
   target: {fileID: 0}
   targetOffset: {x: 0, y: 1.79, z: 0}
   pitchAngle: 35.264
@@ -12100,6 +12102,10 @@ PrefabInstance:
     - target: {fileID: 126434222043955572, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 456136403208719803, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
+      propertyPath: moveSpeed
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 456136403208719803, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
       propertyPath: cameraTransform

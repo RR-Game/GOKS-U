@@ -1,0 +1,6 @@
+newmtl TokoSayur24_Atlas_Mat
+Ka 0.25 0.25 0.25
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+illum 1
+map_Kd TokoSayur24_Atlas.png
