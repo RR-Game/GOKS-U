@@ -72,8 +72,19 @@ namespace IsometricMobile.Kitchen
 		}
 
 		// --- 1. HITUNG KUALITAS MASAKAN ---
+		// Overload lama tetap aman untuk UI (misal MenuPriceUI)
 		public DishQualityData EvaluateCookedDish(
 			IngredientStar ingredientStar,
+			int baseRecipePrice,
+			bool isBurned = false,
+			float freshness = 100f)
+		{
+			return EvaluateCookedDish((float)(int)ingredientStar, baseRecipePrice, isBurned, freshness);
+		}
+
+		// Versi presisi float: ★1+★2 = 1.5 (30%), ★2+★3 = 2.5 (50%)
+		public DishQualityData EvaluateCookedDish(
+			float averageStar,
 			int baseRecipePrice,
 			bool isBurned = false,
 			float freshness = 100f)
@@ -83,12 +94,12 @@ namespace IsometricMobile.Kitchen
 				return BuildResult(0f, baseRecipePrice);
 			}
 
-			// 60% dari bahan (★1=20%, ★2=40%, ★3=60%) + 40% dari skill (Lv1=4% .. Lv10=40%)
-			float ingredientPart = ((int)ingredientStar / 3f) * 60f;
+			float clampedStar = Mathf.Clamp(averageStar, 1f, 3f);
+			float ingredientPart = (clampedStar / 3f) * 60f;
 			float skillPart = (Mathf.Clamp(skillLevel, 1, 10) / 10f) * 40f;
 
-			// Penalti hanya jika bahan sudah hampir basi (< 30% kesegaran)
-			if (freshness < 30f)
+			// Penalti basi hanya aktif jika EnableFreshnessDecay = true
+			if (KitchenItemInstance.EnableFreshnessDecay && freshness < 30f)
 			{
 				ingredientPart *= Mathf.Lerp(0.25f, 1f, freshness / 30f);
 			}
@@ -96,7 +107,6 @@ namespace IsometricMobile.Kitchen
 			float total = Mathf.Clamp(ingredientPart + skillPart, 0f, 100f);
 			return BuildResult(total, baseRecipePrice);
 		}
-
 		private DishQualityData BuildResult(float score, int basePrice)
 		{
 			DishTasteTier tier = score < 20f ? DishTasteTier.KurangEnak

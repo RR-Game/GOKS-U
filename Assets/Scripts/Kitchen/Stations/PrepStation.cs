@@ -97,8 +97,19 @@ namespace IsometricMobile.Kitchen
 				_labelBuilder.Append(" + ...");
 			}
 
-			int avgFreshness = Mathf.RoundToInt(totalFreshness / _addedItems.Count);
-			_labelBuilder.Append('\n').Append(avgFreshness).Append('%');
+			if (KitchenItemInstance.EnableFreshnessDecay)
+			{
+			    int avgFreshness = Mathf.RoundToInt(totalFreshness / _addedItems.Count);
+			    _labelBuilder.Append('\n').Append(avgFreshness).Append('%');
+			}
+			else
+			{
+			    float sumStar = 0f;
+			    for (int i = 0; i < _addedItems.Count; i++)
+				    if (_addedItems[i] != null) sumStar += _addedItems[i].EffectiveStar;
+			    float avgStar = sumStar / _addedItems.Count;
+			    _labelBuilder.Append("\n★").Append(avgStar.ToString("0.#"));
+			}
 
 			return _labelBuilder.ToString();
 		}
@@ -334,12 +345,13 @@ namespace IsometricMobile.Kitchen
 				? totalFreshness / _addedItems.Count
 				: 100f;
 
-			int avgStarInt = _addedItems.Count > 0
-				? Mathf.Clamp(Mathf.RoundToInt(totalStars / _addedItems.Count), 1, 3)
-				: 1;
+			float avgStarFloat = _addedItems.Count > 0
+			    ? totalStars / _addedItems.Count
+			    : 1f;
 
 			KitchenItemInstance dish = new KitchenItemInstance(recipe, _ingredientBuffer, averageFreshness);
-			dish.Star = (IngredientStar)avgStarInt;
+			dish.AverageStar = avgStarFloat;
+			dish.Star = (IngredientStar)Mathf.Clamp(Mathf.RoundToInt(avgStarFloat), 1, 3);
 			return dish;
 		}
 		private void RefreshVisual()

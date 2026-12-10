@@ -60,7 +60,7 @@ namespace IsometricMobile.Kitchen
 					if (CookingQualitySystem.Instance != null)
 					{
 						_currentItem.QualityData = CookingQualitySystem.Instance.EvaluateCookedDish(
-							_currentItem.Star, _activeRecipe.SellPrice, false, _currentItem.Freshness);
+							_currentItem.EffectiveStar, _activeRecipe.SellPrice, false, _currentItem.Freshness);
 						CookingQualitySystem.Instance.AddCookExp();
 					}
 					_currentItem.Recipe = _activeRecipe;
@@ -86,7 +86,7 @@ namespace IsometricMobile.Kitchen
 					if (CookingQualitySystem.Instance != null && _activeRecipe != null)
 					{
 						_currentItem.QualityData = CookingQualitySystem.Instance.EvaluateCookedDish(
-							_currentItem.Star, _activeRecipe.SellPrice, true, _currentItem.Freshness);
+							_currentItem.EffectiveStar, _activeRecipe.SellPrice, true, _currentItem.Freshness);
 					}
 					if (contentsVisual != null)
 					{

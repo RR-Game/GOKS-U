@@ -206,9 +206,22 @@ namespace IsometricMobile.Kitchen
 				return string.Empty;
 			}
 
-			string state = item.State == KitchenItemState.Raw
-				? $"{Mathf.RoundToInt(item.Freshness)}%"
-				: item.State == KitchenItemState.Cooked ? "Matang" : "Gosong";
+			string state;
+			if (item.State == KitchenItemState.Raw)
+			{
+				state = KitchenItemInstance.EnableFreshnessDecay
+					? $"★{item.EffectiveStar:0.#}  •  {Mathf.RoundToInt(item.Freshness)}%"
+					: $"★{item.EffectiveStar:0.#}";
+			}
+			else if (item.State == KitchenItemState.Cooked)
+			{
+				string grade = item.QualityData.Score > 0f ? $" • {item.QualityData.Label}" : "";
+				state = $"Matang{grade}";
+			}
+			else
+			{
+				state = "Gosong";
+			}
 
 			return $"{item.DisplayName}\n{state}";
 		}

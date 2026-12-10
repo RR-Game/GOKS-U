@@ -23,6 +23,9 @@ namespace IsometricMobile.Kitchen
         public KitchenItemState State;
 	    public float Freshness;
 	    public IngredientStar Star = IngredientStar.Biasa;
+	    public static bool EnableFreshnessDecay = false;
+	    public float AverageStar = 0f; // 0 = pakai (int)Star; >0 = hasil rata-rata dari PrepStation
+	    public float EffectiveStar => AverageStar > 0f ? AverageStar : (int)Star;
 	    public DishQualityData QualityData;
 
         private readonly List<IngredientDefinition> _ingredients = new List<IngredientDefinition>();
@@ -116,10 +119,10 @@ namespace IsometricMobile.Kitchen
 
         public void DecayFreshness(float deltaTime, float storageMultiplier = 1f)
         {
-            if (State != KitchenItemState.Raw)
-            {
-                return;
-            }
+	        if (!EnableFreshnessDecay || State != KitchenItemState.Raw)
+	        {
+		        return;
+	        }
 
             Freshness = Mathf.Max(0f, Freshness - _decayPerSecond * storageMultiplier * deltaTime);
         }
