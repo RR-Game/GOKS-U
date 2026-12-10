@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Nasi Goreng
   requiredIngredient: {fileID: 11400000, guid: b8f3c55059ad3824294b629c78592b7f, type: 2}
   requiredIngredients:
-  - ingredient: {fileID: 11400000, guid: b8f3c55059ad3824294b629c78592b7f, type: 2}
+  - ingredient: {fileID: 11400000, guid: 9ff7ea1d843a3b54ba8986eeea7cb0cf, type: 2}
     amount: 1
   - ingredient: {fileID: 11400000, guid: b252b8c6b71878b49a5fea62d6f9a110, type: 2}
     amount: 1
@@ -27,7 +27,10 @@ MonoBehaviour:
   unlockedAtStart: 1
   requiredStoveLevel: 1
   requiredSkillLevel: 1
-  rawDishPrefab: {fileID: 0}
-  wokDishPrefab: {fileID: 0}
-  cookedDishPrefab: {fileID: 0}
-  burnedDishPrefab: {fileID: 0}
+  rawDishPrefab: {fileID: 919132149155446097, guid: 1d4ec1ce936580b41bd3cc7edd085fac, type: 3}
+  wokDishPrefab: {fileID: 919132149155446097, guid: ed5fc900a1ea0f14fbaabf4afc23f3db, type: 3}
+  cookedDishPrefab: {fileID: 919132149155446097, guid: 5ad44d64cf00fb342963f0bef490dbb4, type: 3}
+  burnedDishPrefab: {fileID: 919132149155446097, guid: 71a957b41dc979240a223884e1304c17, type: 3}
+  burnedWokDishPrefab: {fileID: 919132149155446097, guid: 623edd7dc3ff2b54b909b255e51a16dc, type: 3}
+  icon: {fileID: 21300000, guid: 0bf962d47bb18b64c9a1b067b9d0904d, type: 3}
+  burnedIcon: {fileID: 21300000, guid: f2047d0f29e026049bba22e199ff8d7d, type: 3}

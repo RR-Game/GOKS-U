@@ -131,7 +131,8 @@ namespace IsometricMobile.Kitchen
 				_entries.Add(new ItemListPopupEntry(
 					item.DisplayName,
 					statusLabel,
-					item.DisplayColor));
+					item.DisplayColor,
+					item.DisplayIcon));
 			}
 		}
 

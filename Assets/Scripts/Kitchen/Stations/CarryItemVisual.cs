@@ -109,6 +109,11 @@ namespace IsometricMobile.Kitchen
 			{
 				if (item.State == KitchenItemState.Burned)
 				{
+					if (useWokVisual && item.Recipe.BurnedWokDishPrefab != null)
+					{
+						return item.Recipe.BurnedWokDishPrefab;
+					}
+
 					return item.Recipe.BurnedDishPrefab;
 				}
 

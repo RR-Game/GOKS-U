@@ -27,7 +27,10 @@ MonoBehaviour:
   unlockedAtStart: 0
   requiredStoveLevel: 4
   requiredSkillLevel: 7
-  rawDishPrefab: {fileID: 0}
-  wokDishPrefab: {fileID: 0}
-  cookedDishPrefab: {fileID: 0}
-  burnedDishPrefab: {fileID: 0}
+  rawDishPrefab: {fileID: 919132149155446097, guid: 10a90b4d8a7f7e24196cbe4dbc5d3f5d, type: 3}
+  wokDishPrefab: {fileID: 919132149155446097, guid: 070919f75cb107d4e9c7cbbe61a07ae3, type: 3}
+  cookedDishPrefab: {fileID: 919132149155446097, guid: 6d1ceb870c5da854e92fe8368a1d7be6, type: 3}
+  burnedDishPrefab: {fileID: 919132149155446097, guid: 71a957b41dc979240a223884e1304c17, type: 3}
+  burnedWokDishPrefab: {fileID: 919132149155446097, guid: 623edd7dc3ff2b54b909b255e51a16dc, type: 3}
+  icon: {fileID: 21300000, guid: 04d2062b3f19c714aba6a292e3ab8c59, type: 3}
+  burnedIcon: {fileID: 21300000, guid: f2047d0f29e026049bba22e199ff8d7d, type: 3}

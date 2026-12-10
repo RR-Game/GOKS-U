@@ -31,15 +31,23 @@ namespace IsometricMobile.Kitchen
 	    [SerializeField, Range(1, 10)] private int requiredSkillLevel = 1;
         
 	    [Header("3D Visual (Opsional)")]
-	    [SerializeField] private GameObject rawDishPrefab;     // Saat baru diracik (Raw)
-	    [SerializeField] private GameObject wokDishPrefab;     // Tanpa piring saat berada di atas kompor/wok
-	    [SerializeField] private GameObject cookedDishPrefab;  // Dengan piring saat sudah matang & diangkat
-	    [SerializeField] private GameObject burnedDishPrefab;  // Versi gosong
+	    [SerializeField] private GameObject rawDishPrefab;       // Saat baru diracik (Raw)
+	    [SerializeField] private GameObject wokDishPrefab;       // Tanpa piring saat berada di atas kompor/wok
+	    [SerializeField] private GameObject cookedDishPrefab;    // Dengan piring saat sudah matang & diangkat
+	    [SerializeField] private GameObject burnedDishPrefab;    // Versi gosong di atas piring
+	    [SerializeField] private GameObject burnedWokDishPrefab; // Versi gosong di atas wok
+
+	    [Header("UI Icon (Opsional)")]
+	    [SerializeField] private Sprite icon;
+	    [SerializeField] private Sprite burnedIcon;
 
 	    public GameObject RawDishPrefab => rawDishPrefab;
 	    public GameObject WokDishPrefab => wokDishPrefab;
 	    public GameObject CookedDishPrefab => cookedDishPrefab;
 	    public GameObject BurnedDishPrefab => burnedDishPrefab;
+	    public GameObject BurnedWokDishPrefab => burnedWokDishPrefab;
+	    public Sprite Icon => icon;
+	    public Sprite BurnedIcon => burnedIcon;
 
         public string RecipeId => recipeId;
         public string DisplayName => displayName;
@@ -308,6 +316,25 @@ namespace IsometricMobile.Kitchen
             dishColor = color;
             this.unlockedAtStart = unlockedAtStart;
             this.requiredStoveLevel = Mathf.Max(1, requiredStoveLevel);
+        }
+
+        /// <summary>Assigns 3D prefabs and UI icons from editor auto-assign tools.</summary>
+        public void SetVisuals(
+            GameObject rawPrefab,
+            GameObject wokPrefab,
+            GameObject cookedPrefab,
+            GameObject burnedPrefab,
+            GameObject burnedWokPrefab,
+            Sprite menuIcon,
+            Sprite burnedMenuIcon)
+        {
+            rawDishPrefab = rawPrefab;
+            wokDishPrefab = wokPrefab;
+            cookedDishPrefab = cookedPrefab;
+            burnedDishPrefab = burnedPrefab;
+            burnedWokDishPrefab = burnedWokPrefab;
+            icon = menuIcon;
+            burnedIcon = burnedMenuIcon;
         }
     }
 }

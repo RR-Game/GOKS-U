@@ -22,7 +22,18 @@ namespace IsometricMobile.Kitchen
 	    [Header("3D Visual (Opsional)")]
 	    [SerializeField] private GameObject itemPrefab;
 
+	    [Header("UI Icon (Opsional)")]
+	    [SerializeField] private Sprite icon;
+
 	    public GameObject ItemPrefab => itemPrefab;
+	    public Sprite Icon => icon;
+
+        /// <summary>Assigns 3D prefab and UI icon from editor auto-assign tools.</summary>
+        public void SetVisuals(GameObject prefab, Sprite itemIcon)
+        {
+            itemPrefab = prefab;
+            icon = itemIcon;
+        }
 
         /// <summary>Configures fields programmatically for editor setup tools.</summary>
         public void Configure(string id, string label, Color color, float decayPerSec = 0.25f)

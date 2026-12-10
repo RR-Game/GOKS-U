@@ -386,6 +386,7 @@ namespace IsometricMobile.Kitchen
 
 			if (requestBadge != null)
 			{
+				requestBadge.sprite = null;
 				requestBadge.color = new Color(0.55f, 0.58f, 0.65f);
 			}
 
@@ -703,7 +704,10 @@ namespace IsometricMobile.Kitchen
 
 			if (requestBadge != null)
 			{
-				requestBadge.color = RequestedRecipe.DishColor;
+				Sprite menuIcon = RequestedRecipe.Icon;
+				requestBadge.sprite = menuIcon;
+				requestBadge.color = menuIcon != null ? Color.white : RequestedRecipe.DishColor;
+				requestBadge.preserveAspect = menuIcon != null;
 			}
 
 			UpdatePatienceBar();

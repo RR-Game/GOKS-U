@@ -133,7 +133,7 @@ namespace IsometricMobile.Kitchen
 					}
 
 					_listedItems.Add(item);
-					_entries.Add(new ItemListPopupEntry(item.ingredient.DisplayName, sub, item.ingredient.VisualColor));
+					_entries.Add(new ItemListPopupEntry(item.ingredient.DisplayName, sub, item.ingredient.VisualColor, item.ingredient.Icon));
 				}
 			}
 

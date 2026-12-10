@@ -117,6 +117,24 @@ namespace IsometricMobile.Kitchen
             }
         }
 
+        public Sprite DisplayIcon
+        {
+            get
+            {
+                if (State == KitchenItemState.Burned && Recipe != null && Recipe.BurnedIcon != null)
+                {
+                    return Recipe.BurnedIcon;
+                }
+
+                if (Recipe != null && Recipe.Icon != null)
+                {
+                    return Recipe.Icon;
+                }
+
+                return Ingredient != null ? Ingredient.Icon : null;
+            }
+        }
+
         public void DecayFreshness(float deltaTime, float storageMultiplier = 1f)
         {
 	        if (!EnableFreshnessDecay || State != KitchenItemState.Raw)

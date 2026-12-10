@@ -160,7 +160,7 @@ namespace IsometricMobile.Kitchen
 				}
 
 				_listedIngredients.Add(ingredient);
-				_entries.Add(new ItemListPopupEntry(ingredient.DisplayName, status, ingredient.VisualColor));
+				_entries.Add(new ItemListPopupEntry(ingredient.DisplayName, status, ingredient.VisualColor, ingredient.Icon));
 			}
 
 			popup.Show(

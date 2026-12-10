@@ -136,6 +136,7 @@ namespace IsometricMobile.Kitchen
 
             if (held == null)
             {
+                _slotIcon.sprite = RuntimeUiFactory.WhiteSprite;
                 _slotIcon.color = new Color(0.16f, 0.18f, 0.22f, 0.95f);
                 _itemName.text = "Tangan: Kosong";
 
@@ -147,7 +148,10 @@ namespace IsometricMobile.Kitchen
                 return;
             }
 
-            _slotIcon.color = held.DisplayColor;
+            Sprite heldIcon = held.DisplayIcon;
+            _slotIcon.sprite = heldIcon != null ? heldIcon : RuntimeUiFactory.WhiteSprite;
+            _slotIcon.color = heldIcon != null ? Color.white : held.DisplayColor;
+            _slotIcon.preserveAspect = heldIcon != null;
 
             string extra = held.State == KitchenItemState.Raw
                 ? $" ({Mathf.RoundToInt(held.Freshness)}%)"

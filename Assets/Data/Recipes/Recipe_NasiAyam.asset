@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Nasi Ayam
   requiredIngredient: {fileID: 11400000, guid: b8f3c55059ad3824294b629c78592b7f, type: 2}
   requiredIngredients:
-  - ingredient: {fileID: 11400000, guid: b8f3c55059ad3824294b629c78592b7f, type: 2}
+  - ingredient: {fileID: 11400000, guid: 9ff7ea1d843a3b54ba8986eeea7cb0cf, type: 2}
     amount: 1
   - ingredient: {fileID: 11400000, guid: 40552eafaf130c342ad19b6d618fabdf, type: 2}
     amount: 1
@@ -27,7 +27,10 @@ MonoBehaviour:
   unlockedAtStart: 0
   requiredStoveLevel: 2
   requiredSkillLevel: 3
-  rawDishPrefab: {fileID: 0}
-  wokDishPrefab: {fileID: 0}
-  cookedDishPrefab: {fileID: 0}
-  burnedDishPrefab: {fileID: 0}
+  rawDishPrefab: {fileID: 919132149155446097, guid: 73b1ee32f865c18428146fb7df61765d, type: 3}
+  wokDishPrefab: {fileID: 919132149155446097, guid: 70d80fb1c5e1ca84ea1495d493ffac85, type: 3}
+  cookedDishPrefab: {fileID: 919132149155446097, guid: 23e6987aafb1c284eac706c95ed38b2b, type: 3}
+  burnedDishPrefab: {fileID: 919132149155446097, guid: 71a957b41dc979240a223884e1304c17, type: 3}
+  burnedWokDishPrefab: {fileID: 919132149155446097, guid: 623edd7dc3ff2b54b909b255e51a16dc, type: 3}
+  icon: {fileID: 21300000, guid: 0c2f9f45b4c40fa41adfffefdda18116, type: 3}
+  burnedIcon: {fileID: 21300000, guid: f2047d0f29e026049bba22e199ff8d7d, type: 3}

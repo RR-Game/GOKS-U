@@ -11,12 +11,14 @@ namespace IsometricMobile.Kitchen
         public string label;
         public string sublabel;
         public Color color;
+        public Sprite icon;
 
-        public ItemListPopupEntry(string label, string sublabel, Color color)
+        public ItemListPopupEntry(string label, string sublabel, Color color, Sprite icon = null)
         {
             this.label = label;
             this.sublabel = sublabel;
             this.color = color;
+            this.icon = icon;
         }
     }
 
@@ -183,8 +185,9 @@ namespace IsometricMobile.Kitchen
             swatchRect.anchoredPosition = new Vector2(16f, 0f);
             swatchRect.sizeDelta = new Vector2(46f, 46f);
             Image swatch = swatchGo.GetComponent<Image>();
-            swatch.sprite = rowSprite;
-            swatch.color = entry.color;
+            swatch.sprite = entry.icon != null ? entry.icon : rowSprite;
+            swatch.color = entry.icon != null ? Color.white : entry.color;
+            swatch.preserveAspect = entry.icon != null;
             swatch.raycastTarget = false;
 
             Text label = CreateRowText(
