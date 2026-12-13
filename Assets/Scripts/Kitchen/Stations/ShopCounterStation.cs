@@ -180,6 +180,7 @@ namespace IsometricMobile.Kitchen
 
 			session.TryAddToShoppingBag(id, 1);
 			CookingQualitySystem.RecordBagStar(id, item.quality);
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.cashRegister);
 
 			if (item.dailyQuota > 0)
 			{

@@ -103,7 +103,9 @@ namespace IsometricMobile.Kitchen
 		[Header("Resep & Toggle Jual")]
 		[SerializeField] private GameObject resepPage;
 		[SerializeField] private GameObject resepListView;
+		[SerializeField] private Text resepUnlockedCountText;
 		[SerializeField] private Transform resepListContainer;
+		[SerializeField] private GameObject resepSectionHeaderTemplate;
 		[SerializeField] private GameObject resepRowTemplate;
 		[SerializeField] private GameObject resepDetailView;
 		[SerializeField] private Button resepBackToListButton;
@@ -111,6 +113,14 @@ namespace IsometricMobile.Kitchen
 		[SerializeField] private Text resepDetailNameText;
 		[SerializeField] private Image resepDetailStatusBadge;
 		[SerializeField] private Text resepDetailStatusText;
+		[SerializeField] private Text resepDetailPriceChipText;
+		[SerializeField] private Text resepDetailCookChipText;
+		[SerializeField] private Image resepComboIng1Icon;
+		[SerializeField] private Text resepComboIng1Text;
+		[SerializeField] private Image resepComboIng2Icon;
+		[SerializeField] private Text resepComboIng2Text;
+		[SerializeField] private Image resepComboResultIcon;
+		[SerializeField] private Text resepComboResultText;
 		[SerializeField] private Text resepDetailIngredientsText;
 		[SerializeField] private Text resepDetailCookPriceText;
 		[SerializeField] private Text resepDetailUnlockText;
@@ -188,11 +198,16 @@ namespace IsometricMobile.Kitchen
 
 			if (priceRowTemplate != null) priceRowTemplate.SetActive(false);
 			if (stokRowTemplate != null) stokRowTemplate.SetActive(false);
+			if (resepSectionHeaderTemplate != null) resepSectionHeaderTemplate.SetActive(false);
 			if (resepRowTemplate != null) resepRowTemplate.SetActive(false);
 
 			BindButton(openPhoneButton, TogglePhone);
-			BindButton(closeButton, () => SetPhoneOpen(false));
-			BindButton(backHomeButton, () => ShowManualPage(PhonePage.Home, "Home"));
+			BindButton(closeButton, () =>
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
+				SetPhoneOpen(false);
+			});
+			BindButton(backHomeButton, HandleBackButtonClicked);
 			BindButton(navHomeButton, () => ShowManualPage(PhonePage.Home, "Home"));
 			BindButton(navHargaButton, () => ShowManualPage(PhonePage.AturHarga, "Atur Harga Menu"));
 			BindButton(navUpgradeButton, () => ShowManualPage(PhonePage.Upgrade, "Upgrade Alat"));
@@ -205,9 +220,9 @@ namespace IsometricMobile.Kitchen
 			BindButton(appStatButton, () => ShowManualPage(PhonePage.Stat, "Statistik Warung"));
 			BindButton(appBankButton, () => ShowManualPage(PhonePage.Bank, "Bank & Pinjaman"));
 			BindButton(appResepButton, () => ShowManualPage(PhonePage.Resep, "Buku Resep"));
-			BindButton(stokFilterAllButton, () => SwitchStockFilter("all"));
-			BindButton(stokFilterChillerButton, () => SwitchStockFilter("chiller"));
-			BindButton(stokFilterPantryButton, () => SwitchStockFilter("pantry"));
+			BindButton(stokFilterAllButton, () => { AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick); SwitchStockFilter("all"); });
+			BindButton(stokFilterChillerButton, () => { AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick); SwitchStockFilter("chiller"); });
+			BindButton(stokFilterPantryButton, () => { AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick); SwitchStockFilter("pantry"); });
 			BindButton(resepBackToListButton, ShowResepList);
 			BindButton(resepSellToggleButton, HandleToggleSelectedRecipeSell);
 
@@ -284,6 +299,7 @@ namespace IsometricMobile.Kitchen
 			ResolveDependencies();
 			if (_dayManager != null && _dayManager.IsStoreOpen)
 			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
 				if (noticeText != null)
 				{
 					noticeText.text = "Tutup warung terlebih dahulu sebelum menata ulang peralatan dapur.";
@@ -292,12 +308,17 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
 			SetPhoneOpen(false);
 			KitchenEditModeController.Instance?.SetEditMode(true);
 		}
 
 		private void ShowManualPage(PhonePage page, string title)
 		{
+			if (_phoneOverlay != null && _phoneOverlay.activeSelf && page != _currentPage)
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiPageFlip);
+			}
 			_currentPage = page;
 			bool isHome = page == PhonePage.Home;
 
@@ -499,6 +520,7 @@ namespace IsometricMobile.Kitchen
 		private void TogglePhone()
 		{
 			if (_phoneOverlay == null) return;
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
 			bool next = !_phoneOverlay.activeSelf;
 			if (_isManualCanvas) SetPhoneOpen(next);
 			else
@@ -556,6 +578,7 @@ namespace IsometricMobile.Kitchen
 
 			if (grid != null && eq != null && !grid.CanExpandForUpgrade(eq, nextLevel))
 			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
 				_phoneOverlay.SetActive(false);
 				KitchenEditModeController.Instance?.NotifyInsufficientSpaceAndEdit(eq);
 				return;
@@ -563,8 +586,13 @@ namespace IsometricMobile.Kitchen
 
 			if (executeUpgrade != null && executeUpgrade())
 			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.upgradeChime);
 				eq?.RefreshAfterUpgrade();
 				Refresh();
+			}
+			else
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
 			}
 		}
 
@@ -983,18 +1011,39 @@ namespace IsometricMobile.Kitchen
 			return def;
 		}
 
+		private void HandleBackButtonClicked()
+		{
+			if (_currentPage == PhonePage.Resep && resepDetailView != null && resepDetailView.activeSelf)
+			{
+				ShowResepList();
+				return;
+			}
+
+			ShowManualPage(PhonePage.Home, "Home");
+		}
+
 		private void ShowResepList()
 		{
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiPageFlip);
 			_selectedRecipe = null;
-			if (resepDetailNoticeText != null) resepDetailNoticeText.gameObject.SetActive(false);
+			ResetDetailNoticeToRule();
 			RefreshResepPage();
 		}
 
 		private void OpenResepDetail(RecipeDefinition recipe)
 		{
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiPageFlip);
 			_selectedRecipe = recipe;
-			if (resepDetailNoticeText != null) resepDetailNoticeText.gameObject.SetActive(false);
+			ResetDetailNoticeToRule();
 			RefreshResepPage();
+		}
+
+		private void ResetDetailNoticeToRule()
+		{
+			if (resepDetailNoticeText == null) return;
+			resepDetailNoticeText.text = "Minimal 1 menu terbuka wajib tetap ON";
+			resepDetailNoticeText.color = new Color32(117, 79, 52, 255);
+			resepDetailNoticeText.gameObject.SetActive(true);
 		}
 
 		private void HandleToggleSelectedRecipeSell()
@@ -1003,15 +1052,18 @@ namespace IsometricMobile.Kitchen
 			bool next = !_menu.IsSellingEnabled(_selectedRecipe);
 			if (!_menu.TrySetSellingEnabled(_selectedRecipe, next, out string err))
 			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
 				if (resepDetailNoticeText != null)
 				{
 					resepDetailNoticeText.text = err;
+					resepDetailNoticeText.color = new Color32(201, 74, 56, 255);
 					resepDetailNoticeText.gameObject.SetActive(true);
 				}
 				return;
 			}
 
-			if (resepDetailNoticeText != null) resepDetailNoticeText.gameObject.SetActive(false);
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
+			ResetDetailNoticeToRule();
 			RefreshResepPage();
 		}
 
@@ -1047,13 +1099,54 @@ namespace IsometricMobile.Kitchen
 				: (_queue != null ? _queue.MenuRecipes : null);
 			if (all == null) return;
 
+			List<RecipeDefinition> sorted = new List<RecipeDefinition>(all.Length);
+			int unlockedTotal = 0;
 			for (int i = 0; i < all.Length; i++)
 			{
-				RecipeDefinition recipe = all[i];
-				if (recipe == null) continue;
+				if (all[i] == null) continue;
+				sorted.Add(all[i]);
+				if (_menu == null || _menu.IsUnlocked(all[i])) unlockedTotal++;
+			}
 
+			if (resepUnlockedCountText != null)
+			{
+				resepUnlockedCountText.text = $"{unlockedTotal} / {sorted.Count}";
+			}
+
+			sorted.Sort((a, b) =>
+			{
+				int tierA = GetRecipeSortTier(a);
+				int tierB = GetRecipeSortTier(b);
+				if (tierA != tierB) return tierA.CompareTo(tierB);
+
+				MenuProgressionManager.GetUnlockRequirement(a, out int stA, out int skA);
+				MenuProgressionManager.GetUnlockRequirement(b, out int stB, out int skB);
+				int reqA = stA * 100 + skA;
+				int reqB = stB * 100 + skB;
+				if (reqA != reqB) return reqA.CompareTo(reqB);
+
+				return string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase);
+			});
+
+			bool addedUnlockedHeader = false;
+			bool addedLockedHeader = false;
+
+			for (int i = 0; i < sorted.Count; i++)
+			{
+				RecipeDefinition recipe = sorted[i];
 				bool unlocked = _menu == null || _menu.IsUnlocked(recipe);
 				bool selling = unlocked && (_menu == null || _menu.IsSellingEnabled(recipe));
+
+				if (unlocked && !addedUnlockedHeader)
+				{
+					AddResepSectionHeader("MENU TERBUKA");
+					addedUnlockedHeader = true;
+				}
+				else if (!unlocked && !addedLockedHeader)
+				{
+					AddResepSectionHeader("MENU TERKUNCI");
+					addedLockedHeader = true;
+				}
 
 				GameObject row = Instantiate(resepRowTemplate, resepListContainer);
 				row.name = $"ResepRow_{recipe.RecipeId}";
@@ -1090,8 +1183,11 @@ namespace IsometricMobile.Kitchen
 				Text subTxt = row.transform.Find("SubText")?.GetComponent<Text>();
 				if (subTxt != null)
 				{
+					int displayPrice = CookingQualitySystem.Instance != null
+						? CookingQualitySystem.Instance.GetMenuPrice(recipe.RecipeId, recipe.SellPrice)
+						: recipe.SellPrice;
 					subTxt.text = unlocked
-						? BuildIngredientsComboText(recipe)
+						? $"{BuildIngredientsComboText(recipe)} • Rp{displayPrice:N0}"
 						: MenuProgressionManager.GetUnlockRequirementText(recipe);
 				}
 
@@ -1109,13 +1205,13 @@ namespace IsometricMobile.Kitchen
 					{
 						badgeImg.color = new Color32(214, 240, 219, 255);
 						badgeTxt.color = new Color32(43, 89, 52, 255);
-						badgeTxt.text = "JUAL: ON";
+						badgeTxt.text = "DIJUAL";
 					}
 					else
 					{
-						badgeImg.color = new Color32(248, 215, 210, 255);
-						badgeTxt.color = new Color32(143, 46, 32, 255);
-						badgeTxt.text = "JUAL: OFF";
+						badgeImg.color = new Color32(232, 226, 214, 255);
+						badgeTxt.color = new Color32(110, 101, 90, 255);
+						badgeTxt.text = "OFF";
 					}
 				}
 
@@ -1128,6 +1224,26 @@ namespace IsometricMobile.Kitchen
 			{
 				LayoutRebuilder.ForceRebuildLayoutImmediate(listRt);
 			}
+		}
+
+		private int GetRecipeSortTier(RecipeDefinition recipe)
+		{
+			if (_menu == null || _menu.IsUnlocked(recipe))
+			{
+				return (_menu == null || _menu.IsSellingEnabled(recipe)) ? 0 : 1;
+			}
+			return 2;
+		}
+
+		private void AddResepSectionHeader(string title)
+		{
+			if (resepSectionHeaderTemplate == null || resepListContainer == null) return;
+			GameObject header = Instantiate(resepSectionHeaderTemplate, resepListContainer);
+			header.name = $"Section_{title}";
+			header.SetActive(true);
+			_resepRows.Add(header);
+			Text txt = header.GetComponentInChildren<Text>(true);
+			if (txt != null) txt.text = title;
 		}
 
 		private void RefreshResepDetail()
@@ -1157,15 +1273,44 @@ namespace IsometricMobile.Kitchen
 				{
 					resepDetailStatusBadge.color = new Color32(214, 240, 219, 255);
 					resepDetailStatusText.color = new Color32(43, 89, 52, 255);
-					resepDetailStatusText.text = "TERBUKA • ON";
+					resepDetailStatusText.text = "TERBUKA • DIJUAL";
 				}
 				else
 				{
-					resepDetailStatusBadge.color = new Color32(248, 215, 210, 255);
-					resepDetailStatusText.color = new Color32(143, 46, 32, 255);
+					resepDetailStatusBadge.color = new Color32(232, 226, 214, 255);
+					resepDetailStatusText.color = new Color32(110, 101, 90, 255);
 					resepDetailStatusText.text = "TERBUKA • OFF";
 				}
 			}
+
+			if (resepDetailPriceChipText != null)
+			{
+				resepDetailPriceChipText.text = $"Rp {_selectedRecipe.SellPrice:N0}";
+			}
+
+			if (resepDetailCookChipText != null)
+			{
+				resepDetailCookChipText.text = $"{_selectedRecipe.CookDuration:0.0}s • Gosong +{_selectedRecipe.BurnGraceDuration:0.0}s";
+			}
+
+			// Visual 3-box combo
+			IngredientDefinition ing1 = null;
+			IngredientDefinition ing2 = null;
+			var reqs = _selectedRecipe.RequiredIngredients;
+			if (reqs != null && reqs.Count > 0)
+			{
+				for (int i = 0; i < reqs.Count; i++)
+				{
+					if (reqs[i]?.Ingredient == null) continue;
+					if (ing1 == null) ing1 = reqs[i].Ingredient;
+					else if (ing2 == null) { ing2 = reqs[i].Ingredient; break; }
+				}
+			}
+			if (ing1 == null) ing1 = _selectedRecipe.RequiredIngredient;
+
+			SetComboSlot(resepComboIng1Icon, resepComboIng1Text, ing1 != null ? ing1.Icon : null, ing1 != null ? ing1.VisualColor : new Color32(214, 165, 110, 255), ing1 != null ? ing1.DisplayName : "-");
+			SetComboSlot(resepComboIng2Icon, resepComboIng2Text, ing2 != null ? ing2.Icon : null, ing2 != null ? ing2.VisualColor : new Color32(214, 165, 110, 255), ing2 != null ? ing2.DisplayName : "-");
+			SetComboSlot(resepComboResultIcon, resepComboResultText, _selectedRecipe.Icon, _selectedRecipe.DishColor, _selectedRecipe.DisplayName);
 
 			if (resepDetailIngredientsText != null)
 			{
@@ -1181,7 +1326,7 @@ namespace IsometricMobile.Kitchen
 
 			if (resepDetailUnlockText != null)
 			{
-				resepDetailUnlockText.text = $"Syarat Buka: {MenuProgressionManager.GetUnlockRequirementText(_selectedRecipe)}";
+				resepDetailUnlockText.text = MenuProgressionManager.GetUnlockRequirementText(_selectedRecipe);
 			}
 
 			if (resepSellToggleButton != null)
@@ -1195,8 +1340,27 @@ namespace IsometricMobile.Kitchen
 				}
 				if (resepSellToggleLabel != null)
 				{
-					resepSellToggleLabel.text = selling ? "Jual Menu: ON" : "Jual Menu: OFF";
+					resepSellToggleLabel.text = selling ? "JUAL MENU INI : ON" : "JUAL MENU INI : OFF";
 				}
+			}
+
+			if (resepDetailNoticeText != null)
+			{
+				resepDetailNoticeText.gameObject.SetActive(unlocked);
+			}
+		}
+
+		private static void SetComboSlot(Image iconImg, Text labelTxt, Sprite spr, Color fallbackColor, string label)
+		{
+			if (iconImg != null)
+			{
+				iconImg.sprite = spr != null ? spr : RuntimeUiFactory.WhiteSprite;
+				iconImg.color = spr != null ? Color.white : fallbackColor;
+				iconImg.preserveAspect = spr != null;
+			}
+			if (labelTxt != null)
+			{
+				labelTxt.text = label;
 			}
 		}
 

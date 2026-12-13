@@ -272,6 +272,7 @@ namespace IsometricMobile.Kitchen
 			_previewOrigin = eq.GridOrigin;
 			_previewRotSteps = eq.RotationSteps;
 			UpdatePreviewQuad();
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.editPlace);
 		}
 
 		private void RotateSelected()
@@ -279,16 +280,27 @@ namespace IsometricMobile.Kitchen
 			if (_selected == null) return;
 			_previewRotSteps = (_previewRotSteps + 1) & 3;
 			UpdatePreviewQuad();
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.editPlace);
 		}
 
 		private void ConfirmMove()
 		{
-			if (_selected == null || _grid == null || !_previewValid) return;
+			if (_selected == null || _grid == null) return;
+			if (!_previewValid)
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+				return;
+			}
 
 			if (_grid.TryMove(_selected, _previewOrigin, _previewRotSteps))
 			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.editPlace);
 				ShowToast($"{_selected.DisplayName} dipindahkan!", 1.8f);
 				ClearSelection();
+			}
+			else
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
 			}
 		}
 

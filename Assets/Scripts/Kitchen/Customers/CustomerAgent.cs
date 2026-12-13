@@ -205,6 +205,7 @@ namespace IsometricMobile.Kitchen
 		{
 			_reservedTable = table;
 			_reservedSeat = seat;
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.customerHappy);
 
 			if (overheadCanvas != null)
 			{
@@ -266,6 +267,7 @@ namespace IsometricMobile.Kitchen
 				UpdatePatienceBar();
 				if (_patienceRemaining <= 0f)
 				{
+					AudioManager.Instance?.PlaySfx(AudioManager.Instance.customerAngry);
 					_manager?.NotifyCustomerTimedOut(this);
 					BeginLeaving();
 				}

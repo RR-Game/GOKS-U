@@ -29,6 +29,7 @@ namespace IsometricMobile.Kitchen
             if (CanInteract(player))
             {
                 player.TakeHeldItem();
+                AudioManager.Instance?.PlaySfx(AudioManager.Instance.trashDump);
             }
         }
 

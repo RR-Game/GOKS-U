@@ -205,6 +205,7 @@ namespace IsometricMobile.Kitchen
 					if (player.TryGiveItem(dish))
 					{
 						_addedItems.Clear();
+						AudioManager.Instance?.PlaySfx(AudioManager.Instance.prepCombine);
 					}
 				}
 			}
@@ -224,6 +225,7 @@ namespace IsometricMobile.Kitchen
 				if (player.TryGiveItem(dish))
 				{
 					_addedItems.Clear();
+					AudioManager.Instance?.PlaySfx(AudioManager.Instance.prepCombine);
 				}
 			}
 			else

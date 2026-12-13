@@ -46,6 +46,7 @@ namespace IsometricMobile.Kitchen
 
             KitchenItemInstance dish = player.TakeHeldItem();
             queueManager.ServeFrontCustomer(dish);
+            AudioManager.Instance?.PlaySfx(AudioManager.Instance.cashRegister);
         }
 
         public void SetHighlighted(bool highlighted)

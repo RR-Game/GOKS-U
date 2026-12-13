@@ -141,6 +141,13 @@ namespace IsometricMobile.Kitchen
             RefreshVisuals();
         }
 
+        public void SetCookerLevel(int level)
+        {
+            cookerLevel = Mathf.Clamp(level, 1, MaxLevel);
+            RefreshVisuals();
+            OnCookerChanged?.Invoke();
+        }
+
         public bool TryUpgrade(CustomerQueueManager queueManager)
         {
             if (IsMaxLevel)
@@ -303,6 +310,7 @@ namespace IsometricMobile.Kitchen
             _cookDurationTotal = 0f;
             RefreshVisuals();
             OnCookerChanged?.Invoke();
+            AudioManager.Instance?.PlaySfx(AudioManager.Instance.riceCookerDone);
         }
 
         private void UpdateProgressVisual()

@@ -387,8 +387,8 @@ namespace IsometricMobile.Editor
             GameObject subContainer = CreatePanelRect(body.transform, "SubPageContainer");
             Stretch(subContainer.GetComponent<RectTransform>());
 
-            Button backHomeBtn = CreateCozyButton(subContainer.transform, "BackHomeBtn", "← Home", btnSpr, CreamSoft, font, 18, WoodText, out _);
-            SetRect(backHomeBtn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -4f), new Vector2(124f, 44f));
+            Button backHomeBtn = CreateCozyButton(subContainer.transform, "BackHomeBtn", "← Kembali", btnSpr, CreamSoft, font, 18, WoodText, out _);
+            SetRect(backHomeBtn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -4f), new Vector2(132f, 44f));
 
             Text subTitleTxt = CreateText(subContainer.transform, "SubPageTitle", "App", font, 22, Terracotta, TextAnchor.MiddleRight);
             SetRect(subTitleTxt.rectTransform, new Vector2(0.35f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-4f, -4f), new Vector2(0f, 44f));
@@ -526,14 +526,26 @@ namespace IsometricMobile.Editor
             Text noticeTxt = CreateText(noticeCard.transform, "NoticeText", "-", font, 21, new Color32(143, 46, 32, 255), TextAnchor.MiddleCenter);
             Stretch(noticeTxt.rectTransform, 20f);
 
-            // Sub-Page 7: Buku Resep (List 14 menu + Detail & Toggle Jual ON/OFF)
+            // Sub-Page 7: Buku Resep (List 14 menu terurut + Detail Visual 3-Kotak & Toggle Jual ON/OFF)
             GameObject resepPage = CreatePanelRect(subContent.transform, "ResepPage");
             Stretch(resepPage.GetComponent<RectTransform>());
 
             GameObject resepListView = CreatePanelRect(resepPage.transform, "ResepListView");
             Stretch(resepListView.GetComponent<RectTransform>());
+
+            GameObject resepListHeader = CreatePanelRect(resepListView.transform, "ResepListHeader");
+            SetRect(resepListHeader.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 34f));
+            Text resepHeaderLbl = CreateText(resepListHeader.transform, "HeaderLabel", "Daftar Menu Warung", font, 15, WoodSub, TextAnchor.MiddleLeft);
+            SetRect(resepHeaderLbl.rectTransform, new Vector2(0f, 0f), new Vector2(0.68f, 1f), new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2(-4f, 0f));
+            Image resepCountBadge = CreateSlicedImage(resepListHeader.transform, "UnlockedCountBadge", pillSpr, new Color32(255, 244, 214, 255));
+            SetRect(resepCountBadge.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-2f, 0f), new Vector2(92f, 28f));
+            Text resepCountTxt = CreateText(resepCountBadge.transform, "CountText", "1 / 14", font, 14, WoodText, TextAnchor.MiddleCenter);
+            Stretch(resepCountTxt.rectTransform, 4f);
+
             GameObject resepScrollGo = CreatePanelRect(resepListView.transform, "ResepScrollView");
-            Stretch(resepScrollGo.GetComponent<RectTransform>());
+            RectTransform rsRt = resepScrollGo.GetComponent<RectTransform>();
+            rsRt.anchorMin = Vector2.zero; rsRt.anchorMax = Vector2.one;
+            rsRt.offsetMin = Vector2.zero; rsRt.offsetMax = new Vector2(0f, -40f);
             resepScrollGo.AddComponent<RectMask2D>();
             ScrollRect resepScroll = resepScrollGo.AddComponent<ScrollRect>();
             resepScroll.horizontal = false;
@@ -558,48 +570,75 @@ namespace IsometricMobile.Editor
             rcsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             resepScroll.content = rlRt;
 
+            GameObject resepSectionTmpl = CreatePanelRect(resepListGo.transform, "ResepSectionHeaderTemplate");
+            LayoutElement secLe = resepSectionTmpl.AddComponent<LayoutElement>();
+            secLe.minHeight = 26f;
+            secLe.preferredHeight = 26f;
+            Text secTxt = CreateText(resepSectionTmpl.transform, "Title", "MENU TERBUKA", font, 13, WoodSub, TextAnchor.MiddleLeft);
+            SetRect(secTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2(-4f, 0f));
+            resepSectionTmpl.SetActive(false);
+
             GameObject resepTemplate = BuildResepRowTemplate(resepListGo.transform, cardSpr, pillSpr, barTrackSpr, font);
 
+            // Detail View (no duplicate back button; uses header "← Kembali")
             GameObject resepDetailView = CreatePanelRect(resepPage.transform, "ResepDetailView");
             Stretch(resepDetailView.GetComponent<RectTransform>());
-            Button resepBackBtn = CreateCozyButton(resepDetailView.transform, "ResepBackToListBtn", "← Daftar Resep", btnSpr, CreamSoft, font, 16, WoodText, out _);
-            SetRect(resepBackBtn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(170f, 38f));
 
+            // 1. Hero Card
             Image detailHeader = CreateSlicedImage(resepDetailView.transform, "DetailHeaderCard", cardSpr, CreamLight);
-            SetRect(detailHeader.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -48f), new Vector2(0f, 96f));
+            SetRect(detailHeader.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 118f));
             Image detailIconFrame = CreateSlicedImage(detailHeader.transform, "IconFrame", barTrackSpr, CreamSoft);
-            SetRect(detailIconFrame.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(68f, 68f));
+            SetRect(detailIconFrame.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(84f, 84f));
             Image detailIcon = CreateImageObj(detailIconFrame.transform, "Icon", null, Color.white, false);
             detailIcon.preserveAspect = true;
             Stretch(detailIcon.rectTransform, 6f);
             Text detailNameTxt = CreateText(detailHeader.transform, "DetailNameText", "Menu", font, 20, WoodText, TextAnchor.MiddleLeft);
-            SetRect(detailNameTxt.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(92f, -12f), new Vector2(-104f, 34f));
+            SetRect(detailNameTxt.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(110f, -10f), new Vector2(-120f, 32f));
             Image detailStatusBadge = CreateSlicedImage(detailHeader.transform, "DetailStatusBadge", pillSpr, new Color32(214, 240, 219, 255));
-            SetRect(detailStatusBadge.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(92f, 14f), new Vector2(160f, 28f));
-            Text detailStatusTxt = CreateText(detailStatusBadge.transform, "StatusText", "TERBUKA • ON", font, 13, new Color32(43, 89, 52, 255), TextAnchor.MiddleCenter);
+            SetRect(detailStatusBadge.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(110f, -44f), new Vector2(156f, 26f));
+            Text detailStatusTxt = CreateText(detailStatusBadge.transform, "StatusText", "TERBUKA • DIJUAL", font, 12, new Color32(43, 89, 52, 255), TextAnchor.MiddleCenter);
             Stretch(detailStatusTxt.rectTransform, 4f);
 
-            Image ingCard = CreateSlicedImage(resepDetailView.transform, "DetailIngredientsCard", cardSpr, CreamLight);
-            SetRect(ingCard.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -154f), new Vector2(0f, 76f));
-            Text detailIngTxt = CreateText(ingCard.transform, "IngredientsText", "Bahan: -", font, 16, WoodText, TextAnchor.MiddleLeft);
-            Stretch(detailIngTxt.rectTransform, 14f);
+            Image priceChip = CreateSlicedImage(detailHeader.transform, "PriceChip", pillSpr, new Color32(255, 244, 214, 255));
+            SetRect(priceChip.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(110f, 12f), new Vector2(126f, 28f));
+            Text detailPriceChipTxt = CreateText(priceChip.transform, "Text", "Rp 18,000", font, 13, WoodText, TextAnchor.MiddleCenter);
+            Stretch(detailPriceChipTxt.rectTransform, 4f);
 
-            Image cookCard = CreateSlicedImage(resepDetailView.transform, "DetailCookPriceCard", cardSpr, CreamLight);
-            SetRect(cookCard.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -240f), new Vector2(0f, 88f));
-            Text detailCookPriceTxt = CreateText(cookCard.transform, "CookPriceText", "Harga: -", font, 16, WoodSub, TextAnchor.MiddleLeft);
-            Stretch(detailCookPriceTxt.rectTransform, 14f);
+            Image cookChip = CreateSlicedImage(detailHeader.transform, "CookChip", pillSpr, CreamSoft);
+            SetRect(cookChip.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(244f, 12f), new Vector2(-256f, 28f));
+            Text detailCookChipTxt = CreateText(cookChip.transform, "Text", "3.5s • Gosong +4.5s", font, 12, WoodSub, TextAnchor.MiddleCenter);
+            Stretch(detailCookChipTxt.rectTransform, 4f);
 
-            Image unlockCard = CreateSlicedImage(resepDetailView.transform, "DetailUnlockCard", cardSpr, new Color32(255, 245, 222, 255));
-            SetRect(unlockCard.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -338f), new Vector2(0f, 76f));
-            Text detailUnlockTxt = CreateText(unlockCard.transform, "UnlockText", "Syarat Buka: -", font, 15, WoodText, TextAnchor.MiddleLeft);
-            Stretch(detailUnlockTxt.rectTransform, 14f);
+            // 2. Kombinasi Bahan Card (3 Visual Slots)
+            Image comboCard = CreateSlicedImage(resepDetailView.transform, "DetailComboCard", cardSpr, CreamLight);
+            SetRect(comboCard.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -128f), new Vector2(0f, 146f));
+            Text comboHeader = CreateText(comboCard.transform, "ComboTitle", "KOMBINASI RESEP", font, 13, WoodSub, TextAnchor.MiddleLeft);
+            SetRect(comboHeader.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(14f, -8f), new Vector2(-28f, 22f));
 
-            Button sellToggleBtn = CreateCozyButton(resepDetailView.transform, "SellToggleBtn", "Jual Menu: ON", btnSpr, MatchaGreen, font, 19, Color.white, out Text sellToggleLbl);
-            SetRect(sellToggleBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(280f, 58f));
+            GameObject comboRow = CreatePanelRect(comboCard.transform, "ComboRow");
+            SetRect(comboRow.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(-24f, 96f));
+            CreateComboBox(comboRow.transform, "Ing1Box", 0f, 114f, CreamSoft, barTrackSpr, font, out Image comboIng1Icon, out Text comboIng1Txt);
+            Text plusTxt = CreateText(comboRow.transform, "Plus", "+", font, 20, WoodSub, TextAnchor.MiddleCenter);
+            SetRect(plusTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(114f, 0f), new Vector2(24f, 0f));
+            CreateComboBox(comboRow.transform, "Ing2Box", 138f, 114f, CreamSoft, barTrackSpr, font, out Image comboIng2Icon, out Text comboIng2Txt);
+            Text arrowTxt = CreateText(comboRow.transform, "Arrow", "→", font, 20, MatchaGreen, TextAnchor.MiddleCenter);
+            SetRect(arrowTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(252f, 0f), new Vector2(26f, 0f));
+            CreateComboBox(comboRow.transform, "ResultBox", 278f, 126f, new Color32(255, 244, 214, 255), barTrackSpr, font, out Image comboResIcon, out Text comboResTxt);
 
-            Text detailNoticeTxt = CreateText(resepDetailView.transform, "DetailNoticeText", string.Empty, font, 15, Terracotta, TextAnchor.MiddleCenter);
-            SetRect(detailNoticeTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(-16f, 38f));
-            detailNoticeTxt.gameObject.SetActive(false);
+            // 3. Syarat Buka Card (#FFF4D6)
+            Image unlockCard = CreateSlicedImage(resepDetailView.transform, "DetailUnlockCard", cardSpr, new Color32(255, 244, 214, 255));
+            SetRect(unlockCard.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -284f), new Vector2(0f, 76f));
+            Text unlockTitle = CreateText(unlockCard.transform, "UnlockTitle", "SYARAT BUKA", font, 12, WoodSub, TextAnchor.MiddleLeft);
+            SetRect(unlockTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(14f, -8f), new Vector2(-28f, 20f));
+            Text detailUnlockTxt = CreateText(unlockCard.transform, "UnlockText", "Syarat Buka", font, 15, WoodText, TextAnchor.MiddleLeft);
+            SetRect(detailUnlockTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(14f, 10f), new Vector2(-28f, 32f));
+
+            // 4. Bottom Wide Sell Toggle + Note
+            Button sellToggleBtn = CreateCozyButton(resepDetailView.transform, "SellToggleBtn", "JUAL MENU INI : ON", btnSpr, MatchaGreen, font, 18, Color.white, out Text sellToggleLbl);
+            SetRect(sellToggleBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(340f, 56f));
+
+            Text detailNoticeTxt = CreateText(resepDetailView.transform, "DetailNoticeText", "Minimal 1 menu terbuka wajib tetap ON", font, 13, WoodSub, TextAnchor.MiddleCenter);
+            SetRect(detailNoticeTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(-16f, 28f));
             resepDetailView.SetActive(false);
 
             WireSerialized(phone, so =>
@@ -644,16 +683,23 @@ namespace IsometricMobile.Editor
                 so.FindProperty("stokEmptyText").objectReferenceValue = stokEmptyTxt;
                 so.FindProperty("resepPage").objectReferenceValue = resepPage;
                 so.FindProperty("resepListView").objectReferenceValue = resepListView;
+                so.FindProperty("resepUnlockedCountText").objectReferenceValue = resepCountTxt;
                 so.FindProperty("resepListContainer").objectReferenceValue = resepListGo.transform;
+                so.FindProperty("resepSectionHeaderTemplate").objectReferenceValue = resepSectionTmpl;
                 so.FindProperty("resepRowTemplate").objectReferenceValue = resepTemplate;
                 so.FindProperty("resepDetailView").objectReferenceValue = resepDetailView;
-                so.FindProperty("resepBackToListButton").objectReferenceValue = resepBackBtn;
                 so.FindProperty("resepDetailIcon").objectReferenceValue = detailIcon;
                 so.FindProperty("resepDetailNameText").objectReferenceValue = detailNameTxt;
                 so.FindProperty("resepDetailStatusBadge").objectReferenceValue = detailStatusBadge;
                 so.FindProperty("resepDetailStatusText").objectReferenceValue = detailStatusTxt;
-                so.FindProperty("resepDetailIngredientsText").objectReferenceValue = detailIngTxt;
-                so.FindProperty("resepDetailCookPriceText").objectReferenceValue = detailCookPriceTxt;
+                so.FindProperty("resepDetailPriceChipText").objectReferenceValue = detailPriceChipTxt;
+                so.FindProperty("resepDetailCookChipText").objectReferenceValue = detailCookChipTxt;
+                so.FindProperty("resepComboIng1Icon").objectReferenceValue = comboIng1Icon;
+                so.FindProperty("resepComboIng1Text").objectReferenceValue = comboIng1Txt;
+                so.FindProperty("resepComboIng2Icon").objectReferenceValue = comboIng2Icon;
+                so.FindProperty("resepComboIng2Text").objectReferenceValue = comboIng2Txt;
+                so.FindProperty("resepComboResultIcon").objectReferenceValue = comboResIcon;
+                so.FindProperty("resepComboResultText").objectReferenceValue = comboResTxt;
                 so.FindProperty("resepDetailUnlockText").objectReferenceValue = detailUnlockTxt;
                 so.FindProperty("resepSellToggleButton").objectReferenceValue = sellToggleBtn;
                 so.FindProperty("resepSellToggleLabel").objectReferenceValue = sellToggleLbl;
@@ -786,14 +832,40 @@ namespace IsometricMobile.Editor
             return row.gameObject;
         }
 
+        private static void CreateComboBox(
+            Transform parent,
+            string name,
+            float xPos,
+            float width,
+            Color bgCol,
+            Sprite trackSpr,
+            Font font,
+            out Image iconImg,
+            out Text labelTxt)
+        {
+            Image box = CreateSlicedImage(parent, name, trackSpr, bgCol);
+            SetRect(box.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(xPos, 0f), new Vector2(width, 0f));
+            box.raycastTarget = false;
+
+            iconImg = CreateImageObj(box.transform, "Icon", null, Color.white, false);
+            iconImg.preserveAspect = true;
+            SetRect(iconImg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(44f, 44f));
+
+            labelTxt = CreateText(box.transform, "Label", "-", font, 12, WoodText, TextAnchor.MiddleCenter);
+            labelTxt.resizeTextForBestFit = true;
+            labelTxt.resizeTextMinSize = 10;
+            labelTxt.resizeTextMaxSize = 13;
+            SetRect(labelTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(-10f, 30f));
+        }
+
         private static GameObject BuildResepRowTemplate(
             Transform parent, Sprite cardSpr, Sprite pillSpr, Sprite trackSpr, Font font)
         {
             Image row = CreateSlicedImage(parent, "ResepRowTemplate", cardSpr, CreamLight);
-            row.rectTransform.sizeDelta = new Vector2(0f, 74f);
+            row.rectTransform.sizeDelta = new Vector2(0f, 78f);
             LayoutElement le = row.gameObject.AddComponent<LayoutElement>();
-            le.minHeight = 74f;
-            le.preferredHeight = 74f;
+            le.minHeight = 78f;
+            le.preferredHeight = 78f;
             row.gameObject.AddComponent<CanvasGroup>();
             Button btn = row.gameObject.AddComponent<Button>();
             btn.targetGraphic = row;
@@ -807,20 +879,24 @@ namespace IsometricMobile.Editor
             Stretch(icon.rectTransform, 5f);
 
             Text nameTxt = CreateText(row.transform, "NameText", "Menu", font, 16, WoodText, TextAnchor.MiddleLeft);
-            SetRect(nameTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0.70f, 1f), new Vector2(0f, 1f), new Vector2(68f, -8f), new Vector2(-68f, 26f));
+            SetRect(nameTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0.66f, 1f), new Vector2(0f, 1f), new Vector2(68f, -10f), new Vector2(-68f, 26f));
             nameTxt.raycastTarget = false;
 
-            Text subTxt = CreateText(row.transform, "SubText", "Bahan", font, 13, WoodSub, TextAnchor.MiddleLeft);
-            SetRect(subTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0.70f, 0f), new Vector2(0f, 0f), new Vector2(68f, 10f), new Vector2(-68f, 24f));
+            Text subTxt = CreateText(row.transform, "SubText", "Bahan", font, 12, WoodSub, TextAnchor.MiddleLeft);
+            SetRect(subTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0.68f, 0f), new Vector2(0f, 0f), new Vector2(68f, 10f), new Vector2(-68f, 24f));
             subTxt.raycastTarget = false;
 
             Image badge = CreateSlicedImage(row.transform, "StatusBadge", pillSpr, new Color32(214, 240, 219, 255));
-            SetRect(badge.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-12f, 0f), new Vector2(96f, 34f));
+            SetRect(badge.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-28f, 0f), new Vector2(86f, 32f));
             badge.raycastTarget = false;
 
-            Text badgeTxt = CreateText(badge.transform, "StatusText", "JUAL: ON", font, 12, new Color32(43, 89, 52, 255), TextAnchor.MiddleCenter);
+            Text badgeTxt = CreateText(badge.transform, "StatusText", "DIJUAL", font, 12, new Color32(43, 89, 52, 255), TextAnchor.MiddleCenter);
             Stretch(badgeTxt.rectTransform, 4f);
             badgeTxt.raycastTarget = false;
+
+            Text arrowTxt = CreateText(row.transform, "ArrowText", ">", font, 16, WoodSub, TextAnchor.MiddleCenter);
+            SetRect(arrowTxt.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(16f, 28f));
+            arrowTxt.raycastTarget = false;
 
             row.gameObject.SetActive(false);
             return row.gameObject;

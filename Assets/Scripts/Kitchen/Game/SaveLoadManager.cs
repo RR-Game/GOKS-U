@@ -38,9 +38,43 @@ namespace IsometricMobile.Kitchen
 	}
 
 	[Serializable]
+	public class EquipmentLayoutData
+	{
+		public string equipmentId;
+		public int gridOriginX;
+		public int gridOriginY;
+		public int rotationSteps;
+
+		public EquipmentLayoutData() { }
+
+		public EquipmentLayoutData(string id, int x, int y, int rot)
+		{
+			equipmentId = id;
+			gridOriginX = x;
+			gridOriginY = y;
+			rotationSteps = rot;
+		}
+	}
+
+	[Serializable]
+	public class MenuPriceSaveData
+	{
+		public string recipeId;
+		public int price;
+
+		public MenuPriceSaveData() { }
+
+		public MenuPriceSaveData(string id, int p)
+		{
+			recipeId = id;
+			price = p;
+		}
+	}
+
+	[Serializable]
 	public class GameSaveData
 	{
-		public int version = 1;
+		public int version = 2;
 
 		[Header("Core Progress")]
 		public int money;
@@ -49,10 +83,13 @@ namespace IsometricMobile.Kitchen
 		public bool isStoreOpen;
 		public float rating = 0.5f;
 
-		[Header("Upgrades")]
+		[Header("Upgrades & Skill")]
 		public int stoveLevel = 1;
+		public int riceCookerLevel = 1;
 		public int chillerLevel = 1;
 		public int pantryLevel = 1;
+		public int cookingSkillLevel = 1;
+		public int cookingSkillExp = 0;
 
 		[Header("Player Vitals")]
 		public float playerEnergy = 100f;
@@ -61,6 +98,13 @@ namespace IsometricMobile.Kitchen
 		[Header("Storage Stocks")]
 		public List<StockItemData> chillerStock = new List<StockItemData>();
 		public List<StockItemData> pantryStock = new List<StockItemData>();
+
+		[Header("Kitchen Layout")]
+		public List<EquipmentLayoutData> equipmentLayouts = new List<EquipmentLayoutData>();
+
+		[Header("Menu & Prices")]
+		public List<MenuPriceSaveData> menuPrices = new List<MenuPriceSaveData>();
+		public List<string> disabledRecipeIds = new List<string>();
 
 		[Header("Shopping & Kopdes")]
 		public int shoppingBagCapacity = 10;
@@ -127,11 +171,20 @@ namespace IsometricMobile.Kitchen
 					return false;
 				}
 
-				// Pastikan list tidak null jika save lama
+				// Pastikan list & field baru aman jika memuat save lama (version 1)
 				data.chillerStock ??= new List<StockItemData>();
 				data.pantryStock ??= new List<StockItemData>();
 				data.shoppingBag ??= new List<StockItemData>();
 				data.kopdesDailyUsed ??= new List<KopdesQuotaData>();
+				data.equipmentLayouts ??= new List<EquipmentLayoutData>();
+				data.menuPrices ??= new List<MenuPriceSaveData>();
+				data.disabledRecipeIds ??= new List<string>();
+				data.stoveLevel = Mathf.Max(1, data.stoveLevel);
+				data.riceCookerLevel = Mathf.Max(1, data.riceCookerLevel);
+				data.chillerLevel = Mathf.Max(1, data.chillerLevel);
+				data.pantryLevel = Mathf.Max(1, data.pantryLevel);
+				data.cookingSkillLevel = Mathf.Clamp(data.cookingSkillLevel, 1, 10);
+				data.cookingSkillExp = Mathf.Max(0, data.cookingSkillExp);
 				return true;
 			}
 				catch (Exception ex)

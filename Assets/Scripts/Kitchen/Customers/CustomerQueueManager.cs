@@ -338,6 +338,7 @@ namespace IsometricMobile.Kitchen
 				slotIndex == 0);
 
 			_queue.Add(agent);
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.customerBell);
 			OnStatsChanged?.Invoke();
 		}
 

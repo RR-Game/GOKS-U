@@ -24,6 +24,7 @@ namespace IsometricMobile.Kitchen
 		private KitchenStockManager _stock;
 
 		public string DisplayName => displayName;
+		public string EquipmentSaveId => gameObject.name;
 		public EquipmentVisualSource EquipmentSource => equipmentSource;
 		public Vector2Int GridOrigin { get; private set; }
 		public int RotationSteps { get; private set; } // 0=0°, 1=90°, 2=180°, 3=270°
@@ -111,6 +112,14 @@ namespace IsometricMobile.Kitchen
 
 			transform.rotation = Quaternion.Euler(0f, RotationSteps * 90f, 0f);
 			SyncColliderSize(grid != null ? grid.TileSize : 0.80f);
+		}
+
+		/// <summary>Memulihkan posisi grid, rotasi, dan registrasi grid saat scene Kios dimuat.</summary>
+		public void RestoreGridPlacement(Vector2Int origin, int rotSteps, KitchenGridManager grid)
+		{
+			if (grid != null) _grid = grid;
+			SetGridPlacement(origin, rotSteps, _grid);
+			_grid?.Register(this);
 		}
 
 		/// <summary>Panggil setelah upgrade berhasil agar tile baru & BoxCollider ikut membesar.</summary>

@@ -172,6 +172,52 @@ namespace IsometricMobile.Kitchen
 			}
 		}
 
+		public void ClearAllRegistrations()
+		{
+			if (_cells == null) return;
+			for (int x = 0; x < gridWidth; x++)
+			{
+				for (int y = 0; y < gridHeight; y++)
+				{
+					_cells[x, y] = null;
+				}
+			}
+		}
+
+		/// <summary>Menerapkan ulang layout Edit Mode tersimpan dan mendaftarkannya ke grid.</summary>
+		public void RestoreEquipmentLayouts(List<EquipmentLayoutData> layouts)
+		{
+			if (layouts == null || layouts.Count == 0) return;
+
+			Dictionary<string, EquipmentLayoutData> map = new Dictionary<string, EquipmentLayoutData>();
+			for (int i = 0; i < layouts.Count; i++)
+			{
+				EquipmentLayoutData d = layouts[i];
+				if (d != null && !string.IsNullOrEmpty(d.equipmentId))
+				{
+					map[d.equipmentId] = d;
+				}
+			}
+
+			ClearAllRegistrations();
+
+			PlaceableEquipment[] allEquipments = FindObjectsByType<PlaceableEquipment>(FindObjectsSortMode.None);
+			for (int i = 0; i < allEquipments.Length; i++)
+			{
+				PlaceableEquipment eq = allEquipments[i];
+				if (eq == null || !eq.isActiveAndEnabled) continue;
+
+				if (map.TryGetValue(eq.EquipmentSaveId, out EquipmentLayoutData saved))
+				{
+					eq.RestoreGridPlacement(new Vector2Int(saved.gridOriginX, saved.gridOriginY), saved.rotationSteps, this);
+				}
+				else
+				{
+					Register(eq);
+				}
+			}
+		}
+
 		/// <summary>Dipanggil sebelum Upgrade: memastikan tile tambahan untuk ukuran level baru masih kosong.</summary>
 		public bool CanExpandForUpgrade(PlaceableEquipment eq, int nextLevel)
 		{

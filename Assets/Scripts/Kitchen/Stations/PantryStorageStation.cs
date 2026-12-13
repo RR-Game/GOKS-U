@@ -102,6 +102,7 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.storageOpen);
 			OpenPopup(player);
 		}
 
@@ -263,6 +264,7 @@ namespace IsometricMobile.Kitchen
 			{
 				stockManager.RecordStar(ContainerId, ingredient.IngredientId, heldStar);
 				player.TakeHeldItem();
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.storageOpen);
 			}
 		}
 
@@ -297,7 +299,10 @@ namespace IsometricMobile.Kitchen
 			IngredientStar star = stockManager.PopStar(ContainerId, ingredient.IngredientId);
 			var takenItem = new KitchenItemInstance(ingredient, ingredient.MaxFreshness);
 			takenItem.Star = star;
-			player.TryGiveItem(takenItem);
+			if (player.TryGiveItem(takenItem))
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.storageOpen);
+			}
 		}
 
 		private int GetBagItemCount(string ingredientId)

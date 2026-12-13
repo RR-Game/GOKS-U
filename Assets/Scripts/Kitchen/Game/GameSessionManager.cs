@@ -199,6 +199,53 @@ namespace IsometricMobile.Kitchen
 			if (menuProgression != null)
 			{
 				CurrentData.stoveLevel = menuProgression.StoveLevel;
+				CurrentData.disabledRecipeIds ??= new List<string>();
+				CurrentData.disabledRecipeIds.Clear();
+				if (menuProgression.AllRecipes != null)
+				{
+					for (int i = 0; i < menuProgression.AllRecipes.Length; i++)
+					{
+						RecipeDefinition r = menuProgression.AllRecipes[i];
+						if (r != null && !string.IsNullOrEmpty(r.RecipeId) && !menuProgression.IsSellingEnabled(r))
+						{
+							CurrentData.disabledRecipeIds.Add(r.RecipeId);
+						}
+					}
+				}
+			}
+
+			RiceCookerStation riceCooker = FindAnyObjectByType<RiceCookerStation>();
+			if (riceCooker != null)
+			{
+				CurrentData.riceCookerLevel = riceCooker.CookerLevel;
+			}
+
+			CookingQualitySystem qualitySystem = CookingQualitySystem.Instance ?? FindAnyObjectByType<CookingQualitySystem>();
+			if (qualitySystem != null)
+			{
+				CurrentData.cookingSkillLevel = qualitySystem.SkillLevel;
+				CurrentData.cookingSkillExp = qualitySystem.CurrentExp;
+				CurrentData.menuPrices ??= new List<MenuPriceSaveData>();
+				CurrentData.menuPrices.Clear();
+				foreach (KeyValuePair<string, int> kv in qualitySystem.GetCustomMenuPricesSnapshot())
+				{
+					CurrentData.menuPrices.Add(new MenuPriceSaveData(kv.Key, kv.Value));
+				}
+			}
+
+			KitchenGridManager gridManager = FindAnyObjectByType<KitchenGridManager>();
+			if (gridManager != null)
+			{
+				CurrentData.equipmentLayouts ??= new List<EquipmentLayoutData>();
+				CurrentData.equipmentLayouts.Clear();
+				PlaceableEquipment[] allEquipment = FindObjectsByType<PlaceableEquipment>(FindObjectsSortMode.None);
+				for (int i = 0; i < allEquipment.Length; i++)
+				{
+					PlaceableEquipment eq = allEquipment[i];
+					if (eq == null || !eq.isActiveAndEnabled) continue;
+					CurrentData.equipmentLayouts.Add(new EquipmentLayoutData(
+						eq.EquipmentSaveId, eq.GridOrigin.x, eq.GridOrigin.y, eq.RotationSteps));
+				}
 			}
 
 			KitchenStockManager stockManager = FindAnyObjectByType<KitchenStockManager>();
@@ -261,10 +308,48 @@ namespace IsometricMobile.Kitchen
 				ratingManager.SetRating(CurrentData.rating);
 			}
 
+			CookingQualitySystem qualitySystem = CookingQualitySystem.Instance ?? FindAnyObjectByType<CookingQualitySystem>();
+			if (qualitySystem != null)
+			{
+				qualitySystem.SetSkillProgress(CurrentData.cookingSkillLevel, CurrentData.cookingSkillExp);
+				if (CurrentData.menuPrices != null)
+				{
+					for (int i = 0; i < CurrentData.menuPrices.Count; i++)
+					{
+						MenuPriceSaveData p = CurrentData.menuPrices[i];
+						if (p != null && !string.IsNullOrEmpty(p.recipeId) && p.price > 0)
+						{
+							qualitySystem.SetMenuPrice(p.recipeId, p.price);
+						}
+					}
+				}
+			}
+
 			MenuProgressionManager menuProgression = FindAnyObjectByType<MenuProgressionManager>();
 			if (menuProgression != null)
 			{
 				menuProgression.SetStoveLevel(CurrentData.stoveLevel);
+				if (menuProgression.AllRecipes != null)
+				{
+					HashSet<string> disabledSet = CurrentData.disabledRecipeIds != null
+						? new HashSet<string>(CurrentData.disabledRecipeIds, StringComparer.OrdinalIgnoreCase)
+						: new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+					for (int i = 0; i < menuProgression.AllRecipes.Length; i++)
+					{
+						RecipeDefinition r = menuProgression.AllRecipes[i];
+						if (r != null && !string.IsNullOrEmpty(r.RecipeId))
+						{
+							menuProgression.TrySetSellingEnabled(r, !disabledSet.Contains(r.RecipeId), out _);
+						}
+					}
+				}
+			}
+
+			RiceCookerStation riceCooker = FindAnyObjectByType<RiceCookerStation>();
+			if (riceCooker != null)
+			{
+				riceCooker.SetCookerLevel(CurrentData.riceCookerLevel);
 			}
 
 			KitchenStockManager stockManager = FindAnyObjectByType<KitchenStockManager>();
@@ -275,6 +360,12 @@ namespace IsometricMobile.Kitchen
 					ListToStockMap(CurrentData.pantryStock),
 					CurrentData.chillerLevel,
 					CurrentData.pantryLevel);
+			}
+
+			KitchenGridManager gridManager = FindAnyObjectByType<KitchenGridManager>();
+			if (gridManager != null)
+			{
+				gridManager.RestoreEquipmentLayouts(CurrentData.equipmentLayouts);
 			}
 
 			GameDayManager dayManager = FindAnyObjectByType<GameDayManager>();

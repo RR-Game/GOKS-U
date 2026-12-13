@@ -24,6 +24,9 @@ namespace IsometricMobile.Kitchen
 		private RecipeDefinition _activeRecipe;
 		private float _cookTimer;
 		private float _burnTimer;
+		private bool _wokAudioActive;
+		private bool _playedFlare;
+		private float _burnWarningTimer;
 		private Camera _mainCamera;
 		private MenuProgressionManager _menuProgression;
 		private IsometricCharacterController _cookingPlayer;
@@ -36,12 +39,23 @@ namespace IsometricMobile.Kitchen
 
 		private void OnDisable()
 		{
+			StopWokAudioIfNeeded();
 			ReleaseCookingPlayer();
 		}
 
 		private void OnDestroy()
 		{
+			StopWokAudioIfNeeded();
 			ReleaseCookingPlayer();
+		}
+
+		private void StopWokAudioIfNeeded()
+		{
+			if (_wokAudioActive)
+			{
+				_wokAudioActive = false;
+				AudioManager.Instance?.StopWokCookingAudio();
+			}
 		}
 
 		private void Update()
@@ -54,6 +68,12 @@ namespace IsometricMobile.Kitchen
 			if (_currentItem.State == KitchenItemState.Raw)
 			{
 				_cookTimer += Time.deltaTime;
+				if (!_playedFlare && _cookTimer >= _activeRecipe.CookDuration * 0.5f)
+				{
+					_playedFlare = true;
+					AudioManager.Instance?.PlaySfx(AudioManager.Instance.wokFlareBurst);
+				}
+
 				if (_cookTimer >= _activeRecipe.CookDuration)
 				{
 					_currentItem.State = KitchenItemState.Cooked;
@@ -65,6 +85,10 @@ namespace IsometricMobile.Kitchen
 					}
 					_currentItem.Recipe = _activeRecipe;
 					_burnTimer = 0f;
+					_burnWarningTimer = 0.25f;
+
+					StopWokAudioIfNeeded();
+					AudioManager.Instance?.PlaySfx(AudioManager.Instance.dishReady);
 
 					// Lepas kunci gerak player begitu masakan selesai matang.
 					ReleaseCookingPlayer();
@@ -80,9 +104,21 @@ namespace IsometricMobile.Kitchen
 			else if (_currentItem.State == KitchenItemState.Cooked)
 			{
 				_burnTimer += Time.deltaTime;
+				if (_burnTimer >= _activeRecipe.BurnGraceDuration * 0.5f && _burnTimer < _activeRecipe.BurnGraceDuration)
+				{
+					_burnWarningTimer -= Time.deltaTime;
+					if (_burnWarningTimer <= 0f)
+					{
+						_burnWarningTimer = 0.9f;
+						AudioManager.Instance?.PlaySfx(AudioManager.Instance.burnWarning);
+					}
+				}
+
 				if (_burnTimer >= _activeRecipe.BurnGraceDuration)
 				{
 					_currentItem.State = KitchenItemState.Burned;
+					StopWokAudioIfNeeded();
+					AudioManager.Instance?.PlaySfx(AudioManager.Instance.dishBurned);
 					if (CookingQualitySystem.Instance != null && _activeRecipe != null)
 					{
 						_currentItem.QualityData = CookingQualitySystem.Instance.EvaluateCookedDish(
@@ -183,6 +219,11 @@ namespace IsometricMobile.Kitchen
 				_cookingPlayer = player.GetComponent<IsometricCharacterController>();
 				_cookingPlayer?.SetCookingLock(true, transform);
 
+				_wokAudioActive = true;
+				_playedFlare = false;
+				_burnWarningTimer = 0f;
+				AudioManager.Instance?.StartWokCookingAudio();
+
 				UpdateVisuals();
 				return;
 			}
@@ -192,6 +233,7 @@ namespace IsometricMobile.Kitchen
 			_activeRecipe = null;
 			_cookTimer = 0f;
 			_burnTimer = 0f;
+			StopWokAudioIfNeeded();
 			ReleaseCookingPlayer();
 			UpdateVisuals();
 			player.TryGiveItem(finishedItem);

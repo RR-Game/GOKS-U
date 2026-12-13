@@ -176,6 +176,18 @@ namespace IsometricMobile.Kitchen
 				return custom;
 			return defaultPrice;
 		}
+
+		public void SetSkillProgress(int level, int exp = 0)
+		{
+			skillLevel = Mathf.Clamp(level, 1, 10);
+			currentExp = IsMaxLevel ? 0 : Mathf.Max(0, exp);
+			OnSkillUpdated?.Invoke();
+		}
+
+		public Dictionary<string, int> GetCustomMenuPricesSnapshot()
+		{
+			return new Dictionary<string, int>(_menuPrices);
+		}
 		// --- 5. ANTREAN BINTANG TAS BELANJA (STATIC AGAR TAHAN PINDAH SCENE) ---
 		private static readonly Dictionary<string, Queue<IngredientStar>> _bagStars =
 			new Dictionary<string, Queue<IngredientStar>>();
