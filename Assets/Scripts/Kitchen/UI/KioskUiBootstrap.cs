@@ -35,13 +35,30 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
-			EnsureVirtualJoystick(canvas.transform, interactor);
-
 			PlayerVitals vitals = interactor.GetComponent<PlayerVitals>();
 			if (vitals == null)
 			{
 				vitals = interactor.gameObject.AddComponent<PlayerVitals>();
 			}
+
+			MenuProgressionManager menuProgression = FindAnyObjectByType<MenuProgressionManager>();
+			if (menuProgression == null && queueManager != null)
+			{
+				menuProgression = dayManager.gameObject.AddComponent<MenuProgressionManager>();
+				menuProgression.Configure(queueManager, queueManager.MenuRecipes);
+			}
+
+			// Jika Canvas manual sudah terpasang di scene, jangan instantiate UI kode lagi.
+			if (FindAnyObjectByType<SmartphoneUI>() != null)
+			{
+				if (FindAnyObjectByType<KitchenDebugMenuUI>() == null)
+				{
+					KitchenDebugMenuUI.Create(canvas.transform);
+				}
+				return;
+			}
+
+			EnsureVirtualJoystick(canvas.transform, interactor);
 
 			float vitalsPanelY = -172f;
 			Transform topHud = canvas.transform.Find("TopHudPanel");
@@ -79,13 +96,6 @@ namespace IsometricMobile.Kitchen
 			if (FindAnyObjectByType<KitchenEditModeController>() == null)
 			{
 				KitchenEditModeController.Create(canvas.transform);
-			}
-
-			MenuProgressionManager menuProgression = FindAnyObjectByType<MenuProgressionManager>();
-			if (menuProgression == null && queueManager != null)
-			{
-				menuProgression = dayManager.gameObject.AddComponent<MenuProgressionManager>();
-				menuProgression.Configure(queueManager, queueManager.MenuRecipes);
 			}
 
 			if (menuProgression != null && queueManager != null &&

@@ -8,12 +8,35 @@ namespace IsometricMobile.Kitchen
     /// </summary>
     public class PlayerVitalsUI : MonoBehaviour
     {
+        [Header("Manual Canvas Wiring")]
+        [SerializeField] private Image energyFill;
+        [SerializeField] private Image hungerFill;
+        [SerializeField] private Text energyValue;
+        [SerializeField] private Text hungerValue;
+
         private PlayerVitals _vitals;
         private Image _energyFill;
         private Image _hungerFill;
         private Text _energyValue;
         private Text _hungerValue;
         private float _refreshTimer;
+
+        private void Start()
+        {
+            if (energyFill != null && _energyFill == null)
+            {
+                _energyFill = energyFill;
+                _hungerFill = hungerFill;
+                _energyValue = energyValue;
+                _hungerValue = hungerValue;
+                _vitals = FindAnyObjectByType<PlayerVitals>();
+                if (_vitals != null)
+                {
+                    _vitals.OnVitalsChanged += Refresh;
+                }
+                Refresh();
+            }
+        }
 
         public static PlayerVitalsUI Create(Transform canvas, PlayerVitals vitals, float panelY)
         {

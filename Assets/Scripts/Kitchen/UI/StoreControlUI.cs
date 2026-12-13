@@ -9,11 +9,69 @@ namespace IsometricMobile.Kitchen
     /// </summary>
     public class StoreControlUI : MonoBehaviour
     {
+        [Header("Manual Canvas Wiring")]
+        [SerializeField] private GameDayManager dayManager;
+        [SerializeField] private Button toggleButton;
+        [SerializeField] private Text toggleLabel;
+        [SerializeField] private Image toggleImage;
+        [SerializeField] private Button endDayButton;
+        [SerializeField] private Text statusBadgeText;
+        [SerializeField] private Image statusBadgeImage;
+
+        [Header("End-Day Confirmation Modal")]
+        [SerializeField] private GameObject confirmPanel;
+        [SerializeField] private Button confirmYesButton;
+        [SerializeField] private Button confirmCancelButton;
+
         private GameDayManager _dayManager;
         private Button _toggleButton;
         private Text _toggleLabel;
         private Image _toggleImage;
         private Button _endDayButton;
+
+        private void Start()
+        {
+            if (toggleButton != null)
+            {
+                _dayManager = dayManager != null ? dayManager : FindAnyObjectByType<GameDayManager>();
+                _toggleButton = toggleButton;
+                _toggleLabel = toggleLabel;
+                _toggleImage = toggleImage != null ? toggleImage : toggleButton.targetGraphic as Image;
+                _endDayButton = endDayButton;
+
+                _toggleButton.onClick.RemoveAllListeners();
+                _toggleButton.onClick.AddListener(HandleToggleClicked);
+                if (_endDayButton != null)
+                {
+                    _endDayButton.onClick.RemoveAllListeners();
+                    _endDayButton.onClick.AddListener(HandleEndDayClicked);
+                }
+
+                if (confirmYesButton != null)
+                {
+                    confirmYesButton.onClick.RemoveAllListeners();
+                    confirmYesButton.onClick.AddListener(HandleConfirmEndDayYes);
+                }
+
+                if (confirmCancelButton != null)
+                {
+                    confirmCancelButton.onClick.RemoveAllListeners();
+                    confirmCancelButton.onClick.AddListener(CloseConfirmPanel);
+                }
+
+                if (confirmPanel != null)
+                {
+                    confirmPanel.SetActive(false);
+                }
+
+                if (_dayManager != null)
+                {
+                    _dayManager.OnStateChanged += Refresh;
+                }
+
+                Refresh();
+            }
+        }
 
         public static StoreControlUI Create(Transform canvas, GameDayManager dayManager)
         {
@@ -97,9 +155,35 @@ namespace IsometricMobile.Kitchen
 
         private void HandleEndDayClicked()
         {
-            if (_dayManager != null && !_dayManager.IsStoreOpen)
+            if (_dayManager == null || _dayManager.IsStoreOpen || _dayManager.State != GameDayState.Running)
+            {
+                return;
+            }
+
+            if (confirmPanel != null)
+            {
+                confirmPanel.SetActive(true);
+            }
+            else
             {
                 _dayManager.EndDay();
+            }
+        }
+
+        private void HandleConfirmEndDayYes()
+        {
+            CloseConfirmPanel();
+            if (_dayManager != null && !_dayManager.IsStoreOpen && _dayManager.State == GameDayState.Running)
+            {
+                _dayManager.EndDay();
+            }
+        }
+
+        private void CloseConfirmPanel()
+        {
+            if (confirmPanel != null)
+            {
+                confirmPanel.SetActive(false);
             }
         }
 
@@ -111,18 +195,37 @@ namespace IsometricMobile.Kitchen
             }
 
             bool running = _dayManager.State == GameDayState.Running;
+            if ((!running || _dayManager.IsStoreOpen) && confirmPanel != null && confirmPanel.activeSelf)
+            {
+                confirmPanel.SetActive(false);
+            }
 
             _toggleButton.interactable = running;
-            _toggleLabel.text = _dayManager.IsStoreOpen ? "TUTUP TOKO" : "BUKA TOKO";
+            _toggleLabel.text = _dayManager.IsStoreOpen ? "TUTUP" : "BUKA";
 
             if (_toggleImage != null)
             {
                 _toggleImage.color = _dayManager.IsStoreOpen
-                    ? new Color(0.72f, 0.25f, 0.22f, 0.95f)
-                    : new Color(0.20f, 0.62f, 0.34f, 0.95f);
+                    ? new Color32(201, 74, 56, 255)
+                    : new Color32(79, 138, 91, 255);
             }
 
-            _endDayButton.interactable = running && !_dayManager.IsStoreOpen;
+            if (statusBadgeText != null)
+            {
+                statusBadgeText.text = _dayManager.IsStoreOpen ? "BUKA" : "TUTUP";
+                statusBadgeText.color = _dayManager.IsStoreOpen
+                    ? new Color32(43, 89, 52, 255)
+                    : new Color32(143, 46, 32, 255);
+            }
+
+            if (statusBadgeImage != null)
+            {
+                statusBadgeImage.color = _dayManager.IsStoreOpen
+                    ? new Color32(214, 240, 219, 255)
+                    : new Color32(248, 215, 210, 255);
+            }
+
+            if (_endDayButton != null) _endDayButton.interactable = running && !_dayManager.IsStoreOpen;
         }
     }
 }

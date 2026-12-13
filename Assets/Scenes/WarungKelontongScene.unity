@@ -559,75 +559,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 529091a6e91d4244e964aeb872c4d0e0, type: 3}
   m_PrefabInstance: {fileID: 975291325}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &864152365
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 126434222043955572, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 2.75
-      objectReference: {fileID: 0}
-    - target: {fileID: 126434222043955572, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 126434222043955572, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -3.75
-      objectReference: {fileID: 0}
-    - target: {fileID: 126434222043955572, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 126434222043955572, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 126434222043955572, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 126434222043955572, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 126434222043955572, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 126434222043955572, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 126434222043955572, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 456136403208719803, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: moveSpeed
-      value: 5
-      objectReference: {fileID: 0}
-    - target: {fileID: 6601682607410977662, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_Name
-      value: PlayerDummyK
-      objectReference: {fileID: 0}
-    - target: {fileID: 6601682607410977662, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 8669918091010312206, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
-      propertyPath: m_StepOffset
-      value: 0.2
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: dd59ff3454460a949bf9173bd971d457, type: 3}
 --- !u!21 &914078214
 Material:
   serializedVersion: 8
@@ -1882,7 +1813,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.SceneTransitionStation
   targetSceneName: TownStreetScene
-  targetSpawnPointId: FromTownReturn
+  targetSpawnPointId: Front_Warung
   actionLabel: 'KEMBALI
 
     KE JALAN'
@@ -2421,5 +2352,4 @@ SceneRoots:
   - {fileID: 312153651}
   - {fileID: 1389504089}
   - {fileID: 965873902}
-  - {fileID: 864152365}
   - {fileID: 975291325}

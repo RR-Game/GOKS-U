@@ -387,13 +387,13 @@ namespace IsometricMobile.Kitchen
 			if (requestBadge != null)
 			{
 				requestBadge.sprite = null;
-				requestBadge.color = new Color(0.55f, 0.58f, 0.65f);
+				requestBadge.color = new Color32(230, 213, 184, 255);
 			}
 
 			if (patienceFill != null)
 			{
 				patienceFill.fillAmount = 1f;
-				patienceFill.color = new Color(0.55f, 0.65f, 0.85f);
+				patienceFill.color = new Color32(91, 155, 213, 255);
 			}
 		}
 
@@ -723,8 +723,8 @@ namespace IsometricMobile.Kitchen
 			float ratio = Mathf.Clamp01(_patienceRemaining / _effectiveMaxPatience);
 			patienceFill.fillAmount = ratio;
 			patienceFill.color = ratio > 0.4f
-				? new Color(0.25f, 0.85f, 0.35f)
-				: new Color(0.95f, 0.25f, 0.20f);
+				? new Color32(79, 138, 91, 255)
+				: new Color32(201, 74, 56, 255);
 		}
 	}
 }

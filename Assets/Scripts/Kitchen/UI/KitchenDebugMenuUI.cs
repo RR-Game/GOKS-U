@@ -182,9 +182,9 @@ namespace IsometricMobile.Kitchen
 		private void ChangeRating(float delta)
 		{
 			if (_rating == null) return;
-			float next = Mathf.Clamp(_rating.Rating + delta, 0.5f, 5f);
+			float next = Mathf.Clamp(_rating.Rating + delta, 0.1f, 10f);
 			_rating.SetRating(next);
-			LogStatus($"Rating: {_rating.Rating:0.0} ★");
+			LogStatus($"Rating: {_rating.Rating:0.0}/10 ★");
 		}
 
 		private void RestockAllIngredients()

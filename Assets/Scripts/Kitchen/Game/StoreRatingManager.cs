@@ -4,7 +4,7 @@ using UnityEngine;
 namespace IsometricMobile.Kitchen
 {
     /// <summary>
-    /// Tracks the kiosk's 1-5 star rating. Every served or lost customer shifts the rating,
+    /// Tracks the kiosk's 0.1-10 star rating. Every served or lost customer shifts the rating,
     /// and the rating controls how many customers are attracted to the kiosk.
     /// </summary>
     public class StoreRatingManager : MonoBehaviour
@@ -88,17 +88,17 @@ namespace IsometricMobile.Kitchen
             OnRatingChanged?.Invoke();
         }
 
-        /// <summary>Registers a completed order. Review score is on the same 1-5 scale.</summary>
+        /// <summary>Registers a completed order. Review score is on the 1-10 scale.</summary>
         public void RecordServedCustomer(float reviewScore)
         {
-            reviewScore = Mathf.Clamp(reviewScore, 1f, 5f);
+            reviewScore = Mathf.Clamp(reviewScore, minimumRating, maximumRating);
             _totalReviews++;
 
-            if (reviewScore >= 3.5f)
+            if (reviewScore >= 7f)
             {
                 _goodReviews++;
             }
-            else if (reviewScore <= 2.5f)
+            else if (reviewScore <= 4.5f)
             {
                 _badReviews++;
             }
@@ -111,7 +111,7 @@ namespace IsometricMobile.Kitchen
         {
             _totalReviews++;
             _badReviews++;
-            ApplyReview(1f, walkoutReviewWeight);
+            ApplyReview(minimumRating, walkoutReviewWeight);
         }
 
         /// <summary>Sets the rating directly, useful for debug/save loading.</summary>

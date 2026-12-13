@@ -62,6 +62,10 @@ namespace IsometricMobile.Kitchen
             _dayManager = FindAnyObjectByType<GameDayManager>();
             NotifyChanged();
         }
+	    public void RefreshDayManager()
+	    {
+		    _dayManager = FindAnyObjectByType<GameDayManager>();
+	    }
 
         private void Update()
         {

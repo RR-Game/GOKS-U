@@ -1,0 +1,95 @@
+﻿using System.Collections;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace IsometricMobile.Kitchen
+{
+	/// <summary>
+	/// Menjaga 1 GameObject Player tetap hidup lintas scene (DontDestroyOnLoad)
+	/// dan otomatis menyambungkan ulang kamera, joystick, serta HUD setiap pindah scene.
+	/// </summary>
+	public class PersistentPlayer : MonoBehaviour
+	{
+		public static PersistentPlayer Instance { get; private set; }
+
+		private IsometricCharacterController _controller;
+		private PlayerCarryInteractor _interactor;
+		private PlayerVitals _vitals;
+
+		private void Awake()
+		{
+			// Jika sudah ada Player persisten dari scene sebelumnya, hapus duplikat bawaan scene baru
+			if (Instance != null && Instance != this)
+			{
+				Destroy(gameObject);
+				return;
+			}
+
+			Instance = this;
+			transform.SetParent(null); // DontDestroyOnLoad hanya bekerja di root object
+			DontDestroyOnLoad(gameObject);
+
+			_controller = GetComponent<IsometricCharacterController>();
+			_interactor = GetComponent<PlayerCarryInteractor>();
+			_vitals = GetComponent<PlayerVitals>();
+
+			SceneManager.sceneLoaded += OnSceneLoaded;
+		}
+
+		private void OnDestroy()
+		{
+			if (Instance == this)
+			{
+				SceneManager.sceneLoaded -= OnSceneLoaded;
+				Instance = null;
+			}
+		}
+
+		private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+		{
+			// Lepas kunci masak & target interaksi lama sebelum scene baru aktif
+			if (_controller != null) _controller.SetCookingLock(false);
+			if (_interactor != null) _interactor.ResetTargetFocus();
+
+			StartCoroutine(RebindSceneReferencesNextFrame());
+		}
+
+		private IEnumerator RebindSceneReferencesNextFrame()
+		{
+			// Tunggu 1 frame agar Bootstrap HUD & kamera scene baru selesai Start()
+			yield return null;
+			RebindSceneReferences();
+		}
+
+		public void RebindSceneReferences()
+		{
+			// 1) Sambungkan ulang Joystick & Kamera utama ke Player
+			if (_controller != null)
+			{
+				MobileVirtualJoystick joystick = FindAnyObjectByType<MobileVirtualJoystick>();
+				Transform camTr = Camera.main != null ? Camera.main.transform : null;
+				_controller.ConfigureReferences(joystick, camTr);
+			}
+
+			// 2) Sambungkan ulang Kamera Follow (otomatis hormati setting still-camera di interior kecil)
+			IsometricCameraFollow camFollow = FindAnyObjectByType<IsometricCameraFollow>();
+			if (camFollow != null)
+			{
+				camFollow.TryAutoSetTarget(transform);
+			}
+
+			// 3) Sambungkan ulang KitchenHudUI (tombol Aksi & status tangan di Kios)
+			KitchenHudUI kitchenHud = FindAnyObjectByType<KitchenHudUI>();
+			if (kitchenHud != null && _interactor != null)
+			{
+				kitchenHud.RebindPlayer(_interactor);
+			}
+
+			// 4) Segarkan referensi GameDayManager untuk PlayerVitals
+			if (_vitals != null)
+			{
+				_vitals.RefreshDayManager();
+			}
+		}
+	}
+}

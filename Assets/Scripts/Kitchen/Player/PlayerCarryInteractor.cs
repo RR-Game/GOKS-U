@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -62,7 +62,13 @@ namespace IsometricMobile.Kitchen
             _currentTarget.Interact(this);
             RefreshPromptAndNotify();
         }
-
+	    /// <summary>Dipanggil saat pindah scene agar tidak menyimpan referensi IInteractable lama.</summary>
+	    public void ResetTargetFocus()
+	    {
+		    _currentTarget = null;
+		    _currentPrompt = string.Empty;
+		    OnInteractionStateChanged?.Invoke();
+	    }
         public bool TryGiveItem(KitchenItemInstance item)
         {
             if (HasItem || item == null)

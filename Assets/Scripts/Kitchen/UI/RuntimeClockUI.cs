@@ -9,9 +9,22 @@ namespace IsometricMobile.Kitchen
     /// </summary>
     public class RuntimeClockUI : MonoBehaviour
     {
+        [SerializeField] private GameDayManager dayManager;
+        [SerializeField] private Text label;
+
         private GameDayManager _dayManager;
         private Text _label;
         private float _refreshTimer;
+
+        private void Start()
+        {
+            if (label != null && _label == null)
+            {
+                _dayManager = dayManager != null ? dayManager : FindAnyObjectByType<GameDayManager>();
+                _label = label;
+                Refresh();
+            }
+        }
 
         public static void Ensure(Transform canvas, GameDayManager dayManager)
         {

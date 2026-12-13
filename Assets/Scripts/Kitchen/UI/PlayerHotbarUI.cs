@@ -9,12 +9,45 @@ namespace IsometricMobile.Kitchen
     /// </summary>
     public class PlayerHotbarUI : MonoBehaviour
     {
+        [Header("Manual Canvas Wiring")]
+        [SerializeField] private Image slotIcon;
+        [SerializeField] private Text itemName;
+        [SerializeField] private Text itemSubText;
+        [SerializeField] private Button eatButton;
+
         private PlayerCarryInteractor _interactor;
         private PlayerVitals _vitals;
         private Image _slotIcon;
         private Text _itemName;
+        private Text _itemSubText;
         private Button _eatButton;
         private float _refreshTimer;
+
+        private void Start()
+        {
+            if (slotIcon != null && _slotIcon == null)
+            {
+                _slotIcon = slotIcon;
+                _itemName = itemName;
+                _itemSubText = itemSubText;
+                _eatButton = eatButton;
+                _interactor = FindAnyObjectByType<PlayerCarryInteractor>();
+                _vitals = FindAnyObjectByType<PlayerVitals>();
+
+                if (_eatButton != null)
+                {
+                    _eatButton.onClick.RemoveAllListeners();
+                    _eatButton.onClick.AddListener(HandleEatClicked);
+                }
+
+                if (_interactor != null)
+                {
+                    _interactor.OnInteractionStateChanged += Refresh;
+                }
+
+                Refresh();
+            }
+        }
 
         public static PlayerHotbarUI Create(
             Transform canvas,
@@ -137,8 +170,9 @@ namespace IsometricMobile.Kitchen
             if (held == null)
             {
                 _slotIcon.sprite = RuntimeUiFactory.WhiteSprite;
-                _slotIcon.color = new Color(0.16f, 0.18f, 0.22f, 0.95f);
-                _itemName.text = "Tangan: Kosong";
+                _slotIcon.color = new Color(0.92f, 0.85f, 0.72f, 0.9f);
+                _itemName.text = "Tangan Kosong";
+                if (_itemSubText != null) _itemSubText.text = "Ambil bahan di dapur";
 
                 if (_eatButton != null)
                 {
@@ -154,10 +188,18 @@ namespace IsometricMobile.Kitchen
             _slotIcon.preserveAspect = heldIcon != null;
 
             string extra = held.State == KitchenItemState.Raw
-                ? $" ({Mathf.RoundToInt(held.Freshness)}%)"
-                : held.State == KitchenItemState.Cooked ? " (Matang)" : " (Gosong)";
+                ? $"{Mathf.RoundToInt(held.Freshness)}%"
+                : held.State == KitchenItemState.Cooked ? "Matang" : "Gosong";
 
-            _itemName.text = $"Tangan: {held.DisplayName}{extra}";
+            if (_itemSubText != null)
+            {
+                _itemName.text = held.DisplayName;
+                _itemSubText.text = extra;
+            }
+            else
+            {
+                _itemName.text = $"Tangan: {held.DisplayName} ({extra})";
+            }
 
             if (_eatButton != null)
             {

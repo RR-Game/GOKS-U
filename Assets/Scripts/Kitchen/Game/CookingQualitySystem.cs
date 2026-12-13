@@ -121,20 +121,20 @@ namespace IsometricMobile.Kitchen
 			return new DishQualityData { Score = score, Tier = tier, FairPrice = fair };
 		}
 
-		// --- 2. HITUNG REVIEW PELANGGAN (1 - 5) UNTUK StoreRatingManager ---
+		// --- 2. HITUNG REVIEW PELANGGAN (1 - 10) UNTUK StoreRatingManager ---
 		public float CalculateReviewScore(DishQualityData dish, int sellingPrice)
 		{
-			// Nilai dasar rasa: 2.0 (Kurang Enak) sampai 4.8 (Mantap)
-			float baseReview = Mathf.Lerp(2.0f, 4.8f, dish.Score / 100f);
+			// Nilai dasar rasa: 4.0 (Kurang Enak) sampai 9.6 (Mantap) pada skala 10 bintang
+			float baseReview = Mathf.Lerp(4.0f, 9.6f, dish.Score / 100f);
 			float ratio = sellingPrice / Mathf.Max(500f, (float)dish.FairPrice);
 
 			// Jika dijual murah/pas, masakan rendah pun tidak bikin reputasi minus
-			float priceBonus = ratio <= 0.85f ? +1.1f
-				: ratio <= 1.05f ? +0.3f
-				: ratio <= 1.25f ? -0.7f
-				: -1.8f; // Overpriced
+			float priceBonus = ratio <= 0.85f ? +2.0f
+				: ratio <= 1.05f ? +0.6f
+				: ratio <= 1.25f ? -1.4f
+				: -3.6f; // Overpriced
 
-			return Mathf.Clamp(baseReview + priceBonus, 1f, 5f);
+			return Mathf.Clamp(baseReview + priceBonus, 1f, 10f);
 		}
 
 		// --- 3. PROGRESI SKILL & BERGURU ---

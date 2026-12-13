@@ -19,6 +19,9 @@ namespace IsometricMobile.Kitchen
 		[Header("Clock (Default 1 detik nyata = 1 menit game)")]
 		[SerializeField, Min(0.01f)] private float realSecondsPerGameMinute = 1f;
 		[SerializeField, Range(1, 30)] private int autoEndHour = 24;
+		[Header("Player Persisten")]
+		[Tooltip("Drag Prefab Player tunggal ke sini. Jika suatu scene tidak punya Player, otomatis di-spawn.")]
+		[SerializeField] private GameObject playerPrefab;
 
 		
 		[SerializeField] private bool autoLoadSaveOnStart = true;
@@ -290,13 +293,15 @@ namespace IsometricMobile.Kitchen
 
 		private void TeleportPlayerToPendingSpawn()
 		{
-			if (string.IsNullOrEmpty(PendingSpawnPointId))
+			if (PersistentPlayer.Instance == null && FindAnyObjectByType<IsometricCharacterController>() == null && playerPrefab != null)
 			{
-				return;
+				Instantiate(playerPrefab);
 			}
 
 			Transform targetSpawn = FindSpawnTransform(PendingSpawnPointId);
-			IsometricCharacterController player = FindAnyObjectByType<IsometricCharacterController>();
+			IsometricCharacterController player = PersistentPlayer.Instance != null
+				? PersistentPlayer.Instance.GetComponent<IsometricCharacterController>()
+				: FindAnyObjectByType<IsometricCharacterController>();
 
 			if (targetSpawn != null && player != null)
 			{
@@ -305,12 +310,21 @@ namespace IsometricMobile.Kitchen
 
 				player.transform.position = targetSpawn.position;
 				player.transform.rotation = targetSpawn.rotation;
+				Physics.SyncTransforms(); // Wajib di Unity 6 agar CharacterController langsung ikut pindah
 
 				if (cc != null) cc.enabled = true;
+
+				IsometricCameraFollow camFollow = FindAnyObjectByType<IsometricCameraFollow>();
+				if (camFollow != null)
+				{
+					camFollow.TryAutoSetTarget(player.transform);
+				}
+
+				Debug.Log($"[GameSessionManager] Player teleport ke '{targetSpawn.name}' {targetSpawn.position} (ID: '{PendingSpawnPointId}')");
 			}
-			else if (targetSpawn == null)
+			else if (!string.IsNullOrEmpty(PendingSpawnPointId))
 			{
-				Debug.LogWarning($"[GameSessionManager] Titik spawn '{PendingSpawnPointId}' tidak ditemukan di scene aktif.");
+				Debug.LogWarning($"[GameSessionManager] Titik spawn '{PendingSpawnPointId}' tidak ditemukan di scene '{SceneManager.GetActiveScene().name}'.");
 			}
 
 			PendingSpawnPointId = string.Empty;
@@ -318,14 +332,17 @@ namespace IsometricMobile.Kitchen
 
 		private static Transform FindSpawnTransform(string spawnId)
 		{
-			// 1) Prioritas utama: cari komponen SceneSpawnPoint dengan SpawnId cocok (tidak peka huruf besar/kecil)
+			string cleanId = string.IsNullOrWhiteSpace(spawnId) ? string.Empty : spawnId.Trim();
+
+			// 1) Cari komponen SceneSpawnPoint yang SpawnId-nya cocok
 			SceneSpawnPoint[] points = FindObjectsByType<SceneSpawnPoint>(FindObjectsSortMode.None);
 			SceneSpawnPoint fallbackDefault = null;
 
 			for (int i = 0; i < points.Length; i++)
 			{
 				if (points[i] == null) continue;
-				if (string.Equals(points[i].SpawnId, spawnId, StringComparison.OrdinalIgnoreCase))
+				if (!string.IsNullOrEmpty(cleanId) &&
+					string.Equals(points[i].SpawnId?.Trim(), cleanId, StringComparison.OrdinalIgnoreCase))
 				{
 					return points[i].transform;
 				}
@@ -335,12 +352,20 @@ namespace IsometricMobile.Kitchen
 				}
 			}
 
-			// 2) Kompatibilitas lama: cari nama GameObject "Spawn_<ID>" atau "<ID>"
-			GameObject byName = GameObject.Find($"Spawn_{spawnId}") ?? GameObject.Find(spawnId);
-			if (byName != null) return byName.transform;
+			// 2) Cari berdasarkan nama GameObject (termasuk kompatibilitas nama lama "Spawn_Spawn_...")
+			if (!string.IsNullOrEmpty(cleanId))
+			{
+				GameObject byName = GameObject.Find($"Spawn_{cleanId}")
+					?? GameObject.Find(cleanId)
+					?? GameObject.Find($"Spawn_Spawn_{cleanId}");
+				if (byName != null) return byName.transform;
+			}
 
-			// 3) Fallback ke default spawn jika ada
-			return fallbackDefault != null ? fallbackDefault.transform : null;
+			// 3) Fallback ke default spawn, atau jika di ruangan hanya ada 1 SceneSpawnPoint pakai titik itu
+			if (fallbackDefault != null) return fallbackDefault.transform;
+			if (points.Length == 1 && points[0] != null) return points[0].transform;
+
+			return null;
 		}
 		private void HookDayManager()
 		{

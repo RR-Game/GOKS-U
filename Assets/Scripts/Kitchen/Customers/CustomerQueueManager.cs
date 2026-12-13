@@ -44,7 +44,7 @@ namespace IsometricMobile.Kitchen
 		[SerializeField, Range(1, 3)] private int maxOrderQuantity = 2;
 		[SerializeField, Range(0f, 1f)] private float partialOrderPatienceBonus = 0.35f;
 		[Tooltip("Gunakan {menu} untuk nama menu dan {qty} untuk jumlah porsi.")]
-		[SerializeField] private Color menuHighlightColor = new Color(1f, 0.84f, 0.31f); // Kuning terang
+		[SerializeField] private Color menuHighlightColor = new Color32(201, 74, 56, 255); // Terracotta hangat
 		[SerializeField] private string[] orderDialogTemplates =
 		{
 			"{menu} {qty}, Mas!",
@@ -59,8 +59,11 @@ namespace IsometricMobile.Kitchen
 		[Tooltip("Dipakai jika prefab NPC tidak memiliki child bernama 'OverheadUiPoint'.")]
 		[SerializeField] private Vector3 overheadUiOffset = new Vector3(0f, 2.35f, 0f);
 		[SerializeField, Min(0.002f)] private float overheadUiScale = 0.012f;
-		[SerializeField] private Vector2 overheadUiSize = new Vector2(270f, 86f);
+		[SerializeField] private Vector2 overheadUiSize = new Vector2(286f, 94f);
 		[SerializeField, Range(12, 32)] private int overheadFontSize = 18;
+		[SerializeField] private Sprite overheadBubbleSprite;
+		[SerializeField] private Sprite overheadTrackSprite;
+		[SerializeField] private Sprite overheadFillSprite;
 
 		private readonly List<CustomerAgent> _queue = new List<CustomerAgent>();
 		private static Sprite _cachedWhiteSprite;
@@ -222,8 +225,8 @@ namespace IsometricMobile.Kitchen
 			{
 			    float foodReview = qSys != null
 				    ? qSys.CalculateReviewScore(dish.QualityData, sellPrice)
-				    : Mathf.Lerp(1f, 5f, Mathf.Clamp01(dish.Freshness / 100f));
-			    float serviceReview = Mathf.Lerp(1f, 5f, Mathf.Clamp01(patienceRatio));
+				    : Mathf.Lerp(1f, 10f, Mathf.Clamp01(dish.Freshness / 100f));
+			    float serviceReview = Mathf.Lerp(1f, 10f, Mathf.Clamp01(patienceRatio));
 			    float reviewScore = foodReview * 0.7f + serviceReview * 0.3f;
 			    ratingManager.RecordServedCustomer(reviewScore);
 			}
@@ -424,9 +427,14 @@ namespace IsometricMobile.Kitchen
 
 			Canvas canvas = canvasGo.GetComponent<Canvas>();
 			canvas.renderMode = RenderMode.WorldSpace;
+			canvas.sortingOrder = 55;
 
 			RectTransform rootRect = canvasGo.GetComponent<RectTransform>();
 			rootRect.sizeDelta = overheadUiSize;
+
+			Sprite bubbleSpr = overheadBubbleSprite != null ? overheadBubbleSprite : RuntimeUiFactory.CozyBubbleSprite;
+			Sprite trackSpr = overheadTrackSprite != null ? overheadTrackSprite : RuntimeUiFactory.CozyTrackSprite;
+			Sprite fillSpr = overheadFillSprite != null ? overheadFillSprite : RuntimeUiFactory.WhiteSprite;
 
 			GameObject bgGo = new GameObject("BubbleBg", typeof(Image));
 			bgGo.transform.SetParent(canvasGo.transform, false);
@@ -435,22 +443,40 @@ namespace IsometricMobile.Kitchen
 			bgRect.anchorMax = Vector2.one;
 			bgRect.offsetMin = Vector2.zero;
 			bgRect.offsetMax = Vector2.zero;
-			bgGo.GetComponent<Image>().color = new Color(0.10f, 0.12f, 0.16f, 0.90f);
+			Image bgImg = bgGo.GetComponent<Image>();
+			bgImg.sprite = bubbleSpr;
+			bgImg.type = Image.Type.Sliced;
+			bgImg.color = Color.white;
+			bgImg.raycastTarget = false;
+
+			GameObject slotGo = new GameObject("DishSlot", typeof(Image));
+			slotGo.transform.SetParent(bgGo.transform, false);
+			RectTransform slotRect = slotGo.GetComponent<RectTransform>();
+			slotRect.anchorMin = new Vector2(0.05f, 0.28f);
+			slotRect.anchorMax = new Vector2(0.25f, 0.88f);
+			slotRect.offsetMin = Vector2.zero;
+			slotRect.offsetMax = Vector2.zero;
+			Image slotImg = slotGo.GetComponent<Image>();
+			slotImg.sprite = trackSpr;
+			slotImg.type = Image.Type.Sliced;
+			slotImg.color = new Color32(250, 240, 220, 255);
+			slotImg.raycastTarget = false;
 
 			GameObject badgeGo = new GameObject("DishColor", typeof(Image));
-			badgeGo.transform.SetParent(bgGo.transform, false);
+			badgeGo.transform.SetParent(slotGo.transform, false);
 			RectTransform badgeRect = badgeGo.GetComponent<RectTransform>();
-			badgeRect.anchorMin = new Vector2(0.04f, 0.34f);
-			badgeRect.anchorMax = new Vector2(0.16f, 0.84f);
-			badgeRect.offsetMin = Vector2.zero;
-			badgeRect.offsetMax = Vector2.zero;
+			badgeRect.anchorMin = Vector2.zero;
+			badgeRect.anchorMax = Vector2.one;
+			badgeRect.offsetMin = new Vector2(4f, 4f);
+			badgeRect.offsetMax = new Vector2(-4f, -4f);
 			badge = badgeGo.GetComponent<Image>();
+			badge.raycastTarget = false;
 
 			GameObject txtGo = new GameObject("OrderText", typeof(Text));
 			txtGo.transform.SetParent(bgGo.transform, false);
 			RectTransform txtRect = txtGo.GetComponent<RectTransform>();
-			txtRect.anchorMin = new Vector2(0.20f, 0.28f);
-			txtRect.anchorMax = new Vector2(0.96f, 0.92f);
+			txtRect.anchorMin = new Vector2(0.28f, 0.28f);
+			txtRect.anchorMax = new Vector2(0.95f, 0.90f);
 			txtRect.offsetMin = Vector2.zero;
 			txtRect.offsetMax = Vector2.zero;
 			label = txtGo.GetComponent<Text>();
@@ -460,30 +486,37 @@ namespace IsometricMobile.Kitchen
 			label.alignment = TextAnchor.MiddleLeft;
 			label.horizontalOverflow = HorizontalWrapMode.Wrap;
 			label.verticalOverflow = VerticalWrapMode.Truncate;
-			label.color = Color.white;
-			label.color = Color.white;
+			label.color = new Color32(70, 42, 22, 255);
 			label.supportRichText = true;
+			label.raycastTarget = false;
 
-			GameObject barBg = new GameObject("PatienceBg", typeof(Image));
+			GameObject barBg = new GameObject("PatienceBg", typeof(Image), typeof(RectMask2D));
 			barBg.transform.SetParent(bgGo.transform, false);
 			RectTransform barBgRect = barBg.GetComponent<RectTransform>();
-			barBgRect.anchorMin = new Vector2(0.04f, 0.10f);
-			barBgRect.anchorMax = new Vector2(0.96f, 0.22f);
+			barBgRect.anchorMin = new Vector2(0.05f, 0.10f);
+			barBgRect.anchorMax = new Vector2(0.95f, 0.22f);
 			barBgRect.offsetMin = Vector2.zero;
 			barBgRect.offsetMax = Vector2.zero;
-			barBg.GetComponent<Image>().color = new Color(0.25f, 0.25f, 0.28f, 1f);
+			Image barBgImg = barBg.GetComponent<Image>();
+			barBgImg.sprite = trackSpr;
+			barBgImg.type = Image.Type.Sliced;
+			barBgImg.color = new Color32(230, 213, 184, 255);
+			barBgImg.raycastTarget = false;
 
 			GameObject barFill = new GameObject("PatienceFill", typeof(Image));
 			barFill.transform.SetParent(barBg.transform, false);
 			RectTransform barFillRect = barFill.GetComponent<RectTransform>();
 			barFillRect.anchorMin = Vector2.zero;
 			barFillRect.anchorMax = Vector2.one;
-			barFillRect.offsetMin = Vector2.zero;
-			barFillRect.offsetMax = Vector2.zero;
+			barFillRect.offsetMin = new Vector2(2f, 2f);
+			barFillRect.offsetMax = new Vector2(-2f, -2f);
 			patienceBar = barFill.GetComponent<Image>();
 			patienceBar.type = Image.Type.Filled;
 			patienceBar.fillMethod = Image.FillMethod.Horizontal;
-			patienceBar.sprite = CreateSolidWhiteSprite();
+			patienceBar.fillOrigin = (int)Image.OriginHorizontal.Left;
+			patienceBar.sprite = fillSpr;
+			patienceBar.color = new Color32(79, 138, 91, 255);
+			patienceBar.raycastTarget = false;
 
 			canvasTransform = canvasGo.transform;
 		}

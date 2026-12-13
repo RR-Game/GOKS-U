@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 namespace IsometricMobile.Kitchen
@@ -110,6 +110,22 @@ namespace IsometricMobile.Kitchen
             RefreshStats();
             RefreshInteraction();
         }
+        
+	    /// <summary>Menyambungkan ulang HUD Kios & tombol Aksi ke PersistentPlayer saat kembali ke Kios.</summary>
+	    public void RebindPlayer(PlayerCarryInteractor interactor)
+	    {
+		    if (interactor == null) return;
+		    playerInteractor = interactor;
+
+		    if (interactButton != null)
+		    {
+			    interactButton.onClick.RemoveAllListeners();
+			    interactButton.onClick.AddListener(playerInteractor.TryInteract);
+		    }
+
+		    SubscribeToSources();
+		    RefreshInteraction();
+	    }
 
         private void RefreshStats()
         {
@@ -118,7 +134,7 @@ namespace IsometricMobile.Kitchen
                 return;
             }
 
-            statsText.text = $"Uang: Rp {queueManager.Money:N0}";
+            statsText.text = $"Rp. {queueManager.Money:N0}";
         }
 
         private void RefreshInteraction()

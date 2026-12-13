@@ -14,6 +14,17 @@ namespace IsometricMobile.Kitchen
 	/// </summary>
 	public class KitchenEditModeController : MonoBehaviour
 	{
+		[Header("Manual Canvas Wiring")]
+		[SerializeField] private GameObject editBarRoot;
+		[SerializeField] private Text editStatusText;
+		[SerializeField] private Button rotateButton;
+		[SerializeField] private Button confirmButton;
+		[SerializeField] private Button cancelButton;
+		[SerializeField] private Button doneButton;
+		[SerializeField] private GameObject toastRoot;
+		[SerializeField] private Text toastText;
+		[SerializeField] private GameObject gameplayControlsRoot;
+
 		private KitchenGridManager _grid;
 		private GameDayManager _dayManager;
 		private IsometricCameraFollow _camFollow;
@@ -57,6 +68,41 @@ namespace IsometricMobile.Kitchen
 		private void Awake()
 		{
 			Instance = this;
+		}
+
+		private void Start()
+		{
+			if (editBarRoot != null)
+			{
+				InitializeManualCanvas();
+			}
+		}
+
+		private void InitializeManualCanvas()
+		{
+			_grid = FindAnyObjectByType<KitchenGridManager>();
+			_dayManager = FindAnyObjectByType<GameDayManager>();
+			_camFollow = FindAnyObjectByType<IsometricCameraFollow>();
+			_playerController = FindAnyObjectByType<IsometricCharacterController>();
+			_camera = Camera.main;
+
+			_editBarRoot = editBarRoot;
+			_editStatusText = editStatusText;
+			_confirmButton = confirmButton;
+			_toastRoot = toastRoot;
+			_toastText = toastText;
+
+			if (rotateButton != null) { rotateButton.onClick.RemoveAllListeners(); rotateButton.onClick.AddListener(RotateSelected); }
+			if (confirmButton != null) { confirmButton.onClick.RemoveAllListeners(); confirmButton.onClick.AddListener(ConfirmMove); }
+			if (cancelButton != null) { cancelButton.onClick.RemoveAllListeners(); cancelButton.onClick.AddListener(ClearSelection); }
+			if (doneButton != null) { doneButton.onClick.RemoveAllListeners(); doneButton.onClick.AddListener(() => SetEditMode(false)); }
+
+			BuildPreviewQuad();
+			_editBarRoot.SetActive(false);
+			if (_toastRoot != null) _toastRoot.SetActive(false);
+
+			if (_dayManager != null) _dayManager.OnStateChanged += RefreshButtonState;
+			RefreshButtonState();
 		}
 
 		private void Build()
@@ -169,8 +215,9 @@ namespace IsometricMobile.Kitchen
 			}
 
 			_isEditing = active;
-			_editBarRoot.SetActive(active);
-			_enterEditButton.gameObject.SetActive(!active);
+			if (_editBarRoot != null) _editBarRoot.SetActive(active);
+			if (_enterEditButton != null) _enterEditButton.gameObject.SetActive(!active);
+			if (gameplayControlsRoot != null) gameplayControlsRoot.SetActive(!active);
 
 			_grid?.SetGridVisible(active);
 			_camFollow?.SetEditModeZoom(active, 1.35f);

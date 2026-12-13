@@ -23,8 +23,20 @@ namespace IsometricMobile.Kitchen
         [Header("Summary")]
         [SerializeField] private GameObject summaryPanel;
         [SerializeField] private Text summaryTitle;
+        [SerializeField] private Text summaryDateSubtitle;
         [SerializeField] private Text summaryBody;
         [SerializeField] private Text summaryActionLabel;
+
+        [Header("Structured Summary Rows")]
+        [SerializeField] private Text sumEarningsValue;
+        [SerializeField] private Text sumTotalMoneyValue;
+        [SerializeField] private Text sumRatingValue;
+        [SerializeField] private Text sumAttractionValue;
+        [SerializeField] private Text sumServedValue;
+        [SerializeField] private Text sumLostValue;
+        [SerializeField] private Text sumEventValue;
+        [SerializeField] private GameObject sumEventCostRow;
+        [SerializeField] private Text sumEventCostValue;
 
         private float _refreshTimer;
         private GameDayManager _subscribedManager;
@@ -146,22 +158,46 @@ namespace IsometricMobile.Kitchen
                 summaryTitle.text = $"HARI {Mathf.Max(1, dayManager.DayNumber)} SELESAI";
             }
 
+            float delta = dayManager.DayRatingDelta;
+            string deltaLabel = Mathf.Abs(delta) < 0.05f
+                ? "stabil"
+                : delta > 0f ? $"naik +{delta:0.0}" : $"turun {delta:0.0}";
+
+            if (summaryDateSubtitle != null)
+            {
+                summaryDateSubtitle.text =
+                    $"{dayManager.FullDateLabel}  (Pekan {dayManager.CurrentDate.WeekOfMonth})";
+            }
+
+            if (sumEarningsValue != null) sumEarningsValue.text = $"Rp. {dayManager.DayEarnings:N0}";
+            if (sumTotalMoneyValue != null) sumTotalMoneyValue.text = $"Rp. {dayManager.Money:N0}";
+            if (sumRatingValue != null) sumRatingValue.text = $"{dayManager.Rating:0.0} / 10 ({deltaLabel})";
+            if (sumAttractionValue != null) sumAttractionValue.text = $"{dayManager.CustomerFlowPercent}%";
+            if (sumServedValue != null) sumServedValue.text = $"{dayManager.DayServed} orang";
+            if (sumLostValue != null) sumLostValue.text = $"{dayManager.DayLost} orang";
+            if (sumEventValue != null) sumEventValue.text = dayManager.CurrentEventName;
+
+            if (sumEventCostRow != null)
+            {
+                bool hasCost = dayManager.DailyEventMoneyDelta != 0;
+                sumEventCostRow.SetActive(hasCost);
+                if (hasCost && sumEventCostValue != null)
+                {
+                    sumEventCostValue.text = $"Rp. {dayManager.DailyEventMoneyDelta:N0}";
+                }
+            }
+
             if (summaryBody != null)
             {
-                float delta = dayManager.DayRatingDelta;
-                string deltaLabel = Mathf.Abs(delta) < 0.05f
-                    ? "stabil"
-                    : delta > 0f ? $"naik +{delta:0.0}" : $"turun {delta:0.0}";
-
                 string eventMoneyLabel = dayManager.DailyEventMoneyDelta != 0
-                    ? $"\nBiaya event: Rp {dayManager.DailyEventMoneyDelta:N0}"
+                    ? $"\nBiaya event: Rp. {dayManager.DailyEventMoneyDelta:N0}"
                     : string.Empty;
 
                 summaryBody.text =
                     $"{dayManager.FullDateLabel}  (Pekan {dayManager.CurrentDate.WeekOfMonth})\n" +
-                    $"Omzet hari ini: Rp {dayManager.DayEarnings:N0}\n" +
-                    $"Total uang: Rp {dayManager.Money:N0}\n\n" +
-                    $"Rating toko: {dayManager.Rating:0.0}/5 ({deltaLabel})\n" +
+                    $"Omzet hari ini: Rp. {dayManager.DayEarnings:N0}\n" +
+                    $"Total kas: Rp. {dayManager.Money:N0}\n\n" +
+                    $"Rating toko: {dayManager.Rating:0.0}/10 ({deltaLabel})\n" +
                     $"Daya tarik pelanggan: {dayManager.CustomerFlowPercent}%\n" +
                     $"Pelanggan dilayani: {dayManager.DayServed}\n" +
                     $"Pelanggan kabur: {dayManager.DayLost}\n" +
@@ -207,8 +243,9 @@ namespace IsometricMobile.Kitchen
 
             if (ratingText != null)
             {
-                ratingText.text =
-                    $"{dayManager.RatingLabel}  |  {dayManager.CustomerFlowPercent}% pelanggan";
+                ratingText.text = phaseText != null
+                    ? $"{dayManager.RatingLabel}  |  {dayManager.CustomerFlowPercent}% pelanggan"
+                    : dayManager.RatingLabel;
             }
 
             float timeRatio = dayManager.DayProgress;
