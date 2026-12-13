@@ -209,6 +209,11 @@ namespace IsometricMobile.Kitchen
     			: dish.Recipe.SellPrice;
 			Money += sellPrice;
 
+			bool highQuality = dish.QualityData.Score > 75f;
+			string floatMsg = highQuality ? $"+Rp{sellPrice:N0}\nSempurna!" : $"+Rp{sellPrice:N0}";
+			Color floatColor = highQuality ? new Color(1f, 0.85f, 0.2f) : new Color(0.28f, 0.9f, 0.42f);
+			WorldFloatingText.Spawn(front.transform.position + Vector3.up * 1.9f, floatMsg, floatColor);
+
 			// Setor bertahap untuk double order: jika belum lengkap, NPC tetap menunggu porsi berikutnya
 			bool orderCompleted = front.TryReceiveDishPortion(partialOrderPatienceBonus);
 			if (!orderCompleted)

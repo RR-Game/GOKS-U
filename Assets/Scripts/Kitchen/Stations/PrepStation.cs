@@ -206,6 +206,7 @@ namespace IsometricMobile.Kitchen
 					{
 						_addedItems.Clear();
 						AudioManager.Instance?.PlaySfx(AudioManager.Instance.prepCombine);
+						WorldFloatingText.Spawn(transform.position + Vector3.up * 1.35f, "Siap Masak!", new Color(1f, 0.96f, 0.86f));
 					}
 				}
 			}
@@ -226,6 +227,7 @@ namespace IsometricMobile.Kitchen
 				{
 					_addedItems.Clear();
 					AudioManager.Instance?.PlaySfx(AudioManager.Instance.prepCombine);
+					WorldFloatingText.Spawn(transform.position + Vector3.up * 1.35f, "Siap Masak!", new Color(1f, 0.96f, 0.86f));
 				}
 			}
 			else

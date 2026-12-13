@@ -31,9 +31,9 @@ namespace IsometricMobile.Kitchen
         [SerializeField] private StoreRatingManager ratingManager;
 
         [Header("Clock (hours)")]
-        [SerializeField, Range(0, 23)] private int dayStartHour = 1;
+        [SerializeField, Range(0, 23)] private int dayStartHour = 0;
 
-        [Tooltip("Hour when the day automatically ends. 24 = tengah malam.")]
+        [Tooltip("Hour reference for 24-hour cycle (24 = tengah malam).")]
         [SerializeField, Range(1, 30)] private int autoEndHour = 24;
 
 	    [Tooltip("Real seconds for one in-game minute. 1 = 1 menit game per 1 detik nyata.")]
@@ -225,10 +225,36 @@ namespace IsometricMobile.Kitchen
 
             CurrentTimeMinutes += Time.deltaTime / Mathf.Max(0.01f, realSecondsPerGameMinute);
 
-            if (CurrentTimeMinutes >= AutoEndMinutes)
+            if (CurrentTimeMinutes >= 1440f)
             {
-                EndDay();
+                HandleMidnightRollover();
             }
+        }
+
+        private void HandleMidnightRollover()
+        {
+            while (CurrentTimeMinutes >= 1440f)
+            {
+                CurrentTimeMinutes -= 1440f;
+                DayNumber++;
+            }
+
+            if (eventManager != null)
+            {
+                eventManager.RollForDay(DayNumber);
+            }
+
+            if (GameSessionManager.Instance != null)
+            {
+                GameSessionManager.Instance.CurrentData.dayNumber = DayNumber;
+                GameSessionManager.Instance.CurrentData.currentTimeMinutes = CurrentTimeMinutes;
+                GameSessionManager.Instance.SaveNow();
+            }
+
+            string notice = $"Hari {DayNumber} • Tersimpan";
+            KitchenEditModeController.Instance?.ShowToast(notice, 3f);
+            Debug.Log($"[GameDayManager] {notice} ({CurrentDate.FullLabel})");
+            OnStateChanged?.Invoke();
         }
 
         public void Configure(
@@ -397,7 +423,7 @@ namespace IsometricMobile.Kitchen
 	    public void RestoreDayState(int day, float timeMinutes, bool storeOpen)
 	    {
 		    DayNumber = Mathf.Max(1, day);
-		    CurrentTimeMinutes = Mathf.Clamp(timeMinutes, DayStartMinutes, AutoEndMinutes - 1f);
+		    CurrentTimeMinutes = Mathf.Clamp(timeMinutes, 0f, 1439.9f);
 		    IsStoreOpen = storeOpen;
 		    State = GameDayState.Running;
 

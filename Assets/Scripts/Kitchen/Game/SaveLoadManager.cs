@@ -79,7 +79,7 @@ namespace IsometricMobile.Kitchen
 		[Header("Core Progress")]
 		public int money;
 		public int dayNumber = 1;
-		public float currentTimeMinutes = 360f; // 06:00
+		public float currentTimeMinutes = 0f; // 00:00
 		public bool isStoreOpen;
 		public float rating = 0.5f;
 

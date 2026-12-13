@@ -168,7 +168,12 @@ namespace IsometricMobile.Kitchen
             rect.sizeDelta = new Vector2(-12f, rowHeight);
 
             Image background = row.GetComponent<Image>();
-            background.sprite = rowSprite;
+            Sprite resolvedRowSprite = ResolveRowSprite();
+            background.sprite = resolvedRowSprite;
+            if (resolvedRowSprite != null && resolvedRowSprite.border != Vector4.zero)
+            {
+                background.type = Image.Type.Sliced;
+            }
             background.color = new Color(0.14f, 0.17f, 0.22f, 0.98f);
 
             Button button = row.GetComponent<Button>();
@@ -185,7 +190,7 @@ namespace IsometricMobile.Kitchen
             swatchRect.anchoredPosition = new Vector2(16f, 0f);
             swatchRect.sizeDelta = new Vector2(46f, 46f);
             Image swatch = swatchGo.GetComponent<Image>();
-            swatch.sprite = entry.icon != null ? entry.icon : rowSprite;
+            swatch.sprite = entry.icon != null ? entry.icon : resolvedRowSprite;
             swatch.color = entry.icon != null ? Color.white : entry.color;
             swatch.preserveAspect = entry.icon != null;
             swatch.raycastTarget = false;
@@ -285,6 +290,27 @@ namespace IsometricMobile.Kitchen
         {
             return font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         }
+
+        private Sprite ResolveRowSprite()
+        {
+#if UNITY_EDITOR
+            if (rowSprite == null)
+            {
+                rowSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/CozyIcons/Cozy_BarFill.png");
+            }
+#endif
+            return rowSprite;
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            if (rowSprite == null)
+            {
+                rowSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/CozyIcons/Cozy_BarFill.png");
+            }
+        }
+#endif
 
         private void Select(int index)
         {

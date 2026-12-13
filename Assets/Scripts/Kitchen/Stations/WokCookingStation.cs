@@ -20,6 +20,8 @@ namespace IsometricMobile.Kitchen
 		[SerializeField] private Image progressFillImage;
 		[SerializeField] private Transform billboardTransform;
 
+		private const float ScalePunchDuration = 0.15f;
+
 		private KitchenItemInstance _currentItem;
 		private RecipeDefinition _activeRecipe;
 		private float _cookTimer;
@@ -27,6 +29,10 @@ namespace IsometricMobile.Kitchen
 		private bool _wokAudioActive;
 		private bool _playedFlare;
 		private float _burnWarningTimer;
+		private float _punchTimer;
+		private Vector3 _baseVisualScale = Vector3.one;
+		private bool _hasBaseScale;
+		private WokVfxController _vfx;
 		private Camera _mainCamera;
 		private MenuProgressionManager _menuProgression;
 		private IsometricCharacterController _cookingPlayer;
@@ -34,12 +40,16 @@ namespace IsometricMobile.Kitchen
 		private void Awake()
 		{
 			_mainCamera = Camera.main;
+			CacheBaseVisualScale();
+			EnsureVfxController();
 			UpdateVisuals();
 		}
 
 		private void OnDisable()
 		{
 			StopWokAudioIfNeeded();
+			_vfx?.StopAll(clearImmediately: true);
+			ResetVisualScale();
 			ReleaseCookingPlayer();
 		}
 
@@ -60,6 +70,8 @@ namespace IsometricMobile.Kitchen
 
 		private void Update()
 		{
+			UpdateVisualPunch();
+
 			if (_currentItem == null || _activeRecipe == null)
 			{
 				return;
@@ -72,6 +84,7 @@ namespace IsometricMobile.Kitchen
 				{
 					_playedFlare = true;
 					AudioManager.Instance?.PlaySfx(AudioManager.Instance.wokFlareBurst);
+					_vfx?.PlayFlareBurst();
 				}
 
 				if (_cookTimer >= _activeRecipe.CookDuration)
@@ -97,6 +110,10 @@ namespace IsometricMobile.Kitchen
 					{
 						contentsVisual.Refresh(_currentItem);
 					}
+
+					_vfx?.UpdateState(true, KitchenItemState.Cooked, 0f);
+					TriggerVisualPunch();
+					WorldFloatingText.Spawn(GetFloatingTextOrigin(), "Matang!", new Color(1f, 0.88f, 0.25f));
 				}
 
 				UpdateProgressBar();
@@ -104,6 +121,11 @@ namespace IsometricMobile.Kitchen
 			else if (_currentItem.State == KitchenItemState.Cooked)
 			{
 				_burnTimer += Time.deltaTime;
+				float burnProgress = _activeRecipe.BurnGraceDuration > 0f
+					? Mathf.Clamp01(_burnTimer / _activeRecipe.BurnGraceDuration)
+					: 0f;
+				_vfx?.UpdateState(true, KitchenItemState.Cooked, burnProgress);
+
 				if (_burnTimer >= _activeRecipe.BurnGraceDuration * 0.5f && _burnTimer < _activeRecipe.BurnGraceDuration)
 				{
 					_burnWarningTimer -= Time.deltaTime;
@@ -128,6 +150,9 @@ namespace IsometricMobile.Kitchen
 					{
 						contentsVisual.Refresh(_currentItem);
 					}
+
+					_vfx?.UpdateState(true, KitchenItemState.Burned, 1f);
+					WorldFloatingText.Spawn(GetFloatingTextOrigin(), "Gosong!", new Color(0.95f, 0.24f, 0.18f));
 				}
 
 				UpdateProgressBar();
@@ -225,6 +250,9 @@ namespace IsometricMobile.Kitchen
 				AudioManager.Instance?.StartWokCookingAudio();
 
 				UpdateVisuals();
+				_vfx?.UpdateState(true, KitchenItemState.Raw, 0f);
+				_vfx?.PlayStartBurst();
+				TriggerVisualPunch();
 				return;
 			}
 
@@ -234,6 +262,8 @@ namespace IsometricMobile.Kitchen
 			_cookTimer = 0f;
 			_burnTimer = 0f;
 			StopWokAudioIfNeeded();
+			_vfx?.StopAll();
+			ResetVisualScale();
 			ReleaseCookingPlayer();
 			UpdateVisuals();
 			player.TryGiveItem(finishedItem);
@@ -304,7 +334,68 @@ namespace IsometricMobile.Kitchen
 				contentsVisual.Refresh(_currentItem);
 			}
 
+			if (_currentItem == null)
+			{
+				_vfx?.StopAll();
+				ResetVisualScale();
+			}
+
 			UpdateProgressBar();
+		}
+
+		private void EnsureVfxController()
+		{
+			if (_vfx != null) return;
+			_vfx = GetComponent<WokVfxController>();
+			if (_vfx == null)
+			{
+				_vfx = gameObject.AddComponent<WokVfxController>();
+			}
+
+			if (contentsVisual != null && contentsVisual.transform.parent == transform)
+			{
+				_vfx.SetAnchorLocalPosition(contentsVisual.transform.localPosition + Vector3.up * 0.08f);
+			}
+		}
+
+		private void CacheBaseVisualScale()
+		{
+			if (!_hasBaseScale && contentsVisual != null)
+			{
+				_baseVisualScale = contentsVisual.transform.localScale;
+				_hasBaseScale = true;
+			}
+		}
+
+		private void TriggerVisualPunch()
+		{
+			CacheBaseVisualScale();
+			_punchTimer = ScalePunchDuration;
+		}
+
+		private void UpdateVisualPunch()
+		{
+			if (_punchTimer <= 0f || contentsVisual == null) return;
+			_punchTimer = Mathf.Max(0f, _punchTimer - Time.deltaTime);
+			float t = 1f - (_punchTimer / ScalePunchDuration);
+			float scaleMul = Mathf.Lerp(1.28f, 1f, t * t);
+			contentsVisual.transform.localScale = _baseVisualScale * scaleMul;
+		}
+
+		private void ResetVisualScale()
+		{
+			_punchTimer = 0f;
+			if (_hasBaseScale && contentsVisual != null)
+			{
+				contentsVisual.transform.localScale = _baseVisualScale;
+			}
+		}
+
+		private Vector3 GetFloatingTextOrigin()
+		{
+			return contentsVisual != null
+				? contentsVisual.transform.position + Vector3.up * 0.45f
+				: transform.position + Vector3.up * 1.45f;
 		}
 
 		private void UpdateProgressBar()

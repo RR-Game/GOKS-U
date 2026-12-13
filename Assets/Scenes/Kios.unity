@@ -10886,7 +10886,7 @@ MonoBehaviour:
   queueManager: {fileID: 828335412}
   eventManager: {fileID: 828335411}
   ratingManager: {fileID: 828335410}
-  dayStartHour: 6
+  dayStartHour: 0
   autoEndHour: 24
   realSecondsPerGameMinute: 1
   startingDay: 1
@@ -11408,7 +11408,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 0.81676275}
+  m_Size: {x: 1, y: 3.29, z: 0.81676275}
   m_Center: {x: -0, y: 0, z: -0.09161862}
 --- !u!1 &839517113
 GameObject:
@@ -11893,6 +11893,10 @@ PrefabInstance:
     - target: {fileID: 3471772448290308433, guid: 080c93a087b0adf45b71f91d6e359dac, type: 3}
       propertyPath: highlightVisual
       value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 3806888014146877223, guid: 080c93a087b0adf45b71f91d6e359dac, type: 3}
+      propertyPath: m_Size.y
+      value: 2.95
       objectReference: {fileID: 0}
     - target: {fileID: 3806888014146877223, guid: 080c93a087b0adf45b71f91d6e359dac, type: 3}
       propertyPath: m_Size.z
@@ -15674,8 +15678,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 0.80128306}
-  m_Center: {x: -0, y: 0.56, z: -0.099358484}
+  m_Size: {x: 1, y: 1.69, z: 0.80128306}
+  m_Center: {x: -0, y: 0.5600001, z: -0.099358484}
 --- !u!1001 &1139295756
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -17256,7 +17260,7 @@ BoxCollider:
   m_Enabled: 1
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 0.80128306}
-  m_Center: {x: -0, y: 0.55, z: -0.099358484}
+  m_Center: {x: -0, y: 0.5500001, z: -0.099358484}
 --- !u!1001 &1248221134
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -977,7 +977,7 @@ namespace IsometricMobile.Editor
             scroll.horizontal = false;
             scroll.vertical = true;
 
-            popup.Configure(overlay.gameObject, cRt, title, closeBtn, font, CozyUiSpriteGenerator.LoadSprite("Cozy_Button"), dayManager);
+            popup.Configure(overlay.gameObject, cRt, title, closeBtn, font, CozyUiSpriteGenerator.LoadSprite("Cozy_BarFill"), dayManager);
             overlay.gameObject.SetActive(false);
             return popup;
         }

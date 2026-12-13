@@ -92,13 +92,19 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
-			// Di luar Kios (Kota/Toko): jalankan jam dengan kecepatan yang sama persis
-			float maxMinutes = Mathf.Max(1, autoEndHour) * 60f - 1f; // Mentok 23:59 sampai pulang ke Kios
-			if (CurrentData.currentTimeMinutes < maxMinutes)
+			// Di luar Kios (Kota/Toko): jalankan jam 24 jam penuh dengan kecepatan yang sama persis
+			CurrentData.currentTimeMinutes += Time.deltaTime / RealSecondsPerGameMinute;
+			if (CurrentData.currentTimeMinutes >= 1440f)
 			{
-				CurrentData.currentTimeMinutes = Mathf.Min(
-					CurrentData.currentTimeMinutes + Time.deltaTime / RealSecondsPerGameMinute,
-					maxMinutes);
+				while (CurrentData.currentTimeMinutes >= 1440f)
+				{
+					CurrentData.currentTimeMinutes -= 1440f;
+					CurrentData.dayNumber = Mathf.Max(1, CurrentData.dayNumber + 1);
+				}
+
+				SaveNow();
+				Debug.Log($"[GameSessionManager] Hari {CurrentData.dayNumber} • Tersimpan");
+				OnSessionDataChanged?.Invoke();
 			}
 		}
 

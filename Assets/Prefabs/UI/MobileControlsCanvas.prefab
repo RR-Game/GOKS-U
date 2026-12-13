@@ -13648,7 +13648,7 @@ MonoBehaviour:
   closeButton: {fileID: 8629935047104480081}
   dayManager: {fileID: 0}
   font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
-  rowSprite: {fileID: 21300000, guid: 3ecc59281af11c14dba0119adedb42a6, type: 3}
+  rowSprite: {fileID: 21300000, guid: 52c7e3e23f475c54196c2bbca15cdde7, type: 3}
   rowHeight: 74
   rowSpacing: 6
 --- !u!1 &5678539065614666952
