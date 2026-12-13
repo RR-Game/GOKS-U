@@ -252,7 +252,7 @@ namespace IsometricMobile.Kitchen
 		{
 			int slotIndex = _queue.Count;
 			RecipeDefinition[] availableRecipes = menuProgression != null
-				? menuProgression.GetUnlockedRecipes()
+				? menuProgression.GetOrderableRecipes()
 				: menuRecipes;
 
 			if (availableRecipes == null || availableRecipes.Length == 0) return;

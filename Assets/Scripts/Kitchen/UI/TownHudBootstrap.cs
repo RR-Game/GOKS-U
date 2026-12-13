@@ -15,12 +15,19 @@ namespace IsometricMobile.Kitchen
 
 		private Button _actionButton;
 		private Image _actionButtonImage;
-		private Text _actionButtonText;
+		private Image _actionIconImage;
+		private CanvasGroup _actionCanvasGroup;
+		private GameObject _promptPillRoot;
+		private Text _promptPillText;
 		private Text _topInfoText;
 		private float _clockTickAccum;
+		private bool _lastHasAction;
+		private Vector3 _targetActionScale = Vector3.one * 0.94f;
 
-		private static readonly Color ActiveBtnColor = new Color(0.18f, 0.72f, 0.36f, 0.95f);
-		private static readonly Color IdleBtnColor = new Color(0.22f, 0.25f, 0.30f, 0.65f);
+		private static readonly Color WoodDark = new Color32(82, 49, 27, 255);
+		private static readonly Color WoodText = new Color32(70, 42, 22, 255);
+		private static readonly Color CreamLight = new Color32(255, 250, 240, 255);
+		private static readonly Color MatchaGreen = new Color32(79, 138, 91, 255);
 
 		private void Start()
 		{
@@ -71,6 +78,15 @@ namespace IsometricMobile.Kitchen
 
 		private void Update()
 		{
+			if (_actionButton != null)
+			{
+				Transform btnTr = _actionButton.transform;
+				if ((btnTr.localScale - _targetActionScale).sqrMagnitude > 0.0001f)
+				{
+					btnTr.localScale = Vector3.Lerp(btnTr.localScale, _targetActionScale, Time.unscaledDeltaTime * 14f);
+				}
+			}
+
 			if (GameSessionManager.Instance == null)
 			{
 				return;
@@ -193,33 +209,88 @@ namespace IsometricMobile.Kitchen
 
 		private void BuildActionButton(Transform canvasTransform)
 		{
-			Image btnBg = RuntimeUiFactory.CreateImage(
+			Sprite circleSpr = RuntimeUiFactory.CozyCircleSprite;
+			Sprite pillSpr = RuntimeUiFactory.CozyPillSprite;
+
+			Image pill = RuntimeUiFactory.CreateImage(
+				canvasTransform,
+				"InteractPromptPill",
+				CreamLight,
+				raycastTarget: false);
+			pill.sprite = pillSpr;
+			pill.type = Image.Type.Sliced;
+			RuntimeUiFactory.SetRect(
+				pill.rectTransform,
+				new Vector2(1f, 0f),
+				new Vector2(1f, 0f),
+				new Vector2(0.5f, 0f),
+				new Vector2(-148f, 242f),
+				new Vector2(250f, 52f));
+
+			_promptPillText = RuntimeUiFactory.CreateText(
+				pill.transform,
+				"PromptText",
+				string.Empty,
+				19,
+				WoodText,
+				TextAnchor.MiddleCenter);
+			_promptPillText.resizeTextForBestFit = true;
+			_promptPillText.resizeTextMinSize = 14;
+			_promptPillText.resizeTextMaxSize = 20;
+			RuntimeUiFactory.Stretch(_promptPillText.rectTransform, 16f);
+			_promptPillRoot = pill.gameObject;
+			_promptPillRoot.SetActive(false);
+
+			Image ring = RuntimeUiFactory.CreateImage(
 				canvasTransform,
 				"TownActionButton",
-				IdleBtnColor,
+				WoodDark,
 				raycastTarget: true);
+			ring.sprite = circleSpr;
 			RuntimeUiFactory.SetRect(
-				btnBg.rectTransform,
+				ring.rectTransform,
 				new Vector2(1f, 0f),
 				new Vector2(1f, 0f),
 				new Vector2(1f, 0f),
-				new Vector2(-42f, 48f),
-				new Vector2(190f, 110f));
+				new Vector2(-56f, 44f),
+				new Vector2(184f, 184f));
 
-			_actionButtonImage = btnBg;
-			_actionButton = btnBg.gameObject.AddComponent<Button>();
-			_actionButton.targetGraphic = btnBg;
+			_actionCanvasGroup = ring.gameObject.AddComponent<CanvasGroup>();
+			_actionCanvasGroup.alpha = 0.45f;
+
+			Image inner = RuntimeUiFactory.CreateImage(
+				ring.transform,
+				"Inner",
+				MatchaGreen,
+				raycastTarget: false);
+			inner.sprite = circleSpr;
+			RuntimeUiFactory.Stretch(inner.rectTransform, 6f);
+			_actionButtonImage = inner;
+
+			_actionButton = ring.gameObject.AddComponent<Button>();
+			_actionButton.targetGraphic = inner;
+			ColorBlock cb = _actionButton.colors;
+			cb.normalColor = Color.white;
+			cb.highlightedColor = new Color(1f, 0.98f, 0.94f, 1f);
+			cb.pressedColor = new Color(0.82f, 0.84f, 0.80f, 1f);
+			cb.disabledColor = new Color(0.55f, 0.58f, 0.54f, 0.72f);
+			_actionButton.colors = cb;
 			_actionButton.onClick.AddListener(HandleActionClicked);
 
-			_actionButtonText = RuntimeUiFactory.CreateText(
-				btnBg.transform,
-				"ActionLabel",
-				"AKSI",
-				22,
-				Color.white,
-				TextAnchor.MiddleCenter);
-			RuntimeUiFactory.Stretch(_actionButtonText.rectTransform, 10f);
-			_actionButtonText.fontStyle = FontStyle.Bold;
+			_actionIconImage = RuntimeUiFactory.CreateImage(
+				inner.transform,
+				"Icon",
+				CreamLight,
+				raycastTarget: false);
+			_actionIconImage.sprite = RuntimeUiFactory.CozyHandIcon;
+			_actionIconImage.preserveAspect = true;
+			RuntimeUiFactory.SetRect(
+				_actionIconImage.rectTransform,
+				new Vector2(0.5f, 0.5f),
+				new Vector2(0.5f, 0.5f),
+				new Vector2(0.5f, 0.5f),
+				Vector2.zero,
+				new Vector2(88f, 88f));
 		}
 
 		private void BuildTopInfoHud(Transform canvasTransform)
@@ -297,7 +368,7 @@ namespace IsometricMobile.Kitchen
 
 		private void RefreshActionButton()
 		{
-			if (_actionButton == null || _actionButtonText == null || _actionButtonImage == null)
+			if (_actionButton == null || _actionButtonImage == null)
 			{
 				return;
 			}
@@ -306,8 +377,47 @@ namespace IsometricMobile.Kitchen
 			bool hasAction = !string.IsNullOrEmpty(prompt);
 
 			_actionButton.interactable = hasAction;
-			_actionButtonImage.color = hasAction ? ActiveBtnColor : IdleBtnColor;
-			_actionButtonText.text = hasAction ? prompt : "DEKATI\nOBJEK";
+			if (_actionCanvasGroup != null)
+			{
+				_actionCanvasGroup.alpha = hasAction ? 1f : 0.45f;
+			}
+
+			if (hasAction && !_lastHasAction)
+			{
+				_actionButton.transform.localScale = Vector3.one * 1.12f;
+			}
+			_lastHasAction = hasAction;
+			_targetActionScale = Vector3.one * (hasAction ? 1f : 0.94f);
+
+			if (_promptPillRoot != null)
+			{
+				_promptPillRoot.SetActive(hasAction);
+				if (hasAction && _promptPillText != null)
+				{
+					string clean = prompt.Replace('\r', ' ').Replace('\n', ' ').Trim();
+					while (clean.Contains("  ")) clean = clean.Replace("  ", " ");
+					_promptPillText.text = clean;
+				}
+			}
+
+			if (_actionIconImage != null)
+			{
+				Sprite next = RuntimeUiFactory.CozyHandIcon;
+				if (hasAction && _interactor != null)
+				{
+					IInteractable target = _interactor.CurrentTarget;
+					if (target is CashierCounterStation || target is ShopCounterStation)
+					{
+						next = RuntimeUiFactory.CozyCoinIcon;
+					}
+					else if (target is SceneTransitionStation)
+					{
+						next = RuntimeUiFactory.CozyDoorIcon;
+					}
+				}
+				_actionIconImage.sprite = next;
+				_actionIconImage.color = next == RuntimeUiFactory.CozyCoinIcon ? Color.white : CreamLight;
+			}
 		}
 
 		private void RefreshTopInfo()

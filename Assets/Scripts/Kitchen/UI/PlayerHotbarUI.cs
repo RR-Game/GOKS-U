@@ -187,14 +187,21 @@ namespace IsometricMobile.Kitchen
             _slotIcon.color = heldIcon != null ? Color.white : held.DisplayColor;
             _slotIcon.preserveAspect = heldIcon != null;
 
+            int grade = Mathf.Clamp(Mathf.RoundToInt(held.EffectiveStar), 1, 3);
+            string stars = new string('★', grade);
             string extra = held.State == KitchenItemState.Raw
-                ? $"{Mathf.RoundToInt(held.Freshness)}%"
-                : held.State == KitchenItemState.Cooked ? "Matang" : "Gosong";
+                ? $"Grade {grade} {stars}"
+                : held.State == KitchenItemState.Cooked ? $"Matang · Grade {grade} {stars}" : "Gosong";
 
             if (_itemSubText != null)
             {
                 _itemName.text = held.DisplayName;
                 _itemSubText.text = extra;
+                _itemSubText.color = held.State == KitchenItemState.Burned
+                    ? new Color32(201, 74, 56, 255)
+                    : grade >= 2
+                        ? new Color32(194, 122, 18, 255)
+                        : new Color32(117, 79, 52, 255);
             }
             else
             {

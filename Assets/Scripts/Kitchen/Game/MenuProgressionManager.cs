@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
@@ -21,14 +22,34 @@ namespace IsometricMobile.Kitchen
 
         [Header("Stove Levels")]
         [SerializeField, Min(1)] private int stoveLevel = 1;
-        [SerializeField, Min(1)] private int maxStoveLevel = 3;
+        [SerializeField, Min(1)] private int maxStoveLevel = 5;
 
-        [Tooltip("Upgrade cost from level 1 -> 2, then 2 -> 3.")]
-        [SerializeField] private int[] upgradeCosts = { 150000, 400000 };
+        [Tooltip("Upgrade cost from level 1 -> 2, 2 -> 3, 3 -> 4, 4 -> 5.")]
+        [SerializeField] private int[] upgradeCosts = { 150000, 400000, 800000, 1500000 };
 
         [Tooltip("Fallback unlock counts (in list order) for recipe assets without progression data.")]
         [SerializeField] private int[] unlockedRecipeCounts = { 1, 3, 4 };
 
+        private static readonly Dictionary<string, (int stove, int skill, string text)> RecipeUnlockRules =
+            new Dictionary<string, (int stove, int skill, string text)>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "nasi_goreng", (1, 1, "Terbuka dari awal (Stove 1, Skill 1)") },
+                { "mie_goreng", (2, 2, "Kompor Lv.2 + Skill Lv.2") },
+                { "tumis_sayur", (2, 2, "Kompor Lv.2 + Skill Lv.2") },
+                { "nasi_ayam", (2, 3, "Kompor Lv.2 + Skill Lv.3") },
+                { "mie_bakso", (3, 4, "Kompor Lv.3 + Skill Lv.4") },
+                { "mie_ayam", (3, 4, "Kompor Lv.3 + Skill Lv.4") },
+                { "nasi_goreng_bakso", (3, 5, "Kompor Lv.3 + Skill Lv.5") },
+                { "capcay_ayam", (3, 5, "Kompor Lv.3 + Skill Lv.5") },
+                { "kwetiau_goreng", (4, 6, "Kompor Lv.4 + Skill Lv.6") },
+                { "kwetiau_ayam", (4, 6, "Kompor Lv.4 + Skill Lv.6") },
+                { "mie_seafood", (4, 7, "Kompor Lv.4 + Skill Lv.7") },
+                { "nasi_goreng_seafood", (4, 7, "Kompor Lv.4 + Skill Lv.7") },
+                { "kwetiau_seafood", (5, 8, "Kompor Lv.5 + Skill Lv.8") },
+                { "nasi_sapi_lada_hitam", (5, 9, "Kompor Lv.5 + Skill Lv.9") }
+            };
+
+        private readonly HashSet<string> _disabledRecipeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private bool? _usesRecipeProgression;
 
         public event Action OnMenuChanged;
@@ -157,7 +178,8 @@ namespace IsometricMobile.Kitchen
 				    return "Semua menu sudah terbuka";
 			    }
 
-			    return $"Berikutnya: {next.DisplayName} (Kompor Lv.{next.RequiredStoveLevel} & Skill Lv.{next.RequiredSkillLevel})";
+			    GetUnlockRequirement(next, out int reqStove, out int reqSkill);
+			    return $"Berikutnya: {next.DisplayName} (Kompor Lv.{reqStove} & Skill Lv.{reqSkill})";
 		    }
 	    }
 
@@ -215,6 +237,114 @@ namespace IsometricMobile.Kitchen
 
             ResolveReferencesIfNeeded();
             return IsUnlockedNoResolve(recipe);
+        }
+
+        public static void GetUnlockRequirement(RecipeDefinition recipe, out int reqStove, out int reqSkill)
+        {
+            if (recipe != null && !string.IsNullOrEmpty(recipe.RecipeId) &&
+                RecipeUnlockRules.TryGetValue(recipe.RecipeId, out var rule))
+            {
+                reqStove = rule.stove;
+                reqSkill = rule.skill;
+                return;
+            }
+
+            reqStove = recipe != null ? recipe.RequiredStoveLevel : 1;
+            reqSkill = recipe != null ? recipe.RequiredSkillLevel : 1;
+        }
+
+        public static string GetUnlockRequirementText(RecipeDefinition recipe)
+        {
+            if (recipe == null) return "-";
+            if (!string.IsNullOrEmpty(recipe.RecipeId) &&
+                RecipeUnlockRules.TryGetValue(recipe.RecipeId, out var rule))
+            {
+                return rule.text;
+            }
+
+            return recipe.UnlockedAtStart || (recipe.RequiredStoveLevel <= 1 && recipe.RequiredSkillLevel <= 1)
+                ? "Terbuka dari awal (Stove 1, Skill 1)"
+                : $"Kompor Lv.{recipe.RequiredStoveLevel} + Skill Lv.{recipe.RequiredSkillLevel}";
+        }
+
+        public bool IsSellingEnabled(RecipeDefinition recipe)
+        {
+            if (recipe == null || string.IsNullOrEmpty(recipe.RecipeId))
+            {
+                return false;
+            }
+
+            return !_disabledRecipeIds.Contains(recipe.RecipeId);
+        }
+
+        public bool TrySetSellingEnabled(RecipeDefinition recipe, bool enabled, out string errorMessage)
+        {
+            errorMessage = string.Empty;
+            if (recipe == null || string.IsNullOrEmpty(recipe.RecipeId))
+            {
+                errorMessage = "Resep tidak valid.";
+                return false;
+            }
+
+            if (!IsUnlocked(recipe))
+            {
+                errorMessage = "Menu ini masih terkunci.";
+                return false;
+            }
+
+            if (enabled)
+            {
+                if (_disabledRecipeIds.Remove(recipe.RecipeId))
+                {
+                    OnMenuChanged?.Invoke();
+                }
+                return true;
+            }
+
+            if (_disabledRecipeIds.Contains(recipe.RecipeId))
+            {
+                return true;
+            }
+
+            int activeCount = 0;
+            RecipeDefinition[] unlocked = GetUnlockedRecipes();
+            for (int i = 0; i < unlocked.Length; i++)
+            {
+                if (unlocked[i] != null && IsSellingEnabled(unlocked[i]))
+                {
+                    activeCount++;
+                }
+            }
+
+            if (activeCount <= 1)
+            {
+                errorMessage = "Minimal 1 menu yang sudah terbuka harus tetap dijual (ON)!";
+                return false;
+            }
+
+            _disabledRecipeIds.Add(recipe.RecipeId);
+            OnMenuChanged?.Invoke();
+            return true;
+        }
+
+        public RecipeDefinition[] GetOrderableRecipes()
+        {
+            RecipeDefinition[] unlocked = GetUnlockedRecipes();
+            if (unlocked == null || unlocked.Length == 0)
+            {
+                return unlocked;
+            }
+
+            List<RecipeDefinition> active = new List<RecipeDefinition>(unlocked.Length);
+            for (int i = 0; i < unlocked.Length; i++)
+            {
+                if (unlocked[i] != null && IsSellingEnabled(unlocked[i]))
+                {
+                    active.Add(unlocked[i]);
+                }
+            }
+
+            return active.Count > 0 ? active.ToArray() : unlocked;
         }
 
         public RecipeDefinition[] GetUnlockedRecipes()
@@ -302,9 +432,9 @@ namespace IsometricMobile.Kitchen
 
 	        if (UsesRecipeProgression())
 	        {
-		        if (recipe.UnlockedAtStart) return true;
-		        return recipe.RequiredStoveLevel <= stoveLevel
-			        && recipe.RequiredSkillLevel <= CurrentSkillLevel;
+		        GetUnlockRequirement(recipe, out int reqStove, out int reqSkill);
+		        if (recipe.UnlockedAtStart || (reqStove <= 1 && reqSkill <= 1)) return true;
+		        return stoveLevel >= reqStove && CurrentSkillLevel >= reqSkill;
 	        }
 
             return index < ResolveUnlockedCountByIndex();

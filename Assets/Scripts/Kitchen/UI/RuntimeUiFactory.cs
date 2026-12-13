@@ -12,6 +12,11 @@ namespace IsometricMobile.Kitchen
         private static Sprite _whiteSprite;
         private static Sprite _cozyBubbleSprite;
         private static Sprite _cozyTrackSprite;
+        private static Sprite _cozyPillSprite;
+        private static Sprite _cozyCircleSprite;
+        private static Sprite _cozyHandIcon;
+        private static Sprite _cozyDoorIcon;
+        private static Sprite _cozyCoinIcon;
         private static Font _font;
 
         public static Sprite WhiteSprite
@@ -48,6 +53,117 @@ namespace IsometricMobile.Kitchen
                 new Color32(107, 66, 38, 255),
                 new Color32(82, 49, 27, 255),
                 new Vector4(6, 6, 6, 6));
+
+        public static Sprite CozyPillSprite =>
+            _cozyPillSprite ??= CreateRoundedBoxSprite(
+                "RuntimeCozyPill", 48, 20, 2, 0,
+                new Color32(255, 250, 240, 255),
+                new Color32(107, 66, 38, 255),
+                new Color32(82, 49, 27, 255),
+                new Vector4(22, 22, 22, 22));
+
+        public static Sprite CozyCircleSprite =>
+            _cozyCircleSprite ??= CreateCircleSprite("RuntimeCozyCircle", 128);
+
+        public static Sprite CozyHandIcon =>
+            _cozyHandIcon ??= CreateHandIconSprite("RuntimeCozyHand", 64);
+
+        public static Sprite CozyDoorIcon =>
+            _cozyDoorIcon ??= CreateDoorIconSprite("RuntimeCozyDoor", 64);
+
+        public static Sprite CozyCoinIcon =>
+            _cozyCoinIcon ??= CreateCoinIconSprite("RuntimeCozyCoin", 64);
+
+        private static Sprite CreateCircleSprite(string name, int size)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.name = name;
+            float r = size * 0.5f;
+            float rSq = r * r;
+            Color32 clear = new Color32(0, 0, 0, 0);
+            Color32 white = new Color32(255, 255, 255, 255);
+            Color32[] pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - r + 0.5f;
+                    float dy = y - r + 0.5f;
+                    pixels[y * size + x] = (dx * dx + dy * dy <= rSq) ? white : clear;
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateHandIconSprite(string name, int s)
+        {
+            Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            tex.name = name;
+            ClearTex(tex);
+            Color32 cream = new Color32(255, 250, 240, 255);
+            FillRounded(tex, 18, 10, 28, 22, 8, cream);
+            FillRounded(tex, 18, 28, 6, 18, 3, cream);
+            FillRounded(tex, 25, 30, 6, 22, 3, cream);
+            FillRounded(tex, 32, 30, 6, 22, 3, cream);
+            FillRounded(tex, 39, 26, 6, 18, 3, cream);
+            FillRounded(tex, 10, 18, 10, 14, 4, cream);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateDoorIconSprite(string name, int s)
+        {
+            Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            tex.name = name;
+            ClearTex(tex);
+            Color32 cream = new Color32(255, 250, 240, 255);
+            Color32 dark = new Color32(82, 49, 27, 255);
+            FillRounded(tex, 16, 10, 32, 44, 4, cream);
+            FillRounded(tex, 20, 10, 24, 38, 2, new Color32(0, 0, 0, 0));
+            FillRounded(tex, 23, 12, 18, 34, 2, cream);
+            FillRounded(tex, 35, 26, 5, 5, 2, dark);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateCoinIconSprite(string name, int s)
+        {
+            Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            tex.name = name;
+            ClearTex(tex);
+            float c = s * 0.5f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(c, c));
+                    if (d <= 24f) tex.SetPixel(x, y, d > 20f ? new Color32(82, 49, 27, 255) : new Color32(242, 183, 73, 255));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static void ClearTex(Texture2D tex)
+        {
+            tex.SetPixels32(new Color32[tex.width * tex.height]);
+        }
+
+        private static void FillRounded(Texture2D tex, int rx, int ry, int rw, int rh, int r, Color32 col)
+        {
+            for (int y = Mathf.Max(0, ry); y < Mathf.Min(tex.height, ry + rh); y++)
+            {
+                for (int x = Mathf.Max(0, rx); x < Mathf.Min(tex.width, rx + rw); x++)
+                {
+                    if (RoundedBoxSdf(x, y, rx, ry, rx + rw - 1, ry + rh - 1, r) <= 0f)
+                    {
+                        tex.SetPixel(x, y, col);
+                    }
+                }
+            }
+        }
 
         private static Sprite CreateRoundedBoxSprite(
             string name,

@@ -308,5 +308,42 @@ namespace IsometricMobile.Kitchen
 		    }
 		    return IngredientStar.Biasa;
 	    }
+
+	    /// <summary>Menghitung jumlah item per grade (1-3) di container tanpa mengubah isi queue.</summary>
+	    public void GetStarCounts(
+		    string containerId,
+		    string ingredientId,
+		    int totalQty,
+		    out int grade1Count,
+		    out int grade2Count,
+		    out int grade3Count)
+	    {
+		    grade1Count = 0;
+		    grade2Count = 0;
+		    grade3Count = 0;
+		    if (totalQty <= 0) return;
+
+		    var map = GetStarDict(containerId);
+		    int tracked = 0;
+		    if (map != null && !string.IsNullOrEmpty(ingredientId) && map.TryGetValue(ingredientId, out var q))
+		    {
+			    foreach (IngredientStar star in q)
+			    {
+				    if (tracked >= totalQty) break;
+				    switch (star)
+				    {
+					    case IngredientStar.Premium: grade3Count++; break;
+					    case IngredientStar.Segar: grade2Count++; break;
+					    default: grade1Count++; break;
+				    }
+				    tracked++;
+			    }
+		    }
+
+		    if (tracked < totalQty)
+		    {
+			    grade1Count += totalQty - tracked;
+		    }
+	    }
     }
 }

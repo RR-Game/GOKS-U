@@ -209,13 +209,23 @@ namespace IsometricMobile.Editor
                 so.FindProperty("eatButton").objectReferenceValue = eatBtn;
             });
 
-            // 5. BOTTOM-RIGHT SINGLE BIG TACTILE AKSI BUTTON (NO DASH)
-            Button interactBtn = CreateCircleActionButton(gameplayRoot.transform, "InteractButton", "AKSI", circleSpr, MatchaGreen, CozyUiSpriteGenerator.LoadSprite("Icon_Action"), font, out Text interactLbl);
-            SetRect(interactBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-60f, 44f), new Vector2(210f, 210f));
-            if (interactor != null)
-            {
-                UnityEventTools.AddPersistentListener(interactBtn.onClick, interactor.TryInteract);
-            }
+            // 5. BOTTOM-RIGHT ICON-ONLY INTERACT BUTTON + FLOATING PROMPT PILL (NO DASH)
+            Image promptPill = CreateSlicedImage(gameplayRoot.transform, "InteractPromptPill", pillSpr, CreamLight);
+            SetRect(promptPill.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(-148f, 242f), new Vector2(250f, 52f));
+            promptPill.raycastTarget = false;
+            Text promptPillTxt = CreateText(promptPill.transform, "PromptText", string.Empty, font, 19, WoodText, TextAnchor.MiddleCenter);
+            promptPillTxt.resizeTextForBestFit = true;
+            promptPillTxt.resizeTextMinSize = 14;
+            promptPillTxt.resizeTextMaxSize = 20;
+            Stretch(promptPillTxt.rectTransform, 16f);
+            promptPillTxt.raycastTarget = false;
+            promptPill.gameObject.SetActive(false);
+
+            Button interactBtn = CreateCircleActionButton(
+                gameplayRoot.transform, "InteractButton", string.Empty, circleSpr, MatchaGreen, CozyUiSpriteGenerator.LoadSprite("Icon_Action"), font, out _, out Image interactIcon);
+            SetRect(interactBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-56f, 44f), new Vector2(184f, 184f));
+            CanvasGroup interactCg = interactBtn.gameObject.AddComponent<CanvasGroup>();
+            interactCg.alpha = 0.45f;
 
             // 6. EDIT MODE BAR (ATUR DAPUR)
             KitchenEditModeController editCtrl = BuildEditModeBar(canvasGo.transform, gameplayRoot, cardSpr, btnSpr, font);
@@ -225,7 +235,11 @@ namespace IsometricMobile.Editor
 
             // 8. ITEM LIST POPUP & DAY SUMMARY PANEL
             ItemListPopupUI popupUi = BuildItemListPopup(canvasGo.transform, cardSpr, btnSpr, font, dayManager);
-            BuildDayLoopAndSummary(canvasGo, dayManager, queueManager, interactor, moneyStatsTxt, dayClockTxt, clockBannerTxt, ratingTxt, interactBtn, interactLbl, cardSpr, btnSpr, font);
+            BuildDayLoopAndSummary(
+                canvasGo, dayManager, queueManager, interactor,
+                moneyStatsTxt, dayClockTxt, clockBannerTxt, ratingTxt,
+                interactBtn, promptPill.gameObject, promptPillTxt, interactIcon, interactCg,
+                cardSpr, btnSpr, font);
 
             // Ensure End-Day Confirm & Summary modals render above HUD and Phone
             endDayConfirmGo.transform.SetAsLastSibling();
@@ -355,9 +369,9 @@ namespace IsometricMobile.Editor
             GameObject homePage = CreatePanelRect(body.transform, "HomePage");
             Stretch(homePage.GetComponent<RectTransform>());
             GridLayoutGroup grid = homePage.AddComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(138f, 152f);
-            grid.spacing = new Vector2(12f, 14f);
-            grid.padding = new RectOffset(8, 8, 24, 8);
+            grid.cellSize = new Vector2(138f, 138f);
+            grid.spacing = new Vector2(12f, 12f);
+            grid.padding = new RectOffset(8, 8, 12, 8);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 3;
 
@@ -365,6 +379,7 @@ namespace IsometricMobile.Editor
             Button appHarga = CreatePhoneAppButton(homePage.transform, "App_AturHarga", "Atur Harga", MatchaGreen, CozyUiSpriteGenerator.LoadSprite("Icon_App_Price"), cardSpr, btnSpr, font);
             Button appUpgrade = CreatePhoneAppButton(homePage.transform, "App_Upgrade", "Upgrade", GoldWarm, CozyUiSpriteGenerator.LoadSprite("Icon_App_Upgrade"), cardSpr, btnSpr, font);
             Button appStok = CreatePhoneAppButton(homePage.transform, "App_Stok", "Stok", TealSoft, CozyUiSpriteGenerator.LoadSprite("Icon_App_Stock"), cardSpr, btnSpr, font);
+            Button appResep = CreatePhoneAppButton(homePage.transform, "App_Resep", "Resep", new Color32(230, 148, 66, 255), CozyUiSpriteGenerator.LoadSprite("Icon_App_Recipe"), cardSpr, btnSpr, font);
             Button appStat = CreatePhoneAppButton(homePage.transform, "App_Statistik", "Statistik", PurpleSoft, CozyUiSpriteGenerator.LoadSprite("Icon_App_Stats"), cardSpr, btnSpr, font);
             Button appBank = CreatePhoneAppButton(homePage.transform, "App_Bank", "Bank", Terracotta, CozyUiSpriteGenerator.LoadSprite("Icon_App_Bank"), cardSpr, btnSpr, font);
 
@@ -427,13 +442,64 @@ namespace IsometricMobile.Editor
             var chillerBind = CreateManualUpgradeRow(upgradePage.transform, "ChillerRow", -236f, TealSoft, Color.white, cardSpr, btnSpr, font);
             var pantryBind = CreateManualUpgradeRow(upgradePage.transform, "PantryRow", -354f, new Color32(182, 123, 72, 255), Color.white, cardSpr, btnSpr, font);
 
-            // Sub-Page 3: Stok
+            // Sub-Page 3: Stok (Opsi 3 - Ringkasan Kapasitas Bar + Filter Cepat + Kartu Ikon, Tag Lokasi, Grade)
             GameObject stokPage = CreatePanelRect(subContent.transform, "StokPage");
             Stretch(stokPage.GetComponent<RectTransform>());
-            Image stokCard = CreateSlicedImage(stokPage.transform, "StokBg", cardSpr, CreamLight);
-            Stretch(stokCard.rectTransform);
-            Text stokTxt = CreateText(stokCard.transform, "StokSummaryText", "-", font, 20, WoodText, TextAnchor.UpperLeft);
-            Stretch(stokTxt.rectTransform, 18f);
+
+            Sprite barTrackSpr = CozyUiSpriteGenerator.LoadSprite("Cozy_BarTrack");
+            Sprite barFillSpr = CozyUiSpriteGenerator.LoadSprite("Cozy_BarFill");
+            Color pantryBrown = new Color32(182, 123, 72, 255);
+
+            GameObject dualCap = CreatePanelRect(stokPage.transform, "StokDualCap");
+            SetRect(dualCap.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 54f));
+            CreateMiniCapCard(dualCap.transform, "ChillerCapCard", "Chiller", true, TealSoft, cardSpr, barTrackSpr, barFillSpr, font, out Text chCapVal, out Image chCapFill);
+            CreateMiniCapCard(dualCap.transform, "PantryCapCard", "Pantry", false, pantryBrown, cardSpr, barTrackSpr, barFillSpr, font, out Text paCapVal, out Image paCapFill);
+
+            GameObject filterRow = CreatePanelRect(stokPage.transform, "StokFilterRow");
+            SetRect(filterRow.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -62f), new Vector2(0f, 40f));
+            HorizontalLayoutGroup fhlg = filterRow.AddComponent<HorizontalLayoutGroup>();
+            fhlg.spacing = 8f;
+            fhlg.childControlWidth = true;
+            fhlg.childControlHeight = true;
+            fhlg.childForceExpandWidth = true;
+            fhlg.childForceExpandHeight = true;
+
+            Button filterAllBtn = CreateCozyButton(filterRow.transform, "FilterAllBtn", "Semua", pillSpr, WoodDark, font, 15, CreamLight, out Text filterAllLbl);
+            Button filterChillerBtn = CreateCozyButton(filterRow.transform, "FilterChillerBtn", "Chiller", pillSpr, CreamSoft, font, 15, WoodText, out Text filterChillerLbl);
+            Button filterPantryBtn = CreateCozyButton(filterRow.transform, "FilterPantryBtn", "Pantry", pillSpr, CreamSoft, font, 15, WoodText, out Text filterPantryLbl);
+
+            GameObject stokScrollGo = CreatePanelRect(stokPage.transform, "StokScrollView");
+            RectTransform ssRt = stokScrollGo.GetComponent<RectTransform>();
+            ssRt.anchorMin = Vector2.zero; ssRt.anchorMax = Vector2.one;
+            ssRt.offsetMin = Vector2.zero; ssRt.offsetMax = new Vector2(0f, -110f);
+            stokScrollGo.AddComponent<RectMask2D>();
+            ScrollRect stokScroll = stokScrollGo.AddComponent<ScrollRect>();
+            stokScroll.horizontal = false;
+            stokScroll.vertical = true;
+            stokScroll.movementType = ScrollRect.MovementType.Clamped;
+
+            GameObject stokListGo = CreatePanelRect(stokScrollGo.transform, "StokListContainer");
+            RectTransform slRt = stokListGo.GetComponent<RectTransform>();
+            slRt.anchorMin = new Vector2(0f, 1f);
+            slRt.anchorMax = new Vector2(1f, 1f);
+            slRt.pivot = new Vector2(0.5f, 1f);
+            slRt.anchoredPosition = Vector2.zero;
+            slRt.sizeDelta = Vector2.zero;
+            VerticalLayoutGroup svlg = stokListGo.AddComponent<VerticalLayoutGroup>();
+            svlg.spacing = 8f;
+            svlg.padding = new RectOffset(2, 2, 2, 8);
+            svlg.childControlHeight = true;
+            svlg.childControlWidth = true;
+            svlg.childForceExpandHeight = false;
+            svlg.childForceExpandWidth = true;
+            ContentSizeFitter scsf = stokListGo.AddComponent<ContentSizeFitter>();
+            scsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            stokScroll.content = slRt;
+
+            GameObject stokTemplate = BuildStockRowTemplate(stokListGo.transform, cardSpr, pillSpr, barTrackSpr, font);
+            Text stokEmptyTxt = CreateText(stokScrollGo.transform, "StokEmptyText", "Stok bahan masih kosong", font, 18, WoodSub, TextAnchor.MiddleCenter);
+            Stretch(stokEmptyTxt.rectTransform, 16f);
+            stokEmptyTxt.gameObject.SetActive(false);
 
             // Sub-Page 4: Statistik (Structured card rows)
             GameObject statPage = CreatePanelRect(subContent.transform, "StatPage");
@@ -460,6 +526,82 @@ namespace IsometricMobile.Editor
             Text noticeTxt = CreateText(noticeCard.transform, "NoticeText", "-", font, 21, new Color32(143, 46, 32, 255), TextAnchor.MiddleCenter);
             Stretch(noticeTxt.rectTransform, 20f);
 
+            // Sub-Page 7: Buku Resep (List 14 menu + Detail & Toggle Jual ON/OFF)
+            GameObject resepPage = CreatePanelRect(subContent.transform, "ResepPage");
+            Stretch(resepPage.GetComponent<RectTransform>());
+
+            GameObject resepListView = CreatePanelRect(resepPage.transform, "ResepListView");
+            Stretch(resepListView.GetComponent<RectTransform>());
+            GameObject resepScrollGo = CreatePanelRect(resepListView.transform, "ResepScrollView");
+            Stretch(resepScrollGo.GetComponent<RectTransform>());
+            resepScrollGo.AddComponent<RectMask2D>();
+            ScrollRect resepScroll = resepScrollGo.AddComponent<ScrollRect>();
+            resepScroll.horizontal = false;
+            resepScroll.vertical = true;
+            resepScroll.movementType = ScrollRect.MovementType.Clamped;
+
+            GameObject resepListGo = CreatePanelRect(resepScrollGo.transform, "ResepListContainer");
+            RectTransform rlRt = resepListGo.GetComponent<RectTransform>();
+            rlRt.anchorMin = new Vector2(0f, 1f);
+            rlRt.anchorMax = new Vector2(1f, 1f);
+            rlRt.pivot = new Vector2(0.5f, 1f);
+            rlRt.anchoredPosition = Vector2.zero;
+            rlRt.sizeDelta = Vector2.zero;
+            VerticalLayoutGroup rvlg = resepListGo.AddComponent<VerticalLayoutGroup>();
+            rvlg.spacing = 8f;
+            rvlg.padding = new RectOffset(2, 2, 2, 8);
+            rvlg.childControlHeight = true;
+            rvlg.childControlWidth = true;
+            rvlg.childForceExpandHeight = false;
+            rvlg.childForceExpandWidth = true;
+            ContentSizeFitter rcsf = resepListGo.AddComponent<ContentSizeFitter>();
+            rcsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            resepScroll.content = rlRt;
+
+            GameObject resepTemplate = BuildResepRowTemplate(resepListGo.transform, cardSpr, pillSpr, barTrackSpr, font);
+
+            GameObject resepDetailView = CreatePanelRect(resepPage.transform, "ResepDetailView");
+            Stretch(resepDetailView.GetComponent<RectTransform>());
+            Button resepBackBtn = CreateCozyButton(resepDetailView.transform, "ResepBackToListBtn", "← Daftar Resep", btnSpr, CreamSoft, font, 16, WoodText, out _);
+            SetRect(resepBackBtn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(170f, 38f));
+
+            Image detailHeader = CreateSlicedImage(resepDetailView.transform, "DetailHeaderCard", cardSpr, CreamLight);
+            SetRect(detailHeader.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -48f), new Vector2(0f, 96f));
+            Image detailIconFrame = CreateSlicedImage(detailHeader.transform, "IconFrame", barTrackSpr, CreamSoft);
+            SetRect(detailIconFrame.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(68f, 68f));
+            Image detailIcon = CreateImageObj(detailIconFrame.transform, "Icon", null, Color.white, false);
+            detailIcon.preserveAspect = true;
+            Stretch(detailIcon.rectTransform, 6f);
+            Text detailNameTxt = CreateText(detailHeader.transform, "DetailNameText", "Menu", font, 20, WoodText, TextAnchor.MiddleLeft);
+            SetRect(detailNameTxt.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(92f, -12f), new Vector2(-104f, 34f));
+            Image detailStatusBadge = CreateSlicedImage(detailHeader.transform, "DetailStatusBadge", pillSpr, new Color32(214, 240, 219, 255));
+            SetRect(detailStatusBadge.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(92f, 14f), new Vector2(160f, 28f));
+            Text detailStatusTxt = CreateText(detailStatusBadge.transform, "StatusText", "TERBUKA • ON", font, 13, new Color32(43, 89, 52, 255), TextAnchor.MiddleCenter);
+            Stretch(detailStatusTxt.rectTransform, 4f);
+
+            Image ingCard = CreateSlicedImage(resepDetailView.transform, "DetailIngredientsCard", cardSpr, CreamLight);
+            SetRect(ingCard.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -154f), new Vector2(0f, 76f));
+            Text detailIngTxt = CreateText(ingCard.transform, "IngredientsText", "Bahan: -", font, 16, WoodText, TextAnchor.MiddleLeft);
+            Stretch(detailIngTxt.rectTransform, 14f);
+
+            Image cookCard = CreateSlicedImage(resepDetailView.transform, "DetailCookPriceCard", cardSpr, CreamLight);
+            SetRect(cookCard.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -240f), new Vector2(0f, 88f));
+            Text detailCookPriceTxt = CreateText(cookCard.transform, "CookPriceText", "Harga: -", font, 16, WoodSub, TextAnchor.MiddleLeft);
+            Stretch(detailCookPriceTxt.rectTransform, 14f);
+
+            Image unlockCard = CreateSlicedImage(resepDetailView.transform, "DetailUnlockCard", cardSpr, new Color32(255, 245, 222, 255));
+            SetRect(unlockCard.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -338f), new Vector2(0f, 76f));
+            Text detailUnlockTxt = CreateText(unlockCard.transform, "UnlockText", "Syarat Buka: -", font, 15, WoodText, TextAnchor.MiddleLeft);
+            Stretch(detailUnlockTxt.rectTransform, 14f);
+
+            Button sellToggleBtn = CreateCozyButton(resepDetailView.transform, "SellToggleBtn", "Jual Menu: ON", btnSpr, MatchaGreen, font, 19, Color.white, out Text sellToggleLbl);
+            SetRect(sellToggleBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(280f, 58f));
+
+            Text detailNoticeTxt = CreateText(resepDetailView.transform, "DetailNoticeText", string.Empty, font, 15, Terracotta, TextAnchor.MiddleCenter);
+            SetRect(detailNoticeTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(-16f, 38f));
+            detailNoticeTxt.gameObject.SetActive(false);
+            resepDetailView.SetActive(false);
+
             WireSerialized(phone, so =>
             {
                 so.FindProperty("openPhoneButton").objectReferenceValue = openPhoneBtn;
@@ -474,6 +616,7 @@ namespace IsometricMobile.Editor
                 so.FindProperty("appAturHargaButton").objectReferenceValue = appHarga;
                 so.FindProperty("appUpgradeButton").objectReferenceValue = appUpgrade;
                 so.FindProperty("appStokButton").objectReferenceValue = appStok;
+                so.FindProperty("appResepButton").objectReferenceValue = appResep;
                 so.FindProperty("appStatButton").objectReferenceValue = appStat;
                 so.FindProperty("appBankButton").objectReferenceValue = appBank;
                 so.FindProperty("aturHargaPage").objectReferenceValue = hargaPage;
@@ -486,7 +629,35 @@ namespace IsometricMobile.Editor
                 AssignUpgradeBinding(so.FindProperty("chillerBinding"), chillerBind);
                 AssignUpgradeBinding(so.FindProperty("pantryBinding"), pantryBind);
                 so.FindProperty("stokPage").objectReferenceValue = stokPage;
-                so.FindProperty("stokSummaryText").objectReferenceValue = stokTxt;
+                so.FindProperty("stokChillerCapValueText").objectReferenceValue = chCapVal;
+                so.FindProperty("stokChillerCapFillImage").objectReferenceValue = chCapFill;
+                so.FindProperty("stokPantryCapValueText").objectReferenceValue = paCapVal;
+                so.FindProperty("stokPantryCapFillImage").objectReferenceValue = paCapFill;
+                so.FindProperty("stokFilterAllButton").objectReferenceValue = filterAllBtn;
+                so.FindProperty("stokFilterChillerButton").objectReferenceValue = filterChillerBtn;
+                so.FindProperty("stokFilterPantryButton").objectReferenceValue = filterPantryBtn;
+                so.FindProperty("stokFilterAllLabel").objectReferenceValue = filterAllLbl;
+                so.FindProperty("stokFilterChillerLabel").objectReferenceValue = filterChillerLbl;
+                so.FindProperty("stokFilterPantryLabel").objectReferenceValue = filterPantryLbl;
+                so.FindProperty("stokListContainer").objectReferenceValue = stokListGo.transform;
+                so.FindProperty("stokRowTemplate").objectReferenceValue = stokTemplate;
+                so.FindProperty("stokEmptyText").objectReferenceValue = stokEmptyTxt;
+                so.FindProperty("resepPage").objectReferenceValue = resepPage;
+                so.FindProperty("resepListView").objectReferenceValue = resepListView;
+                so.FindProperty("resepListContainer").objectReferenceValue = resepListGo.transform;
+                so.FindProperty("resepRowTemplate").objectReferenceValue = resepTemplate;
+                so.FindProperty("resepDetailView").objectReferenceValue = resepDetailView;
+                so.FindProperty("resepBackToListButton").objectReferenceValue = resepBackBtn;
+                so.FindProperty("resepDetailIcon").objectReferenceValue = detailIcon;
+                so.FindProperty("resepDetailNameText").objectReferenceValue = detailNameTxt;
+                so.FindProperty("resepDetailStatusBadge").objectReferenceValue = detailStatusBadge;
+                so.FindProperty("resepDetailStatusText").objectReferenceValue = detailStatusTxt;
+                so.FindProperty("resepDetailIngredientsText").objectReferenceValue = detailIngTxt;
+                so.FindProperty("resepDetailCookPriceText").objectReferenceValue = detailCookPriceTxt;
+                so.FindProperty("resepDetailUnlockText").objectReferenceValue = detailUnlockTxt;
+                so.FindProperty("resepSellToggleButton").objectReferenceValue = sellToggleBtn;
+                so.FindProperty("resepSellToggleLabel").objectReferenceValue = sellToggleLbl;
+                so.FindProperty("resepDetailNoticeText").objectReferenceValue = detailNoticeTxt;
                 so.FindProperty("statPage").objectReferenceValue = statPage;
                 so.FindProperty("statDayValueText").objectReferenceValue = statDayVal;
                 so.FindProperty("statRatingValueText").objectReferenceValue = statRatingVal;
@@ -502,6 +673,7 @@ namespace IsometricMobile.Editor
             hargaPage.SetActive(false);
             upgradePage.SetActive(false);
             stokPage.SetActive(false);
+            resepPage.SetActive(false);
             statPage.SetActive(false);
             bankPage.SetActive(false);
             noticePage.SetActive(false);
@@ -530,6 +702,125 @@ namespace IsometricMobile.Editor
 
             Button plusBtn = CreateCozyButton(row.transform, "PlusBtn", "+500", btnSpr, MatchaGreen, font, 15, Color.white, out _);
             SetRect(plusBtn.GetComponent<RectTransform>(), new Vector2(0.92f, 0.5f), new Vector2(0.92f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(58f, 44f));
+
+            row.gameObject.SetActive(false);
+            return row.gameObject;
+        }
+
+        private static void CreateMiniCapCard(
+            Transform parent,
+            string name,
+            string label,
+            bool isLeft,
+            Color fillCol,
+            Sprite cardSpr,
+            Sprite trackSpr,
+            Sprite fillSpr,
+            Font font,
+            out Text valTxt,
+            out Image fillImg)
+        {
+            Image card = CreateSlicedImage(parent, name, cardSpr, CreamLight);
+            SetRect(card.rectTransform,
+                isLeft ? new Vector2(0f, 0f) : new Vector2(0.5f, 0f),
+                isLeft ? new Vector2(0.5f, 1f) : new Vector2(1f, 1f),
+                new Vector2(0.5f, 0.5f),
+                isLeft ? new Vector2(-2.5f, 0f) : new Vector2(2.5f, 0f),
+                new Vector2(-5f, 0f));
+
+            Text lbl = CreateText(card.transform, "Label", label, font, 14, WoodSub, TextAnchor.MiddleLeft);
+            SetRect(lbl.rectTransform, new Vector2(0f, 1f), new Vector2(0.55f, 1f), new Vector2(0f, 1f), new Vector2(10f, -6f), new Vector2(-10f, 20f));
+
+            valTxt = CreateText(card.transform, "Value", "0/0", font, 14, WoodText, TextAnchor.MiddleRight);
+            SetRect(valTxt.rectTransform, new Vector2(0.45f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-10f, -6f), new Vector2(-10f, 20f));
+
+            Image track = CreateSlicedImage(card.transform, "Track", trackSpr, new Color32(230, 213, 184, 255));
+            SetRect(track.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(-20f, 12f));
+            track.gameObject.AddComponent<RectMask2D>();
+
+            fillImg = CreateImageObj(track.transform, "Fill", fillSpr, fillCol, false);
+            fillImg.type = Image.Type.Filled;
+            fillImg.fillMethod = Image.FillMethod.Horizontal;
+            fillImg.fillOrigin = (int)Image.OriginHorizontal.Left;
+            fillImg.fillAmount = 0f;
+            Stretch(fillImg.rectTransform, 2f);
+        }
+
+        private static GameObject BuildStockRowTemplate(
+            Transform parent, Sprite cardSpr, Sprite pillSpr, Sprite trackSpr, Font font)
+        {
+            Image row = CreateSlicedImage(parent, "StockRowTemplate", cardSpr, CreamLight);
+            row.rectTransform.sizeDelta = new Vector2(0f, 74f);
+            LayoutElement le = row.gameObject.AddComponent<LayoutElement>();
+            le.minHeight = 74f;
+            le.preferredHeight = 74f;
+
+            Image iconFrame = CreateSlicedImage(row.transform, "IconFrame", trackSpr, CreamSoft);
+            SetRect(iconFrame.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(46f, 46f));
+            iconFrame.raycastTarget = false;
+
+            Image icon = CreateImageObj(iconFrame.transform, "Icon", null, Color.white, false);
+            icon.preserveAspect = true;
+            Stretch(icon.rectTransform, 5f);
+
+            Text nameTxt = CreateText(row.transform, "NameText", "Bahan", font, 16, WoodText, TextAnchor.MiddleLeft);
+            SetRect(nameTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0.72f, 1f), new Vector2(0f, 1f), new Vector2(66f, -8f), new Vector2(-66f, 26f));
+
+            Image locBadge = CreateSlicedImage(row.transform, "LocBadge", trackSpr, TealSoft);
+            SetRect(locBadge.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(66f, 10f), new Vector2(72f, 22f));
+            locBadge.raycastTarget = false;
+            Text locTxt = CreateText(locBadge.transform, "LocText", "CHILLER", font, 11, Color.white, TextAnchor.MiddleCenter);
+            Stretch(locTxt.rectTransform, 2f);
+
+            Text gradeTxt = CreateText(row.transform, "GradeText", "Grade 1 ★", font, 13, WoodSub, TextAnchor.MiddleLeft);
+            SetRect(gradeTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0.74f, 0f), new Vector2(0f, 0f), new Vector2(146f, 9f), new Vector2(-146f, 24f));
+
+            Image qtyBadge = CreateSlicedImage(row.transform, "QtyBadge", pillSpr, CreamSoft);
+            SetRect(qtyBadge.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-12f, 0f), new Vector2(84f, 36f));
+            qtyBadge.raycastTarget = false;
+
+            Text qtyTxt = CreateText(qtyBadge.transform, "QtyText", "0 pcs", font, 15, MatchaGreen, TextAnchor.MiddleCenter);
+            Stretch(qtyTxt.rectTransform, 4f);
+
+            row.gameObject.SetActive(false);
+            return row.gameObject;
+        }
+
+        private static GameObject BuildResepRowTemplate(
+            Transform parent, Sprite cardSpr, Sprite pillSpr, Sprite trackSpr, Font font)
+        {
+            Image row = CreateSlicedImage(parent, "ResepRowTemplate", cardSpr, CreamLight);
+            row.rectTransform.sizeDelta = new Vector2(0f, 74f);
+            LayoutElement le = row.gameObject.AddComponent<LayoutElement>();
+            le.minHeight = 74f;
+            le.preferredHeight = 74f;
+            row.gameObject.AddComponent<CanvasGroup>();
+            Button btn = row.gameObject.AddComponent<Button>();
+            btn.targetGraphic = row;
+
+            Image iconFrame = CreateSlicedImage(row.transform, "IconFrame", trackSpr, CreamSoft);
+            SetRect(iconFrame.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(48f, 48f));
+            iconFrame.raycastTarget = false;
+
+            Image icon = CreateImageObj(iconFrame.transform, "Icon", null, Color.white, false);
+            icon.preserveAspect = true;
+            Stretch(icon.rectTransform, 5f);
+
+            Text nameTxt = CreateText(row.transform, "NameText", "Menu", font, 16, WoodText, TextAnchor.MiddleLeft);
+            SetRect(nameTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0.70f, 1f), new Vector2(0f, 1f), new Vector2(68f, -8f), new Vector2(-68f, 26f));
+            nameTxt.raycastTarget = false;
+
+            Text subTxt = CreateText(row.transform, "SubText", "Bahan", font, 13, WoodSub, TextAnchor.MiddleLeft);
+            SetRect(subTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0.70f, 0f), new Vector2(0f, 0f), new Vector2(68f, 10f), new Vector2(-68f, 24f));
+            subTxt.raycastTarget = false;
+
+            Image badge = CreateSlicedImage(row.transform, "StatusBadge", pillSpr, new Color32(214, 240, 219, 255));
+            SetRect(badge.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-12f, 0f), new Vector2(96f, 34f));
+            badge.raycastTarget = false;
+
+            Text badgeTxt = CreateText(badge.transform, "StatusText", "JUAL: ON", font, 12, new Color32(43, 89, 52, 255), TextAnchor.MiddleCenter);
+            Stretch(badgeTxt.rectTransform, 4f);
+            badgeTxt.raycastTarget = false;
 
             row.gameObject.SetActive(false);
             return row.gameObject;
@@ -653,13 +944,27 @@ namespace IsometricMobile.Editor
             Text clockBannerTxt,
             Text ratingTxt,
             Button interactBtn,
-            Text interactLbl,
+            GameObject promptPillRoot,
+            Text promptPillTxt,
+            Image interactIcon,
+            CanvasGroup interactCg,
             Sprite cardSpr,
             Sprite btnSpr,
             Font font)
         {
             KitchenHudUI hudUi = canvasGo.AddComponent<KitchenHudUI>();
-            hudUi.Configure(queueManager, interactor, statsTxt, null, interactBtn, interactLbl);
+            hudUi.Configure(queueManager, interactor, statsTxt, null, interactBtn, null);
+            WireSerialized(hudUi, so =>
+            {
+                so.FindProperty("interactPromptRoot").objectReferenceValue = promptPillRoot;
+                so.FindProperty("interactPromptText").objectReferenceValue = promptPillTxt;
+                so.FindProperty("interactIconImage").objectReferenceValue = interactIcon;
+                so.FindProperty("interactCanvasGroup").objectReferenceValue = interactCg;
+                so.FindProperty("defaultActionIcon").objectReferenceValue = CozyUiSpriteGenerator.LoadSprite("Icon_Action");
+                so.FindProperty("cookActionIcon").objectReferenceValue = CozyUiSpriteGenerator.LoadSprite("Icon_Cook");
+                so.FindProperty("coinActionIcon").objectReferenceValue = CozyUiSpriteGenerator.LoadSprite("Icon_Coin");
+                so.FindProperty("doorActionIcon").objectReferenceValue = CozyUiSpriteGenerator.LoadSprite("Icon_Door");
+            });
 
             Image summaryOverlay = CreateImageObj(canvasGo.transform, "DaySummaryPanel", null, new Color(0.17f, 0.11f, 0.06f, 0.65f), true);
             Stretch(summaryOverlay.rectTransform);
@@ -832,29 +1137,59 @@ namespace IsometricMobile.Editor
         private static Button CreateCircleActionButton(
             Transform parent, string name, string text, Sprite circleSpr, Color tint, Sprite icon, Font font, out Text label)
         {
+            return CreateCircleActionButton(parent, name, text, circleSpr, tint, icon, font, out label, out _);
+        }
+
+        private static Button CreateCircleActionButton(
+            Transform parent, string name, string text, Sprite circleSpr, Color tint, Sprite icon, Font font, out Text label, out Image iconImg)
+        {
             Image ring = CreateImageObj(parent, name, circleSpr, WoodDark, true);
             Button btn = ring.gameObject.AddComponent<Button>();
-            btn.targetGraphic = ring;
 
             Image inner = CreateImageObj(ring.transform, "Inner", circleSpr, tint, false);
             Stretch(inner.rectTransform, icon != null ? 6f : 3f);
+            btn.targetGraphic = inner;
 
+            ColorBlock cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1f, 0.98f, 0.94f, 1f);
+            cb.pressedColor = new Color(0.82f, 0.84f, 0.80f, 1f);
+            cb.disabledColor = new Color(0.55f, 0.58f, 0.54f, 0.72f);
+            btn.colors = cb;
+
+            bool hasText = !string.IsNullOrEmpty(text);
+            iconImg = null;
             if (icon != null)
             {
-                Image ic = CreateImageObj(inner.transform, "Icon", icon, CreamLight, false);
-                SetRect(ic.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(74f, 74f));
+                iconImg = CreateImageObj(inner.transform, "Icon", icon, CreamLight, false);
+                iconImg.preserveAspect = true;
+                if (hasText)
+                {
+                    SetRect(iconImg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(74f, 74f));
+                }
+                else
+                {
+                    SetRect(iconImg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(88f, 88f));
+                }
             }
 
-            label = CreateText(inner.transform, "Label", text, font, 28, CreamLight, TextAnchor.MiddleCenter);
-            if (icon != null)
+            if (hasText)
             {
-                SetRect(label.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(-20f, 68f));
+                label = CreateText(inner.transform, "Label", text, font, 28, CreamLight, TextAnchor.MiddleCenter);
+                if (icon != null)
+                {
+                    SetRect(label.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(-20f, 68f));
+                }
+                else
+                {
+                    Stretch(label.rectTransform, 2f);
+                }
+                label.raycastTarget = false;
             }
             else
             {
-                Stretch(label.rectTransform, 2f);
+                label = null;
             }
-            label.raycastTarget = false;
             return btn;
         }
 

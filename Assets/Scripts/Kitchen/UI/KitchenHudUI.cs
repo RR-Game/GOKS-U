@@ -19,11 +19,29 @@ namespace IsometricMobile.Kitchen
         [SerializeField] private Button interactButton;
         [SerializeField] private Text interactButtonText;
 
+        [Header("Contextual Action UI")]
+        [SerializeField] private GameObject interactPromptRoot;
+        [SerializeField] private Text interactPromptText;
+        [SerializeField] private Image interactIconImage;
+        [SerializeField] private CanvasGroup interactCanvasGroup;
+        [SerializeField] private Sprite defaultActionIcon;
+        [SerializeField] private Sprite cookActionIcon;
+        [SerializeField] private Sprite coinActionIcon;
+        [SerializeField] private Sprite doorActionIcon;
+
         private CustomerQueueManager _subscribedQueue;
         private PlayerCarryInteractor _subscribedInteractor;
+        private bool _lastCanAct;
+        private Vector3 _targetButtonScale = Vector3.one * 0.94f;
 
         private void OnEnable()
         {
+            if (interactButton != null && playerInteractor != null)
+            {
+                interactButton.onClick.RemoveAllListeners();
+                interactButton.onClick.AddListener(playerInteractor.TryInteract);
+            }
+
             SubscribeToSources();
             RefreshStats();
             RefreshInteraction();
@@ -84,6 +102,14 @@ namespace IsometricMobile.Kitchen
 
         private void Update()
         {
+            if (interactButton != null)
+            {
+                Transform btnTr = interactButton.transform;
+                if ((btnTr.localScale - _targetButtonScale).sqrMagnitude > 0.0001f)
+                {
+                    btnTr.localScale = Vector3.Lerp(btnTr.localScale, _targetButtonScale, Time.unscaledDeltaTime * 14f);
+                }
+            }
         }
 
         public void Configure(
@@ -104,6 +130,12 @@ namespace IsometricMobile.Kitchen
             if (handText != null)
             {
                 handText.gameObject.SetActive(false);
+            }
+
+            if (interactButton != null && playerInteractor != null)
+            {
+                interactButton.onClick.RemoveAllListeners();
+                interactButton.onClick.AddListener(playerInteractor.TryInteract);
             }
 
             SubscribeToSources();
@@ -141,7 +173,7 @@ namespace IsometricMobile.Kitchen
         {
             RefreshHandText();
 
-            if (interactButton == null || interactButtonText == null || playerInteractor == null)
+            if (interactButton == null || playerInteractor == null)
             {
                 return;
             }
@@ -149,7 +181,84 @@ namespace IsometricMobile.Kitchen
             string prompt = playerInteractor.CurrentPrompt;
             bool canAct = !string.IsNullOrEmpty(prompt);
             interactButton.interactable = canAct;
-            interactButtonText.text = canAct ? prompt : "AKSI";
+
+            if (interactCanvasGroup != null)
+            {
+                interactCanvasGroup.alpha = canAct ? 1f : 0.45f;
+            }
+
+            if (canAct && !_lastCanAct)
+            {
+                interactButton.transform.localScale = Vector3.one * 1.12f;
+            }
+            _lastCanAct = canAct;
+            _targetButtonScale = Vector3.one * (canAct ? 1f : 0.94f);
+
+            if (interactButtonText != null)
+            {
+                interactButtonText.text = canAct ? prompt : string.Empty;
+                interactButtonText.gameObject.SetActive(false);
+            }
+
+            if (interactPromptRoot != null)
+            {
+                interactPromptRoot.SetActive(canAct);
+                if (canAct && interactPromptText != null)
+                {
+                    interactPromptText.text = FormatSingleLinePrompt(prompt);
+                }
+            }
+
+            UpdateContextualIcon(canAct);
+        }
+
+        private void UpdateContextualIcon(bool canAct)
+        {
+            if (interactIconImage == null)
+            {
+                return;
+            }
+
+            Sprite chosen = defaultActionIcon;
+            if (canAct && playerInteractor != null)
+            {
+                IInteractable target = playerInteractor.CurrentTarget;
+                if (target is WokCookingStation || target is RiceCookerStation)
+                {
+                    chosen = cookActionIcon != null ? cookActionIcon : defaultActionIcon;
+                }
+                else if (target is CashierCounterStation || target is ShopCounterStation)
+                {
+                    chosen = coinActionIcon != null ? coinActionIcon : defaultActionIcon;
+                }
+                else if (target is SceneTransitionStation)
+                {
+                    chosen = doorActionIcon != null ? doorActionIcon : defaultActionIcon;
+                }
+            }
+
+            if (chosen != null)
+            {
+                interactIconImage.sprite = chosen;
+                interactIconImage.color = chosen == coinActionIcon
+                    ? Color.white
+                    : new Color32(255, 250, 240, 255);
+            }
+        }
+
+        private static string FormatSingleLinePrompt(string prompt)
+        {
+            if (string.IsNullOrWhiteSpace(prompt))
+            {
+                return string.Empty;
+            }
+
+            string clean = prompt.Replace('\r', ' ').Replace('\n', ' ').Trim();
+            while (clean.Contains("  "))
+            {
+                clean = clean.Replace("  ", " ");
+            }
+            return clean;
         }
 
         private void RefreshHandText()

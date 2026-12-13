@@ -37,6 +37,8 @@ namespace IsometricMobile.Editor
             CreateStoreIcon("Icon_Store", 96);
             CreateMoonIcon("Icon_Moon", 96);
             CreateActionIcon("Icon_Action", 96);
+            CreateCookIcon("Icon_Cook", 96);
+            CreateDoorIcon("Icon_Door", 96);
             CreateCoinIcon("Icon_Coin", 96);
             CreateStarIcon("Icon_Star", 96);
             CreateLayoutIcon("Icon_App_Layout", 96);
@@ -45,6 +47,7 @@ namespace IsometricMobile.Editor
             CreateStockIcon("Icon_App_Stock", 96);
             CreateStatsIcon("Icon_App_Stats", 96);
             CreateBankIcon("Icon_App_Bank", 96);
+            CreateRecipeIcon("Icon_App_Recipe", 96);
 
             AssetDatabase.Refresh();
         }
@@ -205,12 +208,39 @@ namespace IsometricMobile.Editor
         {
             Texture2D tex = NewTex(s);
             Clear(tex);
-            // Cozy serving cloche / plate
-            FillRounded(tex, 14, 24, 68, 12, 5, CreamWarm);
-            FillCircle(tex, 48, 38, 26, CreamWarm);
-            FillRect(tex, 14, 16, 68, 22, Color.clear);
-            FillRounded(tex, 14, 24, 68, 12, 5, CreamWarm);
-            FillCircle(tex, 48, 66, 6, CreamWarm);
+            // Cozy open hand icon
+            FillRounded(tex, 28, 16, 40, 34, 12, CreamWarm);
+            FillRounded(tex, 28, 42, 8, 28, 4, CreamWarm);
+            FillRounded(tex, 38, 44, 8, 34, 4, CreamWarm);
+            FillRounded(tex, 48, 44, 8, 34, 4, CreamWarm);
+            FillRounded(tex, 58, 40, 8, 28, 4, CreamWarm);
+            FillRounded(tex, 16, 28, 14, 20, 6, CreamWarm);
+            SaveSprite(tex, name, Vector4.zero);
+        }
+
+        private static void CreateCookIcon(string name, int s)
+        {
+            Texture2D tex = NewTex(s);
+            Clear(tex);
+            // Cozy flame icon
+            FillCircle(tex, 48, 36, 22, CreamWarm);
+            FillRounded(tex, 34, 34, 28, 28, 10, CreamWarm);
+            FillCircle(tex, 48, 62, 13, CreamWarm);
+            FillCircle(tex, 48, 72, 7, CreamWarm);
+            FillCircle(tex, 48, 34, 10, new Color32(255, 224, 148, 255));
+            FillCircle(tex, 48, 44, 6, new Color32(255, 224, 148, 255));
+            SaveSprite(tex, name, Vector4.zero);
+        }
+
+        private static void CreateDoorIcon(string name, int s)
+        {
+            Texture2D tex = NewTex(s);
+            Clear(tex);
+            // Cozy door frame + knob
+            FillRounded(tex, 24, 14, 48, 68, 6, CreamWarm);
+            FillRect(tex, 31, 14, 34, 60, Color.clear);
+            FillRounded(tex, 35, 16, 26, 54, 4, CreamWarm);
+            FillCircle(tex, 55, 42, 4, OutlineDark);
             SaveSprite(tex, name, Vector4.zero);
         }
 
@@ -287,6 +317,19 @@ namespace IsometricMobile.Editor
             FillRounded(tex, 18, 18, 60, 52, 6, CreamWarm);
             FillRect(tex, 18, 52, 60, 5, OutlineWarm);
             FillRect(tex, 40, 38, 16, 8, OutlineWarm);
+            SaveSprite(tex, name, Vector4.zero);
+        }
+
+        private static void CreateRecipeIcon(string name, int s)
+        {
+            Texture2D tex = NewTex(s);
+            Clear(tex);
+            // Cozy cookbook icon
+            FillRounded(tex, 20, 14, 56, 68, 7, CreamWarm);
+            FillRect(tex, 20, 14, 10, 68, OutlineWarm);
+            FillRounded(tex, 38, 50, 28, 18, 4, new Color32(232, 148, 86, 255));
+            FillRect(tex, 38, 36, 28, 6, OutlineWarm);
+            FillRect(tex, 38, 24, 20, 6, OutlineWarm);
             SaveSprite(tex, name, Vector4.zero);
         }
 

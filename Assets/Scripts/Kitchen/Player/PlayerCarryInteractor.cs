@@ -13,8 +13,8 @@ namespace IsometricMobile.Kitchen
     public class PlayerCarryInteractor : MonoBehaviour
     {
         [Header("Detection")]
-        [SerializeField, Min(0.2f)] private float reachDistance = 0.85f;
-        [SerializeField, Min(0.2f)] private float reachRadius = 0.9f;
+        [SerializeField, Min(0.2f)] private float reachDistance = 0.65f;
+        [SerializeField, Min(0.2f)] private float reachRadius = 1.15f;
         [SerializeField] private LayerMask interactableMask = ~0;
 
         [Header("Carry Visual")]
@@ -27,6 +27,7 @@ namespace IsometricMobile.Kitchen
         public KitchenItemInstance HeldItem { get; private set; }
         public bool HasItem => HeldItem != null;
         public string CurrentPrompt => _currentPrompt;
+        public IInteractable CurrentTarget => _currentTarget;
         public bool HasInteractableTarget => _currentTarget != null;
 
         public event Action OnInteractionStateChanged;
