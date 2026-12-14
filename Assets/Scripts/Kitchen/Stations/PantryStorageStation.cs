@@ -148,7 +148,7 @@ namespace IsometricMobile.Kitchen
 			for (int i = 0; i < ingredients.Length; i++)
 			{
 				IngredientDefinition ingredient = ingredients[i];
-				if (ingredient == null) continue;
+				if (ingredient == null || ingredient.PreferredContainerId != ContainerId) continue;
 
 				int qty = stockManager.GetStock(ContainerId, ingredient);
 				int inBag = GetBagItemCount(ingredient.IngredientId);
@@ -274,6 +274,10 @@ namespace IsometricMobile.Kitchen
 			{
 				return false;
 			}
+			if (ingredient.PreferredContainerId != ContainerId)
+			{
+				return false;
+			}
 
 			for (int i = 0; i < ingredients.Length; i++)
 			{
@@ -395,7 +399,9 @@ namespace IsometricMobile.Kitchen
 			if (string.IsNullOrEmpty(id) || ingredients == null) return null;
 			for (int i = 0; i < ingredients.Length; i++)
 			{
-				if (ingredients[i] != null && ingredients[i].IngredientId == id)
+				if (ingredients[i] != null &&
+					ingredients[i].IngredientId == id &&
+					ingredients[i].PreferredContainerId == ContainerId)
 				{
 					return ingredients[i];
 				}

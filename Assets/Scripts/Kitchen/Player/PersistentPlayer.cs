@@ -85,6 +85,13 @@ namespace IsometricMobile.Kitchen
 				kitchenHud.RebindPlayer(_interactor);
 			}
 
+			// 3b) Sambungkan ulang PlayerHotbarUI (item yang dibawa & tombol Makan)
+			PlayerHotbarUI hotbarUi = FindAnyObjectByType<PlayerHotbarUI>(FindObjectsInactive.Include);
+			if (hotbarUi != null && _interactor != null)
+			{
+				hotbarUi.RebindPlayer(_interactor, _vitals);
+			}
+
 			// 4) Segarkan referensi GameDayManager untuk PlayerVitals
 			if (_vitals != null)
 			{

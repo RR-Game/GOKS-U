@@ -84,6 +84,7 @@ namespace IsometricMobile.Kitchen
             EnsureDefaultContainers();
             SeedFrom(initialChillerStock, _chillerStock);
             SeedFrom(initialPantryStock, _pantryStock);
+            NormalizeAndMigrateContainers();
         }
 
 	    private void EnsureDefaultContainers()
@@ -162,6 +163,10 @@ namespace IsometricMobile.Kitchen
         public bool CanStore(string containerId, IngredientDefinition ingredient, int amount = 1)
         {
             if (ingredient == null || amount <= 0) return false;
+            if (!string.Equals(ingredient.PreferredContainerId, containerId, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
             var c = GetContainer(containerId);
             if (c == null) return false;
             // Check allowed
@@ -266,7 +271,96 @@ namespace IsometricMobile.Kitchen
 				    
 		    }
 
+		    NormalizeAndMigrateContainers();
 		    OnStockChanged?.Invoke();
+	    }
+
+	    private void NormalizeAndMigrateContainers()
+	    {
+		    Dictionary<string, IngredientDefinition> catalog = BuildIngredientLookup();
+		    MigrateMisplaced("chiller", _chillerStock, _chillerStars, "pantry", _pantryStock, _pantryStars, catalog);
+		    MigrateMisplaced("pantry", _pantryStock, _pantryStars, "chiller", _chillerStock, _chillerStars, catalog);
+	    }
+
+	    private Dictionary<string, IngredientDefinition> BuildIngredientLookup()
+	    {
+		    var map = new Dictionary<string, IngredientDefinition>();
+
+		    void Register(IngredientDefinition def)
+		    {
+			    if (def != null && !string.IsNullOrEmpty(def.IngredientId))
+			    {
+				    map[def.IngredientId] = def;
+			    }
+		    }
+
+		    if (initialChillerStock != null)
+		    {
+			    for (int i = 0; i < initialChillerStock.Length; i++) Register(initialChillerStock[i]?.ingredient);
+		    }
+		    if (initialPantryStock != null)
+		    {
+			    for (int i = 0; i < initialPantryStock.Length; i++) Register(initialPantryStock[i]?.ingredient);
+		    }
+		    if (containers != null)
+		    {
+			    for (int i = 0; i < containers.Length; i++)
+			    {
+				    var allowed = containers[i]?.allowedIngredients;
+				    if (allowed == null) continue;
+				    for (int j = 0; j < allowed.Length; j++) Register(allowed[j]);
+			    }
+		    }
+
+		    IngredientDefinition[] loaded = Resources.FindObjectsOfTypeAll<IngredientDefinition>();
+		    for (int i = 0; i < loaded.Length; i++) Register(loaded[i]);
+
+		    return map;
+	    }
+
+	    private static void MigrateMisplaced(
+		    string fromId,
+		    Dictionary<string, int> fromDict,
+		    Dictionary<string, Queue<IngredientStar>> fromStars,
+		    string toId,
+		    Dictionary<string, int> toDict,
+		    Dictionary<string, Queue<IngredientStar>> toStars,
+		    Dictionary<string, IngredientDefinition> catalog)
+	    {
+		    var toMove = new List<string>();
+		    foreach (var kv in fromDict)
+		    {
+			    if (kv.Value <= 0) continue;
+			    if (catalog.TryGetValue(kv.Key, out IngredientDefinition def) &&
+				    !string.Equals(def.PreferredContainerId, fromId, StringComparison.OrdinalIgnoreCase) &&
+				    string.Equals(def.PreferredContainerId, toId, StringComparison.OrdinalIgnoreCase))
+			    {
+				    toMove.Add(kv.Key);
+			    }
+		    }
+
+		    for (int i = 0; i < toMove.Count; i++)
+		    {
+			    string id = toMove[i];
+			    int qty = fromDict[id];
+			    fromDict.Remove(id);
+
+			    toDict.TryGetValue(id, out int existingQty);
+			    toDict[id] = existingQty + qty;
+
+			    if (fromStars.TryGetValue(id, out var srcQ) && srcQ != null)
+			    {
+				    if (!toStars.TryGetValue(id, out var dstQ) || dstQ == null)
+				    {
+					    dstQ = new Queue<IngredientStar>();
+					    toStars[id] = dstQ;
+				    }
+				    while (srcQ.Count > 0) dstQ.Enqueue(srcQ.Dequeue());
+				    fromStars.Remove(id);
+			    }
+
+			    Debug.Log($"[KitchenStockManager] Migrasi '{id}' ({qty}) dari {fromId} -> {toId}.");
+		    }
 	    }
 	    private void ApplyContainerLevel(string containerId, int targetLevel)
 	    {

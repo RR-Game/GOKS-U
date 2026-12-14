@@ -128,6 +128,10 @@ namespace IsometricMobile.Kitchen
 		[SerializeField] private Text resepSellToggleLabel;
 		[SerializeField] private Text resepDetailNoticeText;
 
+		[Header("Fallback Catalogs (Outside Kios)")]
+		[SerializeField] private RecipeDefinition[] fallbackRecipes;
+		[SerializeField] private IngredientDefinition[] fallbackIngredients;
+
 		private MenuProgressionManager _menu;
 		private CustomerQueueManager _queue;
 		private RiceCookerStation _riceCooker;
@@ -160,6 +164,15 @@ namespace IsometricMobile.Kitchen
 		private PhoneAppTab _activeApp = PhoneAppTab.Toko;
 		private TokoSubTab _activeTokoSub = TokoSubTab.Upgrade;
 
+		private bool IsInsideKios => FindAnyObjectByType<KitchenEditModeController>() != null;
+
+		public void BindOpenPhoneButton(Button btn)
+		{
+			if (btn == null) return;
+			openPhoneButton = btn;
+			BindButton(openPhoneButton, TogglePhone);
+		}
+
 		public static SmartphoneUI Create(
 			Transform canvas,
 			MenuProgressionManager menu,
@@ -174,7 +187,7 @@ namespace IsometricMobile.Kitchen
 			return ui;
 		}
 
-		private void Start()
+		private void Awake()
 		{
 			if (phoneOverlay != null)
 			{
@@ -182,8 +195,17 @@ namespace IsometricMobile.Kitchen
 			}
 		}
 
+		private void Start()
+		{
+			if (phoneOverlay != null && !_isManualCanvas)
+			{
+				InitializeManualCanvas();
+			}
+		}
+
 		private void InitializeManualCanvas()
 		{
+			if (_isManualCanvas) return;
 			_isManualCanvas = true;
 			_phoneOverlay = phoneOverlay;
 			_moneyText = moneyText;
@@ -210,12 +232,12 @@ namespace IsometricMobile.Kitchen
 			BindButton(backHomeButton, HandleBackButtonClicked);
 			BindButton(navHomeButton, () => ShowManualPage(PhonePage.Home, "Home"));
 			BindButton(navHargaButton, () => ShowManualPage(PhonePage.AturHarga, "Atur Harga Menu"));
-			BindButton(navUpgradeButton, () => ShowManualPage(PhonePage.Upgrade, "Upgrade Alat"));
+			BindButton(navUpgradeButton, OpenUpgradeFromPhone);
 			BindButton(navStatButton, () => ShowManualPage(PhonePage.Stat, "Statistik Warung"));
 
 			BindButton(appAturDapurButton, OpenAturDapurFromPhone);
 			BindButton(appAturHargaButton, () => ShowManualPage(PhonePage.AturHarga, "Atur Harga Menu"));
-			BindButton(appUpgradeButton, () => ShowManualPage(PhonePage.Upgrade, "Upgrade Alat"));
+			BindButton(appUpgradeButton, OpenUpgradeFromPhone);
 			BindButton(appStokButton, () => ShowManualPage(PhonePage.Stok, "Stok Bahan"));
 			BindButton(appStatButton, () => ShowManualPage(PhonePage.Stat, "Statistik Warung"));
 			BindButton(appBankButton, () => ShowManualPage(PhonePage.Bank, "Bank & Pinjaman"));
@@ -250,6 +272,7 @@ namespace IsometricMobile.Kitchen
 			SetPhoneOpen(false);
 			ShowManualPage(PhonePage.Home, "Home");
 			Refresh();
+			RefreshKiosOnlyButtonStates();
 		}
 
 		private static void BindButton(Button btn, UnityAction action)
@@ -286,6 +309,10 @@ namespace IsometricMobile.Kitchen
 		private void SetPhoneOpen(bool open)
 		{
 			if (_phoneOverlay == null) return;
+			if (open)
+			{
+				transform.SetAsLastSibling();
+			}
 			_phoneOverlay.SetActive(open);
 			if (open)
 			{
@@ -296,6 +323,12 @@ namespace IsometricMobile.Kitchen
 
 		private void OpenAturDapurFromPhone()
 		{
+			if (!IsInsideKios)
+			{
+				ShowOutsideKiosNotice("Atur Dapur");
+				return;
+			}
+
 			ResolveDependencies();
 			if (_dayManager != null && _dayManager.IsStoreOpen)
 			{
@@ -311,6 +344,43 @@ namespace IsometricMobile.Kitchen
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
 			SetPhoneOpen(false);
 			KitchenEditModeController.Instance?.SetEditMode(true);
+		}
+
+		private void OpenUpgradeFromPhone()
+		{
+			if (!IsInsideKios)
+			{
+				ShowOutsideKiosNotice("Upgrade Alat");
+				return;
+			}
+
+			ShowManualPage(PhonePage.Upgrade, "Upgrade Alat");
+		}
+
+		private void ShowOutsideKiosNotice(string featureTitle)
+		{
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+			if (noticeText != null)
+			{
+				noticeText.text = "Fitur ini hanya bisa digunakan di dalam Kios.";
+			}
+			ShowManualPage(PhonePage.Notice, featureTitle);
+		}
+
+		private void RefreshKiosOnlyButtonStates()
+		{
+			bool insideKios = IsInsideKios;
+			SetDimmedButtonState(appAturDapurButton, insideKios);
+			SetDimmedButtonState(appUpgradeButton, insideKios);
+			SetDimmedButtonState(navUpgradeButton, insideKios);
+		}
+
+		private static void SetDimmedButtonState(Button btn, bool active)
+		{
+			if (btn == null) return;
+			CanvasGroup cg = btn.GetComponent<CanvasGroup>();
+			if (cg == null) cg = btn.gameObject.AddComponent<CanvasGroup>();
+			cg.alpha = active ? 1f : 0.45f;
 		}
 
 		private void ShowManualPage(PhonePage page, string title)
@@ -517,7 +587,7 @@ namespace IsometricMobile.Kitchen
 			btn.onClick.AddListener(onClick);
 		}
 
-		private void TogglePhone()
+		public void TogglePhone()
 		{
 			if (_phoneOverlay == null) return;
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
@@ -610,13 +680,60 @@ namespace IsometricMobile.Kitchen
 			return null;
 		}
 
+		private int GetCurrentMoney()
+		{
+			if (_queue != null) return _queue.Money;
+			if (GameSessionManager.Instance != null) return GameSessionManager.Instance.Money;
+			return 0;
+		}
+
+		private RecipeDefinition[] GetAllRecipes()
+		{
+			if (_menu != null && _menu.AllRecipes != null && _menu.AllRecipes.Length > 0)
+			{
+				return _menu.AllRecipes;
+			}
+			if (_queue != null && _queue.MenuRecipes != null && _queue.MenuRecipes.Length > 0)
+			{
+				return _queue.MenuRecipes;
+			}
+			if (fallbackRecipes != null && fallbackRecipes.Length > 0)
+			{
+				return fallbackRecipes;
+			}
+			return Resources.FindObjectsOfTypeAll<RecipeDefinition>();
+		}
+
+		private bool IsRecipeUnlockedSafe(RecipeDefinition recipe)
+		{
+			if (recipe == null) return false;
+			if (_menu != null) return _menu.IsUnlocked(recipe);
+
+			int stoveLv = GameSessionManager.Instance != null ? Mathf.Max(1, GameSessionManager.Instance.CurrentData.stoveLevel) : 1;
+			int skillLv = CookingQualitySystem.Instance != null
+				? CookingQualitySystem.Instance.SkillLevel
+				: (GameSessionManager.Instance != null ? Mathf.Max(1, GameSessionManager.Instance.CurrentData.cookingSkillLevel) : 1);
+			MenuProgressionManager.GetUnlockRequirement(recipe, out int reqStove, out int reqSkill);
+			return stoveLv >= reqStove && skillLv >= reqSkill;
+		}
+
+		private bool IsRecipeSellingSafe(RecipeDefinition recipe)
+		{
+			if (recipe == null) return false;
+			if (_menu != null) return _menu.IsSellingEnabled(recipe);
+			if (GameSessionManager.Instance == null || string.IsNullOrEmpty(recipe.RecipeId)) return true;
+			var disabled = GameSessionManager.Instance.CurrentData.disabledRecipeIds;
+			return disabled == null || !disabled.Contains(recipe.RecipeId);
+		}
+
 		private void Refresh()
 		{
 			ResolveDependencies();
+			RefreshKiosOnlyButtonStates();
 
-			if (_moneyText != null && _queue != null)
+			if (_moneyText != null)
 			{
-				_moneyText.text = $"Kas: Rp {_queue.Money:N0}";
+				_moneyText.text = $"Kas: Rp {GetCurrentMoney():N0}";
 			}
 
 			if (_menu != null)
@@ -652,6 +769,10 @@ namespace IsometricMobile.Kitchen
 						pantry.IsMaxLevel, pantry.NextUpgradeCost);
 				}
 
+				RefreshStockText();
+			}
+			else if (!_isManualCanvas)
+			{
 				RefreshStockText();
 			}
 
@@ -690,10 +811,18 @@ namespace IsometricMobile.Kitchen
 
 			if (priceListContainer == null || priceRowTemplate == null) return;
 
-			RecipeDefinition[] recipes = _menu != null
-				? _menu.GetUnlockedRecipes()
-				: (_queue != null ? _queue.MenuRecipes : null);
-			if (recipes == null) return;
+			RecipeDefinition[] allRecipes = GetAllRecipes();
+			if (allRecipes == null) return;
+
+			var unlockedList = new List<RecipeDefinition>(allRecipes.Length);
+			for (int i = 0; i < allRecipes.Length; i++)
+			{
+				if (allRecipes[i] != null && IsRecipeUnlockedSafe(allRecipes[i]))
+				{
+					unlockedList.Add(allRecipes[i]);
+				}
+			}
+			RecipeDefinition[] recipes = unlockedList.ToArray();
 
 			for (int i = 0; i < recipes.Length; i++)
 			{
@@ -746,20 +875,36 @@ namespace IsometricMobile.Kitchen
 
 		private void AdjustPrice(RecipeDefinition recipe, int delta)
 		{
+			if (recipe == null) return;
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
 			var qSys = CookingQualitySystem.Instance;
-			if (qSys == null || recipe == null) return;
-			int cur = qSys.GetMenuPrice(recipe.RecipeId, recipe.SellPrice);
-			qSys.SetMenuPrice(recipe.RecipeId, cur + delta);
+			if (qSys != null)
+			{
+				int cur = qSys.GetMenuPrice(recipe.RecipeId, recipe.SellPrice);
+				qSys.SetMenuPrice(recipe.RecipeId, cur + delta);
+			}
+			else if (GameSessionManager.Instance != null)
+			{
+				var prices = GameSessionManager.Instance.CurrentData.menuPrices;
+				int idx = prices.FindIndex(p => p != null && p.recipeId == recipe.RecipeId);
+				int cur = idx >= 0 ? prices[idx].price : recipe.SellPrice;
+				int next = Mathf.Max(500, cur + delta);
+				if (idx >= 0) prices[idx].price = next;
+				else prices.Add(new MenuPriceSaveData(recipe.RecipeId, next));
+				GameSessionManager.Instance.SaveNow();
+			}
 			RefreshPriceRows();
 		}
 
 		private void RefreshStatText()
 		{
-			string ratingStr = _rating != null ? $"{_rating.Rating:F1} / 10" : "-";
+			GameSessionManager session = GameSessionManager.Instance;
+			float ratingVal = _rating != null ? _rating.Rating : (session != null ? session.CurrentData.rating : 0f);
+			string ratingStr = ratingVal > 0f ? $"{ratingVal:F1} / 10" : "-";
 			int served = _queue != null ? _queue.ServedCount : 0;
 			int lost = _queue != null ? _queue.LostCount : 0;
-			int money = _queue != null ? _queue.Money : 0;
-			int day = _dayManager != null ? _dayManager.DayNumber : 1;
+			int money = GetCurrentMoney();
+			int day = _dayManager != null ? _dayManager.DayNumber : (session != null ? session.DayNumber : 1);
 
 			if (statDayValueText != null) statDayValueText.text = $"Hari ke-{day}";
 			if (statRatingValueText != null) statRatingValueText.text = ratingStr;
@@ -790,20 +935,52 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
-			bool affordable = _queue == null || _queue.Money >= cost;
+			bool affordable = GetCurrentMoney() >= cost;
 			row.Button.interactable = affordable;
 			row.ButtonLabel.text = $"UPGRADE\nRp {cost:N0}";
 		}
 
 		private void RefreshStockText()
 		{
-			if (_stokSummaryText == null || _stock == null) return;
+			if (_stokSummaryText == null) return;
 
-			StringBuilder sb = new StringBuilder();
-			AppendContainerStock(sb, "chiller", "STOK CHILLER");
-			sb.AppendLine();
-			AppendContainerStock(sb, "pantry", "STOK PANTRY");
-			_stokSummaryText.text = sb.ToString();
+			if (_stock != null)
+			{
+				StringBuilder sb = new StringBuilder();
+				AppendContainerStock(sb, "chiller", "STOK CHILLER");
+				sb.AppendLine();
+				AppendContainerStock(sb, "pantry", "STOK PANTRY");
+				_stokSummaryText.text = sb.ToString();
+				return;
+			}
+
+			GameSessionManager session = GameSessionManager.Instance;
+			if (session == null) return;
+			StringBuilder offlineSb = new StringBuilder();
+			AppendSaveStockSummary(offlineSb, "STOK CHILLER", session.CurrentData.chillerStock);
+			offlineSb.AppendLine();
+			AppendSaveStockSummary(offlineSb, "STOK PANTRY", session.CurrentData.pantryStock);
+			offlineSb.AppendLine();
+			AppendSaveStockSummary(offlineSb, "TAS BELANJA", session.CurrentData.shoppingBag);
+			_stokSummaryText.text = offlineSb.ToString();
+		}
+
+		private static void AppendSaveStockSummary(StringBuilder sb, string title, List<StockItemData> list)
+		{
+			sb.AppendLine($"=== {title} ===");
+			bool any = false;
+			if (list != null)
+			{
+				for (int i = 0; i < list.Count; i++)
+				{
+					if (list[i] != null && list[i].quantity > 0)
+					{
+						sb.AppendLine($"  • {list[i].ingredientId} : {list[i].quantity}");
+						any = true;
+					}
+				}
+			}
+			if (!any) sb.AppendLine("  (Kosong)");
 		}
 
 		private void AppendContainerStock(StringBuilder sb, string containerId, string title)
@@ -831,12 +1008,27 @@ namespace IsometricMobile.Kitchen
 		private void RefreshStockRows()
 		{
 			ResolveDependencies();
-			if (_stock == null || stokListContainer == null || stokRowTemplate == null) return;
+			if (stokListContainer == null || stokRowTemplate == null) return;
 
-			int chUsed = _stock.GetUsedSlots("chiller");
-			int chCap = Mathf.Max(1, _stock.GetCapacity("chiller"));
-			int paUsed = _stock.GetUsedSlots("pantry");
-			int paCap = Mathf.Max(1, _stock.GetCapacity("pantry"));
+			GameSessionManager session = GameSessionManager.Instance;
+			if (_stock == null && session == null) return;
+
+			int chUsed, chCap, paUsed, paCap;
+			if (_stock != null)
+			{
+				chUsed = _stock.GetUsedSlots("chiller");
+				chCap = Mathf.Max(1, _stock.GetCapacity("chiller"));
+				paUsed = _stock.GetUsedSlots("pantry");
+				paCap = Mathf.Max(1, _stock.GetCapacity("pantry"));
+			}
+			else
+			{
+				var data = session.CurrentData;
+				chUsed = CountPositiveSlots(data.chillerStock);
+				chCap = Mathf.Max(1, 4 + (Mathf.Max(1, data.chillerLevel) - 1) * 2);
+				paUsed = CountPositiveSlots(data.pantryStock);
+				paCap = Mathf.Max(1, 4 + (Mathf.Max(1, data.pantryLevel) - 1) * 2);
+			}
 
 			if (stokChillerCapValueText != null) stokChillerCapValueText.text = $"{chUsed}/{chCap}";
 			if (stokChillerCapFillImage != null) stokChillerCapFillImage.fillAmount = Mathf.Clamp01((float)chUsed / chCap);
@@ -854,13 +1046,32 @@ namespace IsometricMobile.Kitchen
 			_stockRows.Clear();
 
 			bool hasItems = false;
-			if (_activeStockFilter == "all" || _activeStockFilter == "chiller")
+			if (_stock != null)
 			{
-				hasItems |= AppendFilterRows("chiller", "CHILLER", new Color32(90, 163, 158, 255));
+				if (_activeStockFilter == "all" || _activeStockFilter == "chiller")
+				{
+					hasItems |= AppendFilterRows("chiller", "CHILLER", new Color32(90, 163, 158, 255));
+				}
+				if (_activeStockFilter == "all" || _activeStockFilter == "pantry")
+				{
+					hasItems |= AppendFilterRows("pantry", "PANTRY", new Color32(182, 123, 72, 255));
+				}
 			}
-			if (_activeStockFilter == "all" || _activeStockFilter == "pantry")
+			else if (session != null)
 			{
-				hasItems |= AppendFilterRows("pantry", "PANTRY", new Color32(182, 123, 72, 255));
+				var data = session.CurrentData;
+				if (_activeStockFilter == "all" || _activeStockFilter == "chiller")
+				{
+					hasItems |= AppendClassifiedSaveStockRows("chiller", data.chillerStock, data.pantryStock, "CHILLER", new Color32(90, 163, 158, 255));
+				}
+				if (_activeStockFilter == "all" || _activeStockFilter == "pantry")
+				{
+					hasItems |= AppendClassifiedSaveStockRows("pantry", data.pantryStock, data.chillerStock, "PANTRY", new Color32(182, 123, 72, 255));
+				}
+				if (_activeStockFilter == "all")
+				{
+					hasItems |= AppendSaveStockRows("bag", data.shoppingBag, "TAS BELANJA", new Color32(194, 122, 18, 255));
+				}
 			}
 
 			if (stokEmptyText != null)
@@ -880,6 +1091,82 @@ namespace IsometricMobile.Kitchen
 			}
 		}
 
+		private static int CountPositiveSlots(List<StockItemData> items)
+		{
+			if (items == null) return 0;
+			int count = 0;
+			for (int i = 0; i < items.Count; i++)
+			{
+				if (items[i] != null && items[i].quantity > 0) count++;
+			}
+			return count;
+		}
+
+		private bool AppendClassifiedSaveStockRows(
+			string targetContainerId,
+			List<StockItemData> primaryList,
+			List<StockItemData> otherList,
+			string locTag,
+			Color locColor)
+		{
+			var totals = new Dictionary<string, int>();
+
+			void Accumulate(List<StockItemData> list)
+			{
+				if (list == null) return;
+				for (int i = 0; i < list.Count; i++)
+				{
+					StockItemData entry = list[i];
+					if (entry == null || entry.quantity <= 0 || string.IsNullOrEmpty(entry.ingredientId)) continue;
+					IngredientDefinition def = ResolveIngredient(entry.ingredientId);
+					if (def != null && !string.Equals(def.PreferredContainerId, targetContainerId, StringComparison.OrdinalIgnoreCase))
+					{
+						continue;
+					}
+					if (def == null && list != primaryList)
+					{
+						continue;
+					}
+					totals.TryGetValue(entry.ingredientId, out int cur);
+					totals[entry.ingredientId] = cur + entry.quantity;
+				}
+			}
+
+			Accumulate(primaryList);
+			Accumulate(otherList);
+
+			bool added = false;
+			foreach (var kv in totals)
+			{
+				if (kv.Value <= 0) continue;
+				added = true;
+				BuildSingleStockRow(targetContainerId, kv.Key, kv.Value, locTag, locColor, hasStarCounts: false);
+			}
+			return added;
+		}
+
+		private bool AppendSaveStockRows(string sourceKey, List<StockItemData> items, string locTag, Color locColor)
+		{
+			if (items == null) return false;
+			bool added = false;
+			for (int i = 0; i < items.Count; i++)
+			{
+				StockItemData entry = items[i];
+				if (entry == null || entry.quantity <= 0 || string.IsNullOrEmpty(entry.ingredientId)) continue;
+				if (sourceKey == "chiller" || sourceKey == "pantry")
+				{
+					IngredientDefinition def = ResolveIngredient(entry.ingredientId);
+					if (def != null && !string.Equals(def.PreferredContainerId, sourceKey, StringComparison.OrdinalIgnoreCase))
+					{
+						continue;
+					}
+				}
+				added = true;
+				BuildSingleStockRow(sourceKey, entry.ingredientId, entry.quantity, locTag, locColor, hasStarCounts: false);
+			}
+			return added;
+		}
+
 		private bool AppendFilterRows(string containerId, string locTag, Color locColor)
 		{
 			var map = _stock.GetRawStockMap(containerId);
@@ -889,63 +1176,79 @@ namespace IsometricMobile.Kitchen
 			foreach (KeyValuePair<string, int> kv in map)
 			{
 				if (kv.Value <= 0) continue;
-				added = true;
-
 				IngredientDefinition def = ResolveIngredient(kv.Key);
-				string displayName = def != null ? def.DisplayName : kv.Key;
-				Sprite iconSpr = def != null ? def.Icon : null;
-				Color fallbackCol = def != null ? def.VisualColor : new Color32(214, 165, 110, 255);
-
-				GameObject row = Instantiate(stokRowTemplate, stokListContainer);
-				row.name = $"StockRow_{containerId}_{kv.Key}";
-				row.SetActive(true);
-				_stockRows.Add(row);
-
-				Image iconImg = row.transform.Find("IconFrame/Icon")?.GetComponent<Image>();
-				if (iconImg != null)
+				if (def != null && !string.Equals(def.PreferredContainerId, containerId, StringComparison.OrdinalIgnoreCase))
 				{
-					iconImg.sprite = iconSpr != null ? iconSpr : RuntimeUiFactory.WhiteSprite;
-					iconImg.color = iconSpr != null ? Color.white : fallbackCol;
-					iconImg.preserveAspect = iconSpr != null;
+					continue;
 				}
-
-				Text nameTxt = row.transform.Find("NameText")?.GetComponent<Text>();
-				if (nameTxt != null) nameTxt.text = displayName;
-
-				Image locBg = row.transform.Find("LocBadge")?.GetComponent<Image>();
-				if (locBg != null) locBg.color = locColor;
-				Text locTxt = row.transform.Find("LocBadge/LocText")?.GetComponent<Text>();
-				if (locTxt != null) locTxt.text = locTag;
-
-				_stock.GetStarCounts(containerId, kv.Key, kv.Value, out int g1, out int g2, out int g3);
-				string gradeLabel = FormatGradeSummary(g1, g2, g3, out Color gradeCol);
-				Text gradeTxt = row.transform.Find("GradeText")?.GetComponent<Text>();
-				if (gradeTxt != null)
-				{
-					gradeTxt.text = gradeLabel;
-					gradeTxt.color = gradeCol;
-				}
-
-				string unit = kv.Key.Contains("beras") ? "kg" : "pcs";
-				Text qtyTxt = row.transform.Find("QtyBadge/QtyText")?.GetComponent<Text>();
-				if (qtyTxt != null)
-				{
-					qtyTxt.text = $"{kv.Value} {unit}";
-					qtyTxt.color = kv.Value <= 2
-						? new Color32(201, 74, 56, 255)
-						: new Color32(79, 138, 91, 255);
-				}
-
-				Image qtyBg = row.transform.Find("QtyBadge")?.GetComponent<Image>();
-				if (qtyBg != null)
-				{
-					qtyBg.color = kv.Value <= 2
-						? new Color32(253, 233, 230, 255)
-						: new Color32(250, 240, 220, 255);
-				}
+				added = true;
+				BuildSingleStockRow(containerId, kv.Key, kv.Value, locTag, locColor, hasStarCounts: true);
 			}
 
 			return added;
+		}
+
+		private void BuildSingleStockRow(string containerId, string ingredientId, int quantity, string locTag, Color locColor, bool hasStarCounts)
+		{
+			IngredientDefinition def = ResolveIngredient(ingredientId);
+			string displayName = def != null ? def.DisplayName : ingredientId;
+			Sprite iconSpr = def != null ? def.Icon : null;
+			Color fallbackCol = def != null ? def.VisualColor : new Color32(214, 165, 110, 255);
+
+			GameObject row = Instantiate(stokRowTemplate, stokListContainer);
+			row.name = $"StockRow_{containerId}_{ingredientId}";
+			row.SetActive(true);
+			_stockRows.Add(row);
+
+			Image iconImg = row.transform.Find("IconFrame/Icon")?.GetComponent<Image>();
+			if (iconImg != null)
+			{
+				iconImg.sprite = iconSpr != null ? iconSpr : RuntimeUiFactory.WhiteSprite;
+				iconImg.color = iconSpr != null ? Color.white : fallbackCol;
+				iconImg.preserveAspect = iconSpr != null;
+			}
+
+			Text nameTxt = row.transform.Find("NameText")?.GetComponent<Text>();
+			if (nameTxt != null) nameTxt.text = displayName;
+
+			Image locBg = row.transform.Find("LocBadge")?.GetComponent<Image>();
+			if (locBg != null) locBg.color = locColor;
+			Text locTxt = row.transform.Find("LocBadge/LocText")?.GetComponent<Text>();
+			if (locTxt != null) locTxt.text = locTag;
+
+			Text gradeTxt = row.transform.Find("GradeText")?.GetComponent<Text>();
+			if (gradeTxt != null)
+			{
+				if (hasStarCounts && _stock != null)
+				{
+					_stock.GetStarCounts(containerId, ingredientId, quantity, out int g1, out int g2, out int g3);
+					gradeTxt.text = FormatGradeSummary(g1, g2, g3, out Color gradeCol);
+					gradeTxt.color = gradeCol;
+				}
+				else
+				{
+					gradeTxt.text = containerId == "bag" ? "Di Tas Belanja" : "Tersimpan";
+					gradeTxt.color = new Color32(117, 79, 52, 255);
+				}
+			}
+
+			string unit = ingredientId.Contains("beras") ? "kg" : "pcs";
+			Text qtyTxt = row.transform.Find("QtyBadge/QtyText")?.GetComponent<Text>();
+			if (qtyTxt != null)
+			{
+				qtyTxt.text = $"{quantity} {unit}";
+				qtyTxt.color = quantity <= 2
+					? new Color32(201, 74, 56, 255)
+					: new Color32(79, 138, 91, 255);
+			}
+
+			Image qtyBg = row.transform.Find("QtyBadge")?.GetComponent<Image>();
+			if (qtyBg != null)
+			{
+				qtyBg.color = quantity <= 2
+					? new Color32(253, 233, 230, 255)
+					: new Color32(250, 240, 220, 255);
+			}
 		}
 
 		private static void UpdateFilterChip(Button btn, Text lbl, bool active)
@@ -997,6 +1300,16 @@ namespace IsometricMobile.Kitchen
 			if (_ingredientCache == null)
 			{
 				_ingredientCache = new Dictionary<string, IngredientDefinition>();
+				if (fallbackIngredients != null)
+				{
+					for (int i = 0; i < fallbackIngredients.Length; i++)
+					{
+						if (fallbackIngredients[i] != null && !string.IsNullOrEmpty(fallbackIngredients[i].IngredientId))
+						{
+							_ingredientCache[fallbackIngredients[i].IngredientId] = fallbackIngredients[i];
+						}
+					}
+				}
 				IngredientDefinition[] all = Resources.FindObjectsOfTypeAll<IngredientDefinition>();
 				for (int i = 0; i < all.Length; i++)
 				{
@@ -1048,23 +1361,74 @@ namespace IsometricMobile.Kitchen
 
 		private void HandleToggleSelectedRecipeSell()
 		{
-			if (_selectedRecipe == null || _menu == null) return;
-			bool next = !_menu.IsSellingEnabled(_selectedRecipe);
-			if (!_menu.TrySetSellingEnabled(_selectedRecipe, next, out string err))
+			if (_selectedRecipe == null) return;
+
+			if (_menu != null)
 			{
-				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
-				if (resepDetailNoticeText != null)
+				bool next = !_menu.IsSellingEnabled(_selectedRecipe);
+				if (!_menu.TrySetSellingEnabled(_selectedRecipe, next, out string err))
 				{
-					resepDetailNoticeText.text = err;
-					resepDetailNoticeText.color = new Color32(201, 74, 56, 255);
-					resepDetailNoticeText.gameObject.SetActive(true);
+					ShowResepToggleError(err);
+					return;
 				}
+			}
+			else if (GameSessionManager.Instance != null)
+			{
+				if (!IsRecipeUnlockedSafe(_selectedRecipe))
+				{
+					ShowResepToggleError("Resep ini masih terkunci.");
+					return;
+				}
+
+				var disabled = GameSessionManager.Instance.CurrentData.disabledRecipeIds;
+				bool next = disabled.Contains(_selectedRecipe.RecipeId);
+				if (!next)
+				{
+					// Hitung jumlah resep terbuka yang masih aktif dijual
+					int activeUnlocked = 0;
+					RecipeDefinition[] all = GetAllRecipes();
+					for (int i = 0; i < all.Length; i++)
+					{
+						if (all[i] != null && IsRecipeUnlockedSafe(all[i]) && !disabled.Contains(all[i].RecipeId))
+						{
+							activeUnlocked++;
+						}
+					}
+					if (activeUnlocked <= 1)
+					{
+						ShowResepToggleError("Minimal 1 menu terbuka harus tetap aktif dijual.");
+						return;
+					}
+					if (!disabled.Contains(_selectedRecipe.RecipeId))
+					{
+						disabled.Add(_selectedRecipe.RecipeId);
+					}
+				}
+				else
+				{
+					disabled.Remove(_selectedRecipe.RecipeId);
+				}
+				GameSessionManager.Instance.SaveNow();
+			}
+			else
+			{
 				return;
 			}
 
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
 			ResetDetailNoticeToRule();
 			RefreshResepPage();
+		}
+
+		private void ShowResepToggleError(string err)
+		{
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+			if (resepDetailNoticeText != null)
+			{
+				resepDetailNoticeText.text = err;
+				resepDetailNoticeText.color = new Color32(201, 74, 56, 255);
+				resepDetailNoticeText.gameObject.SetActive(true);
+			}
 		}
 
 		private void RefreshResepPage()
@@ -1094,9 +1458,7 @@ namespace IsometricMobile.Kitchen
 			}
 			_resepRows.Clear();
 
-			RecipeDefinition[] all = _menu != null && _menu.AllRecipes != null && _menu.AllRecipes.Length > 0
-				? _menu.AllRecipes
-				: (_queue != null ? _queue.MenuRecipes : null);
+			RecipeDefinition[] all = GetAllRecipes();
 			if (all == null) return;
 
 			List<RecipeDefinition> sorted = new List<RecipeDefinition>(all.Length);
@@ -1105,7 +1467,7 @@ namespace IsometricMobile.Kitchen
 			{
 				if (all[i] == null) continue;
 				sorted.Add(all[i]);
-				if (_menu == null || _menu.IsUnlocked(all[i])) unlockedTotal++;
+				if (IsRecipeUnlockedSafe(all[i])) unlockedTotal++;
 			}
 
 			if (resepUnlockedCountText != null)
@@ -1134,8 +1496,8 @@ namespace IsometricMobile.Kitchen
 			for (int i = 0; i < sorted.Count; i++)
 			{
 				RecipeDefinition recipe = sorted[i];
-				bool unlocked = _menu == null || _menu.IsUnlocked(recipe);
-				bool selling = unlocked && (_menu == null || _menu.IsSellingEnabled(recipe));
+				bool unlocked = IsRecipeUnlockedSafe(recipe);
+				bool selling = unlocked && IsRecipeSellingSafe(recipe);
 
 				if (unlocked && !addedUnlockedHeader)
 				{
@@ -1228,9 +1590,9 @@ namespace IsometricMobile.Kitchen
 
 		private int GetRecipeSortTier(RecipeDefinition recipe)
 		{
-			if (_menu == null || _menu.IsUnlocked(recipe))
+			if (IsRecipeUnlockedSafe(recipe))
 			{
-				return (_menu == null || _menu.IsSellingEnabled(recipe)) ? 0 : 1;
+				return IsRecipeSellingSafe(recipe) ? 0 : 1;
 			}
 			return 2;
 		}
@@ -1249,8 +1611,8 @@ namespace IsometricMobile.Kitchen
 		private void RefreshResepDetail()
 		{
 			if (_selectedRecipe == null) return;
-			bool unlocked = _menu == null || _menu.IsUnlocked(_selectedRecipe);
-			bool selling = unlocked && (_menu == null || _menu.IsSellingEnabled(_selectedRecipe));
+			bool unlocked = IsRecipeUnlockedSafe(_selectedRecipe);
+			bool selling = unlocked && IsRecipeSellingSafe(_selectedRecipe);
 
 			if (resepDetailIcon != null)
 			{

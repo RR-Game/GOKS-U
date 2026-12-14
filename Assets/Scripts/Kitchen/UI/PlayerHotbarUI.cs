@@ -25,27 +25,77 @@ namespace IsometricMobile.Kitchen
 
         private void Start()
         {
-            if (slotIcon != null && _slotIcon == null)
+            AutoResolveVisualReferences();
+
+            if (_eatButton != null)
             {
-                _slotIcon = slotIcon;
-                _itemName = itemName;
-                _itemSubText = itemSubText;
-                _eatButton = eatButton;
-                _interactor = FindAnyObjectByType<PlayerCarryInteractor>();
-                _vitals = FindAnyObjectByType<PlayerVitals>();
+                _eatButton.onClick.RemoveListener(HandleEatClicked);
+                _eatButton.onClick.AddListener(HandleEatClicked);
+            }
 
-                if (_eatButton != null)
-                {
-                    _eatButton.onClick.RemoveAllListeners();
-                    _eatButton.onClick.AddListener(HandleEatClicked);
-                }
-
-                if (_interactor != null)
-                {
-                    _interactor.OnInteractionStateChanged += Refresh;
-                }
-
+            PlayerCarryInteractor foundInteractor = _interactor != null ? _interactor : FindAnyObjectByType<PlayerCarryInteractor>();
+            PlayerVitals foundVitals = _vitals != null ? _vitals : FindAnyObjectByType<PlayerVitals>();
+            if (foundInteractor != null || foundVitals != null)
+            {
+                RebindPlayer(foundInteractor, foundVitals);
+            }
+            else
+            {
                 Refresh();
+            }
+        }
+
+        public void RebindPlayer(PlayerCarryInteractor interactor, PlayerVitals vitals)
+        {
+            if (_interactor != null)
+            {
+                _interactor.OnInteractionStateChanged -= Refresh;
+            }
+
+            _interactor = interactor;
+            _vitals = vitals != null ? vitals : (_interactor != null ? _interactor.GetComponent<PlayerVitals>() : null);
+
+            if (_interactor != null)
+            {
+                _interactor.OnInteractionStateChanged += Refresh;
+            }
+
+            AutoResolveVisualReferences();
+            Refresh();
+        }
+
+        private void AutoResolveVisualReferences()
+        {
+            if (_slotIcon == null)
+            {
+                _slotIcon = slotIcon != null
+                    ? slotIcon
+                    : transform.Find("SlotFrame/SlotIcon")?.GetComponent<Image>()
+                        ?? transform.Find("Slot/ItemIcon")?.GetComponent<Image>();
+            }
+            if (_itemName == null)
+            {
+                _itemName = itemName != null
+                    ? itemName
+                    : transform.Find("ItemName")?.GetComponent<Text>();
+            }
+            if (_itemSubText == null)
+            {
+                _itemSubText = itemSubText != null
+                    ? itemSubText
+                    : transform.Find("ItemSubText")?.GetComponent<Text>();
+            }
+            if (_eatButton == null)
+            {
+                _eatButton = eatButton != null
+                    ? eatButton
+                    : transform.Find("EatButton")?.GetComponent<Button>();
+            }
+
+            if (_eatButton != null)
+            {
+                _eatButton.onClick.RemoveListener(HandleEatClicked);
+                _eatButton.onClick.AddListener(HandleEatClicked);
             }
         }
 
@@ -136,6 +186,16 @@ namespace IsometricMobile.Kitchen
 
         private void Update()
         {
+            if (_interactor == null || _vitals == null)
+            {
+                PlayerCarryInteractor foundInteractor = _interactor != null ? _interactor : FindAnyObjectByType<PlayerCarryInteractor>();
+                PlayerVitals foundVitals = _vitals != null ? _vitals : FindAnyObjectByType<PlayerVitals>();
+                if (foundInteractor != _interactor || foundVitals != _vitals)
+                {
+                    RebindPlayer(foundInteractor, foundVitals);
+                }
+            }
+
             _refreshTimer -= Time.deltaTime;
             if (_refreshTimer <= 0f)
             {
@@ -160,6 +220,21 @@ namespace IsometricMobile.Kitchen
 
         private void Refresh()
         {
+            AutoResolveVisualReferences();
+
+            if (_interactor == null || _vitals == null)
+            {
+                PlayerCarryInteractor foundInteractor = _interactor != null ? _interactor : FindAnyObjectByType<PlayerCarryInteractor>();
+                PlayerVitals foundVitals = _vitals != null ? _vitals : FindAnyObjectByType<PlayerVitals>();
+                if (foundInteractor != _interactor)
+                {
+                    if (_interactor != null) _interactor.OnInteractionStateChanged -= Refresh;
+                    _interactor = foundInteractor;
+                    if (_interactor != null) _interactor.OnInteractionStateChanged += Refresh;
+                }
+                if (foundVitals != null) _vitals = foundVitals;
+            }
+
             if (_interactor == null || _slotIcon == null || _itemName == null)
             {
                 return;

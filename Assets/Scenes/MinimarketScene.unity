@@ -483,6 +483,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8335fde75adeec4b9fbdd5bb3bddcdf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TownHudBootstrap
+  smartphoneOverlayPrefab: {fileID: 1510975874653981489, guid: cbfe5e535c6af3943857853100b339e3, type: 3}
 --- !u!21 &273943357
 Material:
   serializedVersion: 8
@@ -1931,6 +1932,13 @@ MonoBehaviour:
 
     KE JALAN'
   blockWhenStoreIsOpen: 0
+  placeDisplayName: Kota
+  shopCatalog: {fileID: 0}
+  useCustomHours: 0
+  openHour: 6
+  closeHour: 21
+  is24Hours: 1
+  showInteractPopup: 1
   highlightVisual: {fileID: 0}
 --- !u!23 &2070425637
 MeshRenderer:

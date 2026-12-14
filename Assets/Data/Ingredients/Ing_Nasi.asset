@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.IngredientDefinition
   ingredientId: nasi_raw
   displayName: Nasi
+  storageType: 0
   visualColor: {r: 0.96, g: 0.92, b: 0.72, a: 1}
   maxFreshness: 100
   baseDecayPerSecond: 0.25

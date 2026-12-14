@@ -583,6 +583,8 @@ MonoBehaviour:
   resepSellToggleButton: {fileID: 1750899890}
   resepSellToggleLabel: {fileID: 988248808}
   resepDetailNoticeText: {fileID: 2107706971}
+  fallbackRecipes: []
+  fallbackIngredients: []
 --- !u!1 &23182327
 GameObject:
   m_ObjectHideFlags: 0
@@ -20629,8 +20631,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.SceneTransitionStation
   targetSceneName: TownStreetScene
   targetSpawnPointId: FromKios
-  actionLabel: KE KOTA
+  actionLabel: KOTA
   blockWhenStoreIsOpen: 1
+  placeDisplayName: 
+  shopCatalog: {fileID: 0}
+  useCustomHours: 0
+  openHour: 6
+  closeHour: 21
+  is24Hours: 1
+  showInteractPopup: 1
   highlightVisual: {fileID: 0}
 --- !u!23 &1444857897
 MeshRenderer:
@@ -29590,6 +29599,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.PantryStorageStation
   ingredients:
   - {fileID: 11400000, guid: b8f3c55059ad3824294b629c78592b7f, type: 2}
+  - {fileID: 11400000, guid: da9c403bfe973534082d4f5e2faec884, type: 2}
   - {fileID: 11400000, guid: 31e0d88143e99cd4d9da3ac813a8f387, type: 2}
   highlightVisual: {fileID: 1990195513}
   popup: {fileID: 1016936193}
@@ -31725,14 +31735,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.ChillerStorageStation
   ingredients:
-  - {fileID: 11400000, guid: b252b8c6b71878b49a5fea62d6f9a110, type: 2}
   - {fileID: 11400000, guid: 40552eafaf130c342ad19b6d618fabdf, type: 2}
   - {fileID: 11400000, guid: 8b996d6a5ed80ca4e97032a0caa1413b, type: 2}
-  - {fileID: 11400000, guid: da9c403bfe973534082d4f5e2faec884, type: 2}
+  - {fileID: 11400000, guid: 9ff7ea1d843a3b54ba8986eeea7cb0cf, type: 2}
   - {fileID: 11400000, guid: e89b8a62a4f308e44bd3418045f7c2d8, type: 2}
   - {fileID: 11400000, guid: dfa6359df8d4cd04089899733770a9fc, type: 2}
+  - {fileID: 11400000, guid: b252b8c6b71878b49a5fea62d6f9a110, type: 2}
   - {fileID: 11400000, guid: 00db4eb270e648e439be5222d9512772, type: 2}
-  - {fileID: 11400000, guid: 9ff7ea1d843a3b54ba8986eeea7cb0cf, type: 2}
   highlightVisual: {fileID: 2122043826}
   popup: {fileID: 1016936193}
   stockManager: {fileID: 828335413}

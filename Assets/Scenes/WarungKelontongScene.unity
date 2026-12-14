@@ -1140,7 +1140,7 @@ MonoBehaviour:
   closeButton: {fileID: 1584567936}
   dayManager: {fileID: 0}
   font: {fileID: 0}
-  rowSprite: {fileID: 0}
+  rowSprite: {fileID: 21300000, guid: 52c7e3e23f475c54196c2bbca15cdde7, type: 3}
   rowHeight: 74
   rowSpacing: 6
 --- !u!114 &1169125122
@@ -1418,6 +1418,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8335fde75adeec4b9fbdd5bb3bddcdf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TownHudBootstrap
+  smartphoneOverlayPrefab: {fileID: 1510975874653981489, guid: cbfe5e535c6af3943857853100b339e3, type: 3}
 --- !u!1 &1584567934
 GameObject:
   m_ObjectHideFlags: 0
@@ -1818,6 +1819,13 @@ MonoBehaviour:
 
     KE JALAN'
   blockWhenStoreIsOpen: 0
+  placeDisplayName: Kota
+  shopCatalog: {fileID: 0}
+  useCustomHours: 0
+  openHour: 6
+  closeHour: 21
+  is24Hours: 1
+  showInteractPopup: 1
   highlightVisual: {fileID: 0}
 --- !u!23 &1840461476
 MeshRenderer:

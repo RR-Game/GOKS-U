@@ -4212,6 +4212,32 @@ MonoBehaviour:
   resepSellToggleButton: {fileID: 5819923197927543412}
   resepSellToggleLabel: {fileID: 4498323797208603123}
   resepDetailNoticeText: {fileID: 8784146587960895080}
+  fallbackRecipes:
+  - {fileID: 11400000, guid: d66bbc8671ca1464ebc923ae9af59516, type: 2}
+  - {fileID: 11400000, guid: 2a6c1cf0c3207cd4c8ed00d1a60df76f, type: 2}
+  - {fileID: 11400000, guid: 3efe412beb4b1374e91715847973fb86, type: 2}
+  - {fileID: 11400000, guid: eb4ffec571e4b2f4094c46faed5c9385, type: 2}
+  - {fileID: 11400000, guid: 5395abdc942d1d14fbe940344988d0f6, type: 2}
+  - {fileID: 11400000, guid: 2cb7bc8f381c1ce43a31ae2b1f14c720, type: 2}
+  - {fileID: 11400000, guid: 932b32dbc7a8ddc40992b36ae2ef3e73, type: 2}
+  - {fileID: 11400000, guid: 29675a4b94a8ae443a0d943f0a1534a7, type: 2}
+  - {fileID: 11400000, guid: 31ced991db0e1e049af8c04068e6d9f6, type: 2}
+  - {fileID: 11400000, guid: 0c4f07c39a6dfcc45b2dae81d4b99e81, type: 2}
+  - {fileID: 11400000, guid: 64df840046ab24545a9ca8d02d2c2c14, type: 2}
+  - {fileID: 11400000, guid: aeacdd7c58a1c0b42bda1e9abb3812ad, type: 2}
+  - {fileID: 11400000, guid: 14873ec4d14286f4a832928f7ca4d856, type: 2}
+  - {fileID: 11400000, guid: a133bf3029c38294ab2f5399b66f7b1a, type: 2}
+  fallbackIngredients:
+  - {fileID: 11400000, guid: 40552eafaf130c342ad19b6d618fabdf, type: 2}
+  - {fileID: 11400000, guid: 8b996d6a5ed80ca4e97032a0caa1413b, type: 2}
+  - {fileID: 11400000, guid: b8f3c55059ad3824294b629c78592b7f, type: 2}
+  - {fileID: 11400000, guid: da9c403bfe973534082d4f5e2faec884, type: 2}
+  - {fileID: 11400000, guid: 31e0d88143e99cd4d9da3ac813a8f387, type: 2}
+  - {fileID: 11400000, guid: 9ff7ea1d843a3b54ba8986eeea7cb0cf, type: 2}
+  - {fileID: 11400000, guid: e89b8a62a4f308e44bd3418045f7c2d8, type: 2}
+  - {fileID: 11400000, guid: dfa6359df8d4cd04089899733770a9fc, type: 2}
+  - {fileID: 11400000, guid: b252b8c6b71878b49a5fea62d6f9a110, type: 2}
+  - {fileID: 11400000, guid: 00db4eb270e648e439be5222d9512772, type: 2}
 --- !u!1 &2010429278957413163
 GameObject:
   m_ObjectHideFlags: 0
