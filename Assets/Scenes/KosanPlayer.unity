@@ -256,7 +256,7 @@ GameObject:
   - component: {fileID: 305682589}
   - component: {fileID: 305682590}
   m_Layer: 0
-  m_Name: GameObject
+  m_Name: Door_BackToTown
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -271,7 +271,7 @@ Transform:
   m_GameObject: {fileID: 305682588}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.00000013907751, y: 0, z: 0.66666675}
+  m_LocalPosition: {x: -0.16666687, y: 0, z: 0.49999994}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -290,11 +290,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.SceneTransitionStation
   targetSceneName: TownStreetScene
-  targetSpawnPointId: FromKos
-  actionLabel: 'KELUAR
+  targetSpawnPointId: Front_Kosan
+  actionLabel: 'KEMBALI
 
-    KE KOTA'
-  blockWhenStoreIsOpen: 1
+    KE JALAN'
+  blockWhenStoreIsOpen: 0
   highlightVisual: {fileID: 0}
 --- !u!1 &521614181 stripped
 GameObject:
