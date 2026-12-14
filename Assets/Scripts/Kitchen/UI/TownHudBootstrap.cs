@@ -61,6 +61,12 @@ namespace IsometricMobile.Kitchen
 		private static readonly Color EnergyGold = new Color32(236, 174, 56, 255);
 		private static readonly Color SatietyLeaf = new Color32(108, 176, 86, 255);
 
+		public Sprite CozyCardPanelSprite => cozyCardPanelSprite;
+		public Sprite CozyBarFillSprite => cozyBarFillSprite;
+		public Sprite CozyPillBarSprite => cozyPillBarSprite;
+		public Sprite CozyButtonSprite => cozyButtonSprite;
+		public Sprite IconCoinSprite => iconCoinSprite;
+
 #if UNITY_EDITOR
 		private void OnValidate()
 		{

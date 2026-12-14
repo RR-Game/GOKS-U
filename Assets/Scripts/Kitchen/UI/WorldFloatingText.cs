@@ -5,13 +5,15 @@ using UnityEngine.UI;
 namespace IsometricMobile.Kitchen
 {
 	/// <summary>
-	/// Lightweight pooled world-space floating text for kitchen & cashier feedback.
+	/// Lightweight pooled world-space floating text with overshoot pop-in,
+	/// plus a pooled squash-and-stretch PunchScale helper for kitchen stations.
 	/// </summary>
 	public class WorldFloatingText : MonoBehaviour
 	{
 		private const int InitialPoolSize = 8;
-		private const float DefaultDuration = 1.0f;
-		private const float RiseHeight = 0.85f;
+		private const float DefaultDuration = 1.1f;
+		private const float RiseHeight = 0.95f;
+		private const float PopInTime = 0.18f;
 
 		private class FloatingEntry
 		{
@@ -20,21 +22,44 @@ namespace IsometricMobile.Kitchen
 			public CanvasGroup CanvasGroup;
 			public Text Label;
 			public Vector3 StartPosition;
+			public float ArcOffsetX;
+			public float SizeScale;
 			public float Elapsed;
 			public float Duration;
 			public bool Active;
 		}
 
+		private class PunchEntry
+		{
+			public Transform Target;
+			public Vector3 BaseScale;
+			public float Elapsed;
+			public float Duration;
+			public float Intensity;
+		}
+
 		public static WorldFloatingText Instance { get; private set; }
 
 		private readonly List<FloatingEntry> _pool = new List<FloatingEntry>();
+		private readonly List<PunchEntry> _punches = new List<PunchEntry>();
 		private Camera _mainCamera;
 		private Font _font;
 
-		public static void Spawn(Vector3 worldPosition, string message, Color color, float duration = DefaultDuration)
+		public static void Spawn(
+			Vector3 worldPosition,
+			string message,
+			Color color,
+			float duration = DefaultDuration,
+			float sizeScale = 1f)
 		{
 			if (string.IsNullOrEmpty(message)) return;
-			EnsureInstance().Show(worldPosition, message, color, duration);
+			EnsureInstance().Show(worldPosition, message, color, duration, sizeScale);
+		}
+
+		public static void PunchScale(Transform target, float intensity = 0.20f, float duration = 0.15f)
+		{
+			if (target == null) return;
+			EnsureInstance().TriggerPunch(target, intensity, duration);
 		}
 
 		private static WorldFloatingText EnsureInstance()
@@ -79,15 +104,23 @@ namespace IsometricMobile.Kitchen
 			}
 		}
 
-		public void Show(Vector3 worldPosition, string message, Color color, float duration = DefaultDuration)
+		public void Show(
+			Vector3 worldPosition,
+			string message,
+			Color color,
+			float duration = DefaultDuration,
+			float sizeScale = 1f)
 		{
 			if (string.IsNullOrEmpty(message)) return;
 
 			FloatingEntry entry = AcquireEntry();
 			entry.StartPosition = worldPosition;
+			entry.ArcOffsetX = Random.Range(-0.18f, 0.18f);
+			entry.SizeScale = Mathf.Clamp(sizeScale, 0.7f, 1.8f);
 			entry.Transform.position = worldPosition;
+			entry.Transform.localScale = Vector3.one * (0.01f * entry.SizeScale * 0.5f);
 			entry.Elapsed = 0f;
-			entry.Duration = Mathf.Max(0.25f, duration);
+			entry.Duration = Mathf.Max(0.35f, duration);
 			entry.Active = true;
 			entry.Label.text = message;
 			entry.Label.color = color;
@@ -99,6 +132,29 @@ namespace IsometricMobile.Kitchen
 			{
 				entry.Transform.rotation = _mainCamera.transform.rotation;
 			}
+		}
+
+		private void TriggerPunch(Transform target, float intensity, float duration)
+		{
+			for (int i = 0; i < _punches.Count; i++)
+			{
+				if (_punches[i].Target == target)
+				{
+					_punches[i].Elapsed = 0f;
+					_punches[i].Intensity = Mathf.Max(0.05f, intensity);
+					_punches[i].Duration = Mathf.Max(0.06f, duration);
+					return;
+				}
+			}
+
+			_punches.Add(new PunchEntry
+			{
+				Target = target,
+				BaseScale = target.localScale,
+				Elapsed = 0f,
+				Duration = Mathf.Max(0.06f, duration),
+				Intensity = Mathf.Max(0.05f, intensity)
+			});
 		}
 
 		private void LateUpdate()
@@ -125,15 +181,68 @@ namespace IsometricMobile.Kitchen
 					continue;
 				}
 
-				float eased = 1f - (1f - t) * (1f - t);
-				entry.Transform.position = entry.StartPosition + Vector3.up * (RiseHeight * eased);
+				// Pop-in overshoot: 0.5 -> 1.18 -> 1.0 in first 0.18s
+				float popMul;
+				if (entry.Elapsed < 0.10f)
+				{
+					float k = Mathf.Clamp01(entry.Elapsed / 0.10f);
+					popMul = Mathf.Lerp(0.5f, 1.18f, 1f - (1f - k) * (1f - k));
+				}
+				else if (entry.Elapsed < PopInTime)
+				{
+					float k = Mathf.Clamp01((entry.Elapsed - 0.10f) / (PopInTime - 0.10f));
+					popMul = Mathf.Lerp(1.18f, 1.0f, k);
+				}
+				else
+				{
+					popMul = 1.0f;
+				}
+				entry.Transform.localScale = Vector3.one * (0.01f * entry.SizeScale * popMul);
+
+				// Smooth upward curved motion
+				float easeUp = 1f - Mathf.Pow(1f - t, 2.4f);
+				float swayX = Mathf.Sin(t * Mathf.PI) * entry.ArcOffsetX;
+				Vector3 camRight = _mainCamera != null ? _mainCamera.transform.right : Vector3.right;
+				entry.Transform.position = entry.StartPosition + Vector3.up * (RiseHeight * easeUp) + camRight * swayX;
+
 				if (_mainCamera != null)
 				{
 					entry.Transform.rotation = camRot;
 				}
 
-				float alpha = t < 0.35f ? 1f : Mathf.Clamp01(1f - (t - 0.35f) / 0.65f);
+				float alpha = t < 0.48f ? 1f : Mathf.Clamp01(1f - (t - 0.48f) / 0.52f);
 				entry.CanvasGroup.alpha = alpha;
+			}
+
+			UpdatePunches(dt);
+		}
+
+		private void UpdatePunches(float dt)
+		{
+			for (int i = _punches.Count - 1; i >= 0; i--)
+			{
+				PunchEntry p = _punches[i];
+				if (p.Target == null)
+				{
+					_punches.RemoveAt(i);
+					continue;
+				}
+
+				p.Elapsed += dt;
+				float t = Mathf.Clamp01(p.Elapsed / p.Duration);
+				if (t >= 1f)
+				{
+					p.Target.localScale = p.BaseScale;
+					_punches.RemoveAt(i);
+					continue;
+				}
+
+				// Squash-stretch impulse: widen XZ while squashing Y, then rebound back to 1
+				float wave = Mathf.Sin(t * Mathf.PI);
+				float rebound = t > 0.45f ? -Mathf.Sin((t - 0.45f) / 0.55f * Mathf.PI) * 0.35f : 0f;
+				float amt = p.Intensity * (wave + rebound);
+				Vector3 mult = new Vector3(1f + amt, 1f - amt * 0.65f, 1f + amt);
+				p.Target.localScale = Vector3.Scale(p.BaseScale, mult);
 			}
 		}
 
@@ -163,7 +272,7 @@ namespace IsometricMobile.Kitchen
 			canvas.sortingOrder = 50;
 
 			RectTransform rt = go.GetComponent<RectTransform>();
-			rt.sizeDelta = new Vector2(360f, 90f);
+			rt.sizeDelta = new Vector2(400f, 110f);
 
 			CanvasGroup cg = go.AddComponent<CanvasGroup>();
 			cg.interactable = false;
@@ -187,7 +296,7 @@ namespace IsometricMobile.Kitchen
 			label.raycastTarget = false;
 
 			Outline outline = textGo.AddComponent<Outline>();
-			outline.effectColor = new Color(0.12f, 0.07f, 0.04f, 0.9f);
+			outline.effectColor = new Color(0.08f, 0.05f, 0.03f, 0.95f);
 			outline.effectDistance = new Vector2(2f, -2f);
 
 			go.SetActive(false);
@@ -198,6 +307,7 @@ namespace IsometricMobile.Kitchen
 				Transform = go.transform,
 				CanvasGroup = cg,
 				Label = label,
+				SizeScale = 1f,
 				Active = false
 			};
 		}

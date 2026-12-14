@@ -11020,6 +11020,17 @@ MonoBehaviour:
   npcVisualPrefabs:
   - {fileID: 2229025852519672006, guid: 2f91a6d6ccbcb974a9656f11da90ce13, type: 3}
   - {fileID: 4081177749716507622, guid: 85fd93c231570c745b355b9ac3c14149, type: 3}
+  npcSkinMaterials:
+  - {fileID: 2100000, guid: 7ccd1416512503b4894f0dcb54b126d7, type: 2}
+  - {fileID: 2100000, guid: 233928eb2abb6c142a6df10aada9ebab, type: 2}
+  - {fileID: 2100000, guid: 63804c73161bebf49847d8b775c6f1a3, type: 2}
+  - {fileID: 2100000, guid: ce262d8bfac58d24fa192c5c2d639017, type: 2}
+  - {fileID: 2100000, guid: 0adca63d8efc2ae4fbc6d804fa7b0dc2, type: 2}
+  - {fileID: 2100000, guid: df8e1361e1741124cb225a82d88c2c96, type: 2}
+  - {fileID: 2100000, guid: 14aefec2cc5f6f84bb8009d299971cf1, type: 2}
+  - {fileID: 2100000, guid: 2d52b0fa0146faa4da6fbc09771534aa, type: 2}
+  - {fileID: 2100000, guid: fa77659a2556b05408e958a1dd72ab16, type: 2}
+  - {fileID: 2100000, guid: fe49c3751ae944141b229c3c3570fa4d, type: 2}
   npcWalkSpeed: 1.6
   npcWalkAnimReferenceSpeed: 1.6
   npcGroundOffsetY: 0.15
@@ -12125,6 +12136,8 @@ MonoBehaviour:
   doorTransition: {fileID: 8300000, guid: 4b4e5b6d1481ac643b67284398893a5b, type: 3}
   pitchJitter: 0.04
   wokLoopVolume: 0.55
+  wokDuckScale: 0.6
+  wokDuckDuration: 0.4
 --- !u!4 &869151862
 Transform:
   m_ObjectHideFlags: 0

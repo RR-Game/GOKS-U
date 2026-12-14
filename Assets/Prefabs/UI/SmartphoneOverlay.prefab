@@ -2297,6 +2297,11 @@ MonoBehaviour:
   - {fileID: 11400000, guid: dfa6359df8d4cd04089899733770a9fc, type: 2}
   - {fileID: 11400000, guid: b252b8c6b71878b49a5fea62d6f9a110, type: 2}
   - {fileID: 11400000, guid: 00db4eb270e648e439be5222d9512772, type: 2}
+  fallbackShopCatalogs:
+  - {fileID: 11400000, guid: 5e5477f257904324ba772d77283c7d00, type: 2}
+  - {fileID: 11400000, guid: cd26da3889b47ec4eb8197cb070c33d9, type: 2}
+  - {fileID: 11400000, guid: 394e32f7cd9988d488d70698d0edda9c, type: 2}
+  - {fileID: 11400000, guid: 1161c74c20062a34e8bfe1b7af4ffbc1, type: 2}
 --- !u!1 &1538235865109964591
 GameObject:
   m_ObjectHideFlags: 0

@@ -131,6 +131,7 @@ namespace IsometricMobile.Kitchen
 		[Header("Fallback Catalogs (Outside Kios)")]
 		[SerializeField] private RecipeDefinition[] fallbackRecipes;
 		[SerializeField] private IngredientDefinition[] fallbackIngredients;
+		[SerializeField] private ShopCatalogDefinition[] fallbackShopCatalogs;
 
 		private MenuProgressionManager _menu;
 		private CustomerQueueManager _queue;
@@ -157,6 +158,8 @@ namespace IsometricMobile.Kitchen
 		private readonly List<GameObject> _stockRows = new List<GameObject>();
 		private readonly List<GameObject> _resepRows = new List<GameObject>();
 		private Dictionary<string, IngredientDefinition> _ingredientCache;
+		private Dictionary<(string ingredientId, int grade), int> _shopPriceLookup;
+		private bool _suppressSessionRefresh;
 		private string _activeStockFilter = "all";
 		private RecipeDefinition _selectedRecipe;
 		private bool _isManualCanvas;
@@ -623,6 +626,11 @@ namespace IsometricMobile.Kitchen
 			if (_queue != null) _queue.OnStatsChanged += Refresh;
 			if (_riceCooker != null) _riceCooker.OnCookerChanged += Refresh;
 			if (_stock != null) _stock.OnStockChanged += Refresh;
+			if (GameSessionManager.Instance != null)
+			{
+				GameSessionManager.Instance.OnSessionDataChanged -= HandleSessionDataChanged;
+				GameSessionManager.Instance.OnSessionDataChanged += HandleSessionDataChanged;
+			}
 		}
 
 		private void OnDestroy()
@@ -636,6 +644,19 @@ namespace IsometricMobile.Kitchen
 			if (_queue != null) _queue.OnStatsChanged -= Refresh;
 			if (_riceCooker != null) _riceCooker.OnCookerChanged -= Refresh;
 			if (_stock != null) _stock.OnStockChanged -= Refresh;
+			if (GameSessionManager.Instance != null)
+			{
+				GameSessionManager.Instance.OnSessionDataChanged -= HandleSessionDataChanged;
+			}
+		}
+
+		private void HandleSessionDataChanged()
+		{
+			if (_suppressSessionRefresh || !_isManualCanvas || _phoneOverlay == null || !_phoneOverlay.activeSelf)
+			{
+				return;
+			}
+			Refresh();
 		}
 
 		private void TryUpgradeWithGridCheck(
@@ -796,6 +817,10 @@ namespace IsometricMobile.Kitchen
 			_priceRows.Clear();
 
 			var qSys = CookingQualitySystem.Instance;
+			int skillLv = qSys != null
+				? qSys.SkillLevel
+				: (GameSessionManager.Instance != null ? Mathf.Max(1, GameSessionManager.Instance.CurrentData.cookingSkillLevel) : 1);
+
 			if (priceHeaderInfoText != null)
 			{
 				if (qSys != null)
@@ -805,7 +830,7 @@ namespace IsometricMobile.Kitchen
 				}
 				else
 				{
-					priceHeaderInfoText.text = "Atur harga jual menu yang sudah terbuka";
+					priceHeaderInfoText.text = $"Skill Masak Lv.{skillLv} • Atur harga & pantau HPP";
 				}
 			}
 
@@ -834,11 +859,45 @@ namespace IsometricMobile.Kitchen
 				row.SetActive(true);
 				_priceRows.Add(row);
 
-				int currentPrice = qSys != null ? qSys.GetMenuPrice(recipe.RecipeId, recipe.SellPrice) : recipe.SellPrice;
-				Color statusCol = new Color(0.46f, 0.31f, 0.20f);
-				string statusTxt = qSys != null
-					? qSys.GetPriceStatusLabel(recipe, out statusCol)
-					: $"Wajar: Rp {recipe.SellPrice:N0}";
+				LayoutElement rowLayout = row.GetComponent<LayoutElement>();
+				if (rowLayout != null)
+				{
+					rowLayout.minHeight = 98f;
+					rowLayout.preferredHeight = 98f;
+				}
+				if (row.transform is RectTransform rowRt)
+				{
+					rowRt.sizeDelta = new Vector2(rowRt.sizeDelta.x, 98f);
+				}
+
+				int currentPrice = GetEffectiveMenuPrice(recipe);
+				bool hasStockGrade = CookingQualitySystem.TryGetAverageStockStarForRecipe(recipe, _stock, out float avgStockStar);
+				float demandStar = hasStockGrade ? avgStockStar : 1f;
+				float demandChance = CookingQualitySystem.EvaluatePriceDemandChance(
+					currentPrice, recipe, skillLv, demandStar, out _, out float ratio);
+				string statusTxt = CookingQualitySystem.FormatPriceStatusLabel(ratio, demandChance, out Color statusCol);
+
+				int referenceHpp;
+				string hppPrefix;
+				if (hasStockGrade)
+				{
+					int stockGrade = CookingQualitySystem.RoundDishGrade(avgStockStar);
+					referenceHpp = CalculateRecipeHppForGrade(recipe, stockGrade);
+					hppPrefix = $"HPP: Rp{referenceHpp:N0} (★{stockGrade})";
+				}
+				else
+				{
+					GetRecipeHppRange(recipe, out int minHpp, out int maxHpp, out int star1Hpp);
+					referenceHpp = star1Hpp;
+					hppPrefix = minHpp == maxHpp
+						? $"HPP: Rp{minHpp:N0}"
+						: $"HPP: Rp{minHpp:N0}–{maxHpp:N0} (★1–★3)";
+				}
+
+				int profit = currentPrice - referenceHpp;
+				string profitPart = profit >= 0
+					? $"<color=#2E7D32>Untung: +Rp{profit:N0}</color>"
+					: $"<color=#C62828>RUGI: -Rp{Mathf.Abs(profit):N0}</color>";
 
 				Image iconImg = row.transform.Find("Icon")?.GetComponent<Image>();
 				if (iconImg != null)
@@ -851,7 +910,15 @@ namespace IsometricMobile.Kitchen
 				Text nameTxt = row.transform.Find("NameText")?.GetComponent<Text>();
 				if (nameTxt != null)
 				{
-					nameTxt.text = $"{recipe.DisplayName}\n{statusTxt}";
+					nameTxt.supportRichText = true;
+					nameTxt.fontSize = 14;
+					nameTxt.resizeTextForBestFit = true;
+					nameTxt.resizeTextMinSize = 11;
+					nameTxt.resizeTextMaxSize = 15;
+					nameTxt.lineSpacing = 1.05f;
+					nameTxt.verticalOverflow = VerticalWrapMode.Overflow;
+					string statusHex = ColorUtility.ToHtmlStringRGB(statusCol);
+					nameTxt.text = $"<b>{recipe.DisplayName}</b>\n<color=#5D4037>{hppPrefix}</color> | {profitPart}\n<color=#{statusHex}>{statusTxt}</color>";
 				}
 
 				Text priceTxt = row.transform.Find("PriceText")?.GetComponent<Text>();
@@ -873,27 +940,179 @@ namespace IsometricMobile.Kitchen
 			}
 		}
 
+		private int GetEffectiveMenuPrice(RecipeDefinition recipe)
+		{
+			if (recipe == null) return 0;
+			if (GameSessionManager.Instance != null)
+			{
+				return GameSessionManager.Instance.GetMenuPrice(recipe.RecipeId, recipe.SellPrice);
+			}
+			if (CookingQualitySystem.Instance != null)
+			{
+				return CookingQualitySystem.Instance.GetMenuPrice(recipe.RecipeId, recipe.SellPrice);
+			}
+			return recipe.SellPrice;
+		}
+
 		private void AdjustPrice(RecipeDefinition recipe, int delta)
 		{
 			if (recipe == null) return;
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
-			var qSys = CookingQualitySystem.Instance;
-			if (qSys != null)
+			int cur = GetEffectiveMenuPrice(recipe);
+			int next = Mathf.Max(500, cur + delta);
+
+			if (GameSessionManager.Instance != null)
 			{
-				int cur = qSys.GetMenuPrice(recipe.RecipeId, recipe.SellPrice);
-				qSys.SetMenuPrice(recipe.RecipeId, cur + delta);
+				_suppressSessionRefresh = true;
+				GameSessionManager.Instance.SetMenuPrice(recipe.RecipeId, next, saveAndNotify: true);
+				_suppressSessionRefresh = false;
 			}
-			else if (GameSessionManager.Instance != null)
+			else if (CookingQualitySystem.Instance != null)
 			{
-				var prices = GameSessionManager.Instance.CurrentData.menuPrices;
-				int idx = prices.FindIndex(p => p != null && p.recipeId == recipe.RecipeId);
-				int cur = idx >= 0 ? prices[idx].price : recipe.SellPrice;
-				int next = Mathf.Max(500, cur + delta);
-				if (idx >= 0) prices[idx].price = next;
-				else prices.Add(new MenuPriceSaveData(recipe.RecipeId, next));
-				GameSessionManager.Instance.SaveNow();
+				CookingQualitySystem.Instance.SetMenuPrice(recipe.RecipeId, next);
 			}
+
 			RefreshPriceRows();
+		}
+
+		private int CalculateRecipeHppForGrade(RecipeDefinition recipe, int grade)
+		{
+			if (recipe == null) return 0;
+			int total = 0;
+			var list = recipe.RequiredIngredients;
+			if (list != null && list.Count > 0)
+			{
+				for (int i = 0; i < list.Count; i++)
+				{
+					var req = list[i];
+					if (req == null || req.Ingredient == null) continue;
+					total += GetIngredientUnitHpp(req.Ingredient.IngredientId, grade) * Mathf.Max(1, req.Amount);
+				}
+			}
+			else if (recipe.RequiredIngredient != null)
+			{
+				total += GetIngredientUnitHpp(recipe.RequiredIngredient.IngredientId, grade);
+			}
+			return total;
+		}
+
+		private void GetRecipeHppRange(RecipeDefinition recipe, out int minHpp, out int maxHpp, out int star1Hpp)
+		{
+			star1Hpp = CalculateRecipeHppForGrade(recipe, 1);
+			int star2Hpp = CalculateRecipeHppForGrade(recipe, 2);
+			int star3Hpp = CalculateRecipeHppForGrade(recipe, 3);
+			minHpp = Mathf.Min(star1Hpp, Mathf.Min(star2Hpp, star3Hpp));
+			maxHpp = Mathf.Max(star1Hpp, Mathf.Max(star2Hpp, star3Hpp));
+		}
+
+		private int GetIngredientUnitHpp(string ingredientId, int grade)
+		{
+			if (string.IsNullOrEmpty(ingredientId)) return 0;
+			int clampedGrade = Mathf.Clamp(grade, 1, 3);
+
+			// Khusus nasi_raw: 1 kg beras menjadi 5 porsi nasi
+			if (string.Equals(ingredientId, "nasi_raw", StringComparison.OrdinalIgnoreCase))
+			{
+				int berasPrice = LookupShopPrice("beras_raw", clampedGrade);
+				return Mathf.RoundToInt(berasPrice / 5f);
+			}
+
+			return LookupShopPrice(ingredientId, clampedGrade);
+		}
+
+		private int LookupShopPrice(string ingredientId, int grade)
+		{
+			EnsureShopPriceLookup();
+			if (_shopPriceLookup.TryGetValue((ingredientId.ToLowerInvariant(), grade), out int found))
+			{
+				return found;
+			}
+			for (int g = 1; g <= 3; g++)
+			{
+				if (_shopPriceLookup.TryGetValue((ingredientId.ToLowerInvariant(), g), out int anyGrade))
+				{
+					return anyGrade;
+				}
+			}
+			return 0;
+		}
+
+		private void EnsureShopPriceLookup()
+		{
+			if (_shopPriceLookup != null) return;
+			_shopPriceLookup = new Dictionary<(string ingredientId, int grade), int>();
+
+			var catalogs = new List<ShopCatalogDefinition>();
+			if (fallbackShopCatalogs != null)
+			{
+				for (int i = 0; i < fallbackShopCatalogs.Length; i++)
+				{
+					if (fallbackShopCatalogs[i] != null && !catalogs.Contains(fallbackShopCatalogs[i]))
+					{
+						catalogs.Add(fallbackShopCatalogs[i]);
+					}
+				}
+			}
+
+			ShopCatalogDefinition[] loaded = Resources.FindObjectsOfTypeAll<ShopCatalogDefinition>();
+			for (int i = 0; i < loaded.Length; i++)
+			{
+				if (loaded[i] != null && !catalogs.Contains(loaded[i]))
+				{
+					catalogs.Add(loaded[i]);
+				}
+			}
+
+			// Pass 1: pakai harga pasar reguler (non-Kopdes) agar HPP realistis tidak terdistorsi subsidi kuota
+			PopulatePricesFromCatalogs(catalogs, includeKopdes: false);
+			// Pass 2: fallback ke Kopdes jika ada grade bahan yang hanya dijual di Kopdes
+			PopulatePricesFromCatalogs(catalogs, includeKopdes: true);
+
+			// Pass 3: fallback built-in jika belum ada ShopCatalogDefinition yang ter-load di scene test
+			SeedFallbackPrice("beras_raw", 20000, 15000, 17500);
+			SeedFallbackPrice("mie_raw", 5500, 3000, 4000);
+			SeedFallbackPrice("kwetiau_raw", 7000, 4000, 5500);
+			SeedFallbackPrice("telur_raw", 5500, 3000, 4000);
+			SeedFallbackPrice("sayur_raw", 5000, 2500, 3500);
+			SeedFallbackPrice("ayam_raw", 9500, 6000, 7500);
+			SeedFallbackPrice("bakso_raw", 8500, 5000, 6500);
+			SeedFallbackPrice("udang_raw", 14000, 9000, 11000);
+			SeedFallbackPrice("sapi_raw", 18500, 13500, 15000);
+		}
+
+		private void PopulatePricesFromCatalogs(List<ShopCatalogDefinition> catalogs, bool includeKopdes)
+		{
+			for (int i = 0; i < catalogs.Count; i++)
+			{
+				ShopCatalogDefinition cat = catalogs[i];
+				if (cat == null || cat.Items == null) continue;
+				if (!includeKopdes && cat.IsKopdes) continue;
+
+				for (int j = 0; j < cat.Items.Length; j++)
+				{
+					ShopItemEntry entry = cat.Items[j];
+					if (entry == null || entry.ingredient == null || string.IsNullOrEmpty(entry.ingredient.IngredientId)) continue;
+
+					string keyId = entry.ingredient.IngredientId.ToLowerInvariant();
+					int grade = Mathf.Clamp((int)entry.quality, 1, 3);
+					var key = (keyId, grade);
+
+					if (!_shopPriceLookup.TryGetValue(key, out int existing) || (!includeKopdes && entry.price < existing))
+					{
+						_shopPriceLookup[key] = entry.price;
+					}
+				}
+			}
+		}
+
+		private void SeedFallbackPrice(string ingredientId, int star1, int star2, int star3)
+		{
+			var k1 = (ingredientId, 1);
+			var k2 = (ingredientId, 2);
+			var k3 = (ingredientId, 3);
+			if (!_shopPriceLookup.ContainsKey(k1)) _shopPriceLookup[k1] = star1;
+			if (!_shopPriceLookup.ContainsKey(k2)) _shopPriceLookup[k2] = star2;
+			if (!_shopPriceLookup.ContainsKey(k3)) _shopPriceLookup[k3] = star3;
 		}
 
 		private void RefreshStatText()

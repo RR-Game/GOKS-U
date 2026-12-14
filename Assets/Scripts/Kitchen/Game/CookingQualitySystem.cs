@@ -52,7 +52,8 @@ namespace IsometricMobile.Kitchen
 		[SerializeField, Min(1)] private int expPerCook = 10;
 
 		// Harga custom per RecipeId yang diatur player
-		private readonly Dictionary<string, int> _menuPrices = new Dictionary<string, int>();
+		private readonly Dictionary<string, int> _menuPrices = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+		private bool _isSyncingFromSession;
 
 		public event Action OnSkillUpdated;
 
@@ -71,6 +72,26 @@ namespace IsometricMobile.Kitchen
 			Instance = this;
 		}
 
+		public static int RoundDishGrade(float averageStar)
+		{
+			return Mathf.Clamp((int)Math.Round(averageStar, MidpointRounding.AwayFromZero), 1, 3);
+		}
+
+		public static float GetGradePriceTolerance(int grade)
+		{
+			return grade switch
+			{
+				3 => 1.40f,
+				2 => 1.20f,
+				_ => 1.00f
+			};
+		}
+
+		public static float GetSkillPriceBonus(int level)
+		{
+			return Mathf.Lerp(1.00f, 1.12f, (Mathf.Clamp(level, 1, 10) - 1f) / 9f);
+		}
+
 		// --- 1. HITUNG KUALITAS MASAKAN ---
 		// Overload lama tetap aman untuk UI (misal MenuPriceUI)
 		public DishQualityData EvaluateCookedDish(
@@ -82,7 +103,7 @@ namespace IsometricMobile.Kitchen
 			return EvaluateCookedDish((float)(int)ingredientStar, baseRecipePrice, isBurned, freshness);
 		}
 
-		// Versi presisi float: ★1+★2 = 1.5 (30%), ★2+★3 = 2.5 (50%)
+		// Versi presisi float: ★1 = 1.00x, ★2 = 1.20x, ★3 = 1.40x toleransi harga wajar
 		public DishQualityData EvaluateCookedDish(
 			float averageStar,
 			int baseRecipePrice,
@@ -91,10 +112,11 @@ namespace IsometricMobile.Kitchen
 		{
 			if (isBurned)
 			{
-				return BuildResult(0f, baseRecipePrice);
+				return BuildResult(0f, baseRecipePrice, 1, true);
 			}
 
 			float clampedStar = Mathf.Clamp(averageStar, 1f, 3f);
+			int dishGrade = RoundDishGrade(clampedStar);
 			float ingredientPart = (clampedStar / 3f) * 60f;
 			float skillPart = (Mathf.Clamp(skillLevel, 1, 10) / 10f) * 40f;
 
@@ -105,52 +127,86 @@ namespace IsometricMobile.Kitchen
 			}
 
 			float total = Mathf.Clamp(ingredientPart + skillPart, 0f, 100f);
-			return BuildResult(total, baseRecipePrice);
+			return BuildResult(total, baseRecipePrice, dishGrade, false);
 		}
-		private DishQualityData BuildResult(float score, int basePrice)
+
+		private DishQualityData BuildResult(float score, int basePrice, int dishGrade = 1, bool isBurned = false)
 		{
 			DishTasteTier tier = score < 20f ? DishTasteTier.KurangEnak
 				: score <= 45f ? DishTasteTier.Biasa
 				: score <= 75f ? DishTasteTier.Enak
 				: DishTasteTier.Mantap;
 
-			// Harga wajar dibulatkan kelipatan Rp500 (0.65x untuk Kurang Enak s.d. 1.5x untuk Mantap)
-			float mult = Mathf.Lerp(0.65f, 1.5f, score / 100f);
-			int fair = Mathf.Max(1000, Mathf.RoundToInt((basePrice * mult) / 500f) * 500);
+			float mult = isBurned
+				? 0.50f
+				: GetGradePriceTolerance(dishGrade) * GetSkillPriceBonus(skillLevel);
+			int fair = Mathf.Max(500, Mathf.RoundToInt((basePrice * mult) / 500f) * 500);
 
 			return new DishQualityData { Score = score, Tier = tier, FairPrice = fair };
 		}
 
 		// --- 2. HITUNG REVIEW PELANGGAN (1 - 10) UNTUK StoreRatingManager ---
-		public float CalculateReviewScore(DishQualityData dish, int sellingPrice)
+		public float CalculateReviewScore(DishQualityData dish, int sellingPrice, int dishGrade = 1)
 		{
 			// Nilai dasar rasa: 4.0 (Kurang Enak) sampai 9.6 (Mantap) pada skala 10 bintang
 			float baseReview = Mathf.Lerp(4.0f, 9.6f, dish.Score / 100f);
 			float ratio = sellingPrice / Mathf.Max(500f, (float)dish.FairPrice);
 
-			// Jika dijual murah/pas, masakan rendah pun tidak bikin reputasi minus
-			float priceBonus = ratio <= 0.85f ? +2.0f
-				: ratio <= 1.05f ? +0.6f
-				: ratio <= 1.25f ? -1.4f
+			float priceBonus = ratio <= 0.90f ? +1.5f
+				: ratio <= 1.00f ? +0.6f
+				: ratio <= 1.12f ? -0.6f
+				: ratio <= 1.30f ? -1.8f
 				: -3.6f; // Overpriced
 
-			return Mathf.Clamp(baseReview + priceBonus, 1f, 10f);
+			float gradeBonus = dishGrade >= 3 ? +1.0f : (dishGrade == 2 ? +0.5f : 0f);
+			return Mathf.Clamp(baseReview + priceBonus + gradeBonus, 1f, 10f);
 		}
 
 		// --- 3. PROGRESI SKILL & BERGURU ---
 		public void AddCookExp(int bonus = 0)
 		{
 			if (IsMaxLevel) return;
-			currentExp += expPerCook + Mathf.Max(0, bonus);
+			int gained = expPerCook + Mathf.Max(0, bonus);
+			currentExp += gained;
+			bool leveledUp = false;
 
 			while (!IsMaxLevel && currentExp >= ExpNeeded)
 			{
 				currentExp -= ExpNeeded;
 				skillLevel++;
+				leveledUp = true;
 			}
 
 			if (IsMaxLevel) currentExp = 0;
+
+			Vector3? feedbackPos = ResolveSkillFeedbackWorldPos();
+			if (feedbackPos.HasValue)
+			{
+				Vector3 p = feedbackPos.Value;
+				WorldFloatingText.Spawn(p + Vector3.up * 2.15f, $"+{gained} EXP", new Color(0.45f, 0.84f, 1.0f), 1.05f, 0.96f);
+				if (leveledUp)
+				{
+					WorldFloatingText.Spawn(p + Vector3.up * 2.65f, $"Skill Masak Lv.{skillLevel}!", new Color(1f, 0.86f, 0.18f), 1.35f, 1.24f);
+				}
+			}
+
+			if (leveledUp)
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.upgradeChime);
+			}
+
 			OnSkillUpdated?.Invoke();
+		}
+
+		private static Vector3? ResolveSkillFeedbackWorldPos()
+		{
+			if (PersistentPlayer.Instance != null)
+			{
+				return PersistentPlayer.Instance.transform.position;
+			}
+
+			PlayerCarryInteractor player = FindAnyObjectByType<PlayerCarryInteractor>();
+			return player != null ? player.transform.position : (Vector3?)null;
 		}
 
 		public bool TryBerguru(int playerMoney, int cost, int expGain, out int moneyAfter)
@@ -167,13 +223,37 @@ namespace IsometricMobile.Kitchen
 		public void SetMenuPrice(string recipeId, int price)
 		{
 			if (string.IsNullOrEmpty(recipeId)) return;
-			_menuPrices[recipeId] = Mathf.Max(1000, price);
+			int clamped = Mathf.Max(500, price);
+			_menuPrices[recipeId] = clamped;
+
+			if (!_isSyncingFromSession && GameSessionManager.Instance != null)
+			{
+				GameSessionManager.Instance.SetMenuPrice(recipeId, clamped);
+			}
+		}
+
+		public void SyncMenuPriceFromSession(string recipeId, int price)
+		{
+			if (string.IsNullOrEmpty(recipeId)) return;
+			_isSyncingFromSession = true;
+			_menuPrices[recipeId] = Mathf.Max(500, price);
+			_isSyncingFromSession = false;
 		}
 
 		public int GetMenuPrice(string recipeId, int defaultPrice)
 		{
-			if (!string.IsNullOrEmpty(recipeId) && _menuPrices.TryGetValue(recipeId, out int custom))
-				return custom;
+			if (!string.IsNullOrEmpty(recipeId))
+			{
+				if (GameSessionManager.Instance != null && GameSessionManager.Instance.TryGetMenuPrice(recipeId, out int sessionPrice))
+				{
+					_menuPrices[recipeId] = sessionPrice;
+					return sessionPrice;
+				}
+				if (_menuPrices.TryGetValue(recipeId, out int custom))
+				{
+					return custom;
+				}
+			}
 			return defaultPrice;
 		}
 
@@ -212,46 +292,204 @@ namespace IsometricMobile.Kitchen
 			}
 			return IngredientStar.Biasa;
 		}
-		/// <summary>
-		/// Peluang (0.0 - 1.0) calon pelanggan jadi masuk warung berdasarkan harga jual vs harga wajar.
-		/// > 2.0x harga standar = 0% (tidak ada pelanggan yang mau datang sama sekali).
-		/// </summary>
-		public float GetPriceDemandChance(RecipeDefinition recipe)
+		public static float GetAverageStockStarForRecipe(RecipeDefinition recipe, KitchenStockManager stockOverride = null)
 		{
-			if (recipe == null) return 1f;
-
-			int sellPrice = GetMenuPrice(recipe.RecipeId, recipe.SellPrice);
-			// Patokan harga wajar naik seiring level skill player (Lv 1: 1.0x, Lv 10: 1.45x)
-			float skillAllowance = Mathf.Lerp(1.0f, 1.45f, (Mathf.Clamp(skillLevel, 1, 10) - 1f) / 9f);
-			float standardPrice = Mathf.Max(1000f, recipe.SellPrice * skillAllowance);
-			float ratio = sellPrice / standardPrice;
-
-			if (ratio <= 1.15f) return 1.0f;                                        // Normal / Murah -> 100% ramai
-			if (ratio <= 1.50f) return Mathf.Lerp(1.0f, 0.40f, (ratio - 1.15f) / 0.35f); // Agak sepi
-			if (ratio <= 2.00f) return Mathf.Lerp(0.40f, 0.05f, (ratio - 1.50f) / 0.50f); // Sepi banget!
-			return 0f;                                                              // > 2x harga standar -> 0 pelanggan!
+			return TryGetAverageStockStarForRecipe(recipe, stockOverride, out float avg) ? avg : 1f;
 		}
 
-		public string GetPriceStatusLabel(RecipeDefinition recipe, out Color statusColor)
+		public static bool TryGetAverageStockStarForRecipe(
+			RecipeDefinition recipe,
+			KitchenStockManager stockOverride,
+			out float averageStar)
 		{
-			float chance = GetPriceDemandChance(recipe);
+			averageStar = 1f;
+			if (recipe == null) return false;
+			KitchenStockManager stock = stockOverride != null ? stockOverride : FindAnyObjectByType<KitchenStockManager>();
+			GameSessionManager session = GameSessionManager.Instance;
+
+			float sum = 0f;
+			int count = 0;
+
+			var reqs = recipe.RequiredIngredients;
+			if (reqs != null && reqs.Count > 0)
+			{
+				for (int i = 0; i < reqs.Count; i++)
+				{
+					var req = reqs[i];
+					if (req == null || req.Ingredient == null) continue;
+					if (TryGetIngredientStockAvgStar(req.Ingredient, stock, session, out float star))
+					{
+						sum += star;
+						count++;
+					}
+				}
+			}
+			else if (recipe.RequiredIngredient != null)
+			{
+				if (TryGetIngredientStockAvgStar(recipe.RequiredIngredient, stock, session, out float star))
+				{
+					sum += star;
+					count++;
+				}
+			}
+
+			if (count == 0) return false;
+			averageStar = Mathf.Clamp(sum / count, 1f, 3f);
+			return true;
+		}
+
+		private static int GetStockQty(KitchenStockManager stock, string containerId, string ingredientId)
+		{
+			var map = stock != null ? stock.GetRawStockMap(containerId) : null;
+			return map != null && map.TryGetValue(ingredientId, out int qty) ? qty : 0;
+		}
+
+		private static bool TryGetIngredientStockAvgStar(
+			IngredientDefinition ing,
+			KitchenStockManager stock,
+			GameSessionManager session,
+			out float avgStar)
+		{
+			avgStar = 1f;
+			if (ing == null || string.IsNullOrEmpty(ing.IngredientId)) return false;
+
+			string id = ing.IngredientId;
+			if (stock != null)
+			{
+				string containerId = ing.PreferredContainerId;
+				int qty = GetStockQty(stock, containerId, id);
+				if (qty > 0)
+				{
+					stock.GetStarCounts(containerId, id, qty, out int g1, out int g2, out int g3);
+					int total = g1 + g2 + g3;
+					if (total > 0)
+					{
+						avgStar = (g1 * 1f + g2 * 2f + g3 * 3f) / total;
+						return true;
+					}
+				}
+
+				// Jika nasi belum dimasak di chiller, fallback ke stok beras di pantry
+				if (string.Equals(id, "nasi_raw", StringComparison.OrdinalIgnoreCase))
+				{
+					int berasQty = GetStockQty(stock, "pantry", "beras_raw");
+					if (berasQty > 0)
+					{
+						stock.GetStarCounts("pantry", "beras_raw", berasQty, out int b1, out int b2, out int b3);
+						int bTotal = b1 + b2 + b3;
+						if (bTotal > 0)
+						{
+							avgStar = (b1 * 1f + b2 * 2f + b3 * 3f) / bTotal;
+							return true;
+						}
+					}
+				}
+				return false;
+			}
+
+			if (session != null)
+			{
+				if (session.TryGetIngredientAverageStar(id, out avgStar))
+				{
+					return true;
+				}
+				if (string.Equals(id, "nasi_raw", StringComparison.OrdinalIgnoreCase) &&
+					session.TryGetIngredientAverageStar("beras_raw", out avgStar))
+				{
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		public static float EvaluatePriceDemandChance(
+			int sellPrice,
+			RecipeDefinition recipe,
+			int skillLv,
+			float stockAverageStar,
+			out float standardPrice,
+			out float ratio)
+		{
+			if (recipe == null)
+			{
+				standardPrice = 1000f;
+				ratio = 1f;
+				return 1f;
+			}
+
+			int grade = RoundDishGrade(stockAverageStar);
+			float mult = GetGradePriceTolerance(grade) * GetSkillPriceBonus(skillLv);
+			standardPrice = Mathf.Max(500f, recipe.SellPrice * mult);
+			ratio = sellPrice / standardPrice;
+
+			if (ratio <= 1.00f) return 1.0f;
+			if (ratio <= 1.12f) return Mathf.Lerp(1.00f, 0.72f, (ratio - 1.00f) / 0.12f);
+			if (ratio <= 1.30f) return Mathf.Lerp(0.72f, 0.35f, (ratio - 1.12f) / 0.18f);
+			if (ratio <= 1.55f) return Mathf.Lerp(0.35f, 0.05f, (ratio - 1.30f) / 0.25f);
+			return 0f;
+		}
+
+		public static string FormatPriceStatusLabel(float ratio, float chance, out Color statusColor)
+		{
 			if (chance <= 0.001f)
 			{
-				statusColor = new Color(1f, 0.32f, 0.32f);
+				statusColor = new Color32(196, 48, 42, 255);
 				return "KEMAHALAN! (0 Pelanggan)";
 			}
 			if (chance < 0.35f)
 			{
-				statusColor = new Color(1f, 0.60f, 0.25f);
+				statusColor = new Color32(204, 88, 28, 255);
 				return $"Sepi Banget ({Mathf.RoundToInt(chance * 100f)}%)";
 			}
-			if (chance < 0.85f)
+			if (chance < 0.72f)
 			{
-				statusColor = new Color(0.98f, 0.86f, 0.36f);
-				return $"Agak Sepi ({Mathf.RoundToInt(chance * 100f)}%)";
+				statusColor = new Color32(184, 114, 18, 255);
+				return $"Sepi ({Mathf.RoundToInt(chance * 100f)}%)";
 			}
-			statusColor = new Color(0.55f, 0.95f, 0.65f);
+			if (chance < 0.999f)
+			{
+				statusColor = new Color32(162, 128, 22, 255);
+				return $"Mulai Sepi ({Mathf.RoundToInt(chance * 100f)}%)";
+			}
+			if (ratio <= 0.90f)
+			{
+				statusColor = new Color32(34, 138, 66, 255);
+				return "Murah (Sangat Ramai)";
+			}
+
+			statusColor = new Color32(58, 132, 68, 255);
 			return "Harga Pas (Ramai)";
+		}
+
+		/// <summary>
+		/// Peluang (0.0 - 1.0) calon pelanggan jadi masuk warung berdasarkan harga jual vs harga wajar.
+		/// Tanpa toleransi gratis >1.0x: begitu lewat patokan wajar langsung mulai sepi.
+		/// </summary>
+		public float GetPriceDemandChance(RecipeDefinition recipe)
+		{
+			float avgStar = GetAverageStockStarForRecipe(recipe);
+			return GetPriceDemandChance(recipe, avgStar);
+		}
+
+		public float GetPriceDemandChance(RecipeDefinition recipe, float stockAverageStar)
+		{
+			if (recipe == null) return 1f;
+			int sellPrice = GetMenuPrice(recipe.RecipeId, recipe.SellPrice);
+			return EvaluatePriceDemandChance(sellPrice, recipe, skillLevel, stockAverageStar, out _, out _);
+		}
+
+		public string GetPriceStatusLabel(RecipeDefinition recipe, out Color statusColor)
+		{
+			float avgStar = GetAverageStockStarForRecipe(recipe);
+			return GetPriceStatusLabel(recipe, avgStar, out statusColor);
+		}
+
+		public string GetPriceStatusLabel(RecipeDefinition recipe, float stockAverageStar, out Color statusColor)
+		{
+			int sellPrice = recipe != null ? GetMenuPrice(recipe.RecipeId, recipe.SellPrice) : 0;
+			float chance = EvaluatePriceDemandChance(sellPrice, recipe, skillLevel, stockAverageStar, out _, out float ratio);
+			return FormatPriceStatusLabel(ratio, chance, out statusColor);
 		}
 	}
 }

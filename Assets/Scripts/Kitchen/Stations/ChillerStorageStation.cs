@@ -361,6 +361,8 @@ namespace IsometricMobile.Kitchen
 			if (totalStored == 0)
 			{
 				Debug.Log("[ChillerStorageStation] Chiller penuh atau tidak ada item cocok untuk disetor.");
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+				WorldFloatingText.Spawn(transform.position + Vector3.up * 1.55f, "Stok Penuh!", new Color32(216, 90, 84, 255));
 			}
 		}
 

@@ -35,6 +35,8 @@ namespace IsometricMobile.Kitchen
 		public event Action OnSessionDataChanged;
 
 		private GameDayManager _hookedDayManager;
+		private readonly Dictionary<string, float> _cachedIngredientAvgStars =
+			new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
 
 		public int Money => CurrentData.money;
 		public int DayNumber => CurrentData.dayNumber;
@@ -232,10 +234,10 @@ namespace IsometricMobile.Kitchen
 				CurrentData.cookingSkillLevel = qualitySystem.SkillLevel;
 				CurrentData.cookingSkillExp = qualitySystem.CurrentExp;
 				CurrentData.menuPrices ??= new List<MenuPriceSaveData>();
-				CurrentData.menuPrices.Clear();
-				foreach (KeyValuePair<string, int> kv in qualitySystem.GetCustomMenuPricesSnapshot())
+				Dictionary<string, int> qSnapshot = qualitySystem.GetCustomMenuPricesSnapshot();
+				foreach (KeyValuePair<string, int> kv in qSnapshot)
 				{
-					CurrentData.menuPrices.Add(new MenuPriceSaveData(kv.Key, kv.Value));
+					UpsertMenuPrice(kv.Key, kv.Value);
 				}
 			}
 
@@ -261,6 +263,7 @@ namespace IsometricMobile.Kitchen
 				CurrentData.pantryLevel = stockManager.GetLevel("pantry");
 				CopyStockMapToList(stockManager.GetRawStockMap("chiller"), CurrentData.chillerStock);
 				CopyStockMapToList(stockManager.GetRawStockMap("pantry"), CurrentData.pantryStock);
+				CacheStockAverageStars(stockManager);
 			}
 
 			PlayerVitals vitals = FindAnyObjectByType<PlayerVitals>();
@@ -325,7 +328,7 @@ namespace IsometricMobile.Kitchen
 						MenuPriceSaveData p = CurrentData.menuPrices[i];
 						if (p != null && !string.IsNullOrEmpty(p.recipeId) && p.price > 0)
 						{
-							qualitySystem.SetMenuPrice(p.recipeId, p.price);
+							qualitySystem.SyncMenuPriceFromSession(p.recipeId, p.price);
 						}
 					}
 				}
@@ -489,6 +492,101 @@ namespace IsometricMobile.Kitchen
 			if (autoSaveOnDayEnd && _hookedDayManager != null && _hookedDayManager.State == GameDayState.Summary)
 			{
 				SaveNow();
+			}
+		}
+
+		// =====================================================================
+		// Helper Harga Menu & Rata-rata Grade Stok (Lintas Scene Kios <-> Kota)
+		// =====================================================================
+
+		public bool TryGetMenuPrice(string recipeId, out int price)
+		{
+			price = 0;
+			if (string.IsNullOrEmpty(recipeId) || CurrentData?.menuPrices == null) return false;
+			for (int i = 0; i < CurrentData.menuPrices.Count; i++)
+			{
+				MenuPriceSaveData p = CurrentData.menuPrices[i];
+				if (p != null && string.Equals(p.recipeId, recipeId, StringComparison.OrdinalIgnoreCase) && p.price > 0)
+				{
+					price = p.price;
+					return true;
+				}
+			}
+			return false;
+		}
+
+		public int GetMenuPrice(string recipeId, int defaultPrice)
+		{
+			return TryGetMenuPrice(recipeId, out int custom) ? custom : defaultPrice;
+		}
+
+		public void SetMenuPrice(string recipeId, int newPrice, bool saveAndNotify = true)
+		{
+			if (string.IsNullOrEmpty(recipeId)) return;
+			int clamped = Mathf.Max(500, newPrice);
+			UpsertMenuPrice(recipeId, clamped);
+
+			CookingQualitySystem qualitySystem = CookingQualitySystem.Instance ?? FindAnyObjectByType<CookingQualitySystem>();
+			if (qualitySystem != null)
+			{
+				qualitySystem.SyncMenuPriceFromSession(recipeId, clamped);
+			}
+
+			if (saveAndNotify)
+			{
+				SaveNow();
+				OnSessionDataChanged?.Invoke();
+			}
+		}
+
+		public bool TryGetIngredientAverageStar(string ingredientId, out float avgStar)
+		{
+			if (!string.IsNullOrEmpty(ingredientId) && _cachedIngredientAvgStars.TryGetValue(ingredientId, out avgStar))
+			{
+				return true;
+			}
+			avgStar = 1f;
+			return false;
+		}
+
+		private void UpsertMenuPrice(string recipeId, int price)
+		{
+			if (string.IsNullOrEmpty(recipeId)) return;
+			CurrentData.menuPrices ??= new List<MenuPriceSaveData>();
+			int clamped = Mathf.Max(500, price);
+			for (int i = 0; i < CurrentData.menuPrices.Count; i++)
+			{
+				MenuPriceSaveData p = CurrentData.menuPrices[i];
+				if (p != null && string.Equals(p.recipeId, recipeId, StringComparison.OrdinalIgnoreCase))
+				{
+					p.price = clamped;
+					return;
+				}
+			}
+			CurrentData.menuPrices.Add(new MenuPriceSaveData(recipeId, clamped));
+		}
+
+		private void CacheStockAverageStars(KitchenStockManager stockManager)
+		{
+			_cachedIngredientAvgStars.Clear();
+			if (stockManager == null) return;
+			CacheContainerStars(stockManager, "chiller");
+			CacheContainerStars(stockManager, "pantry");
+		}
+
+		private void CacheContainerStars(KitchenStockManager stockManager, string containerId)
+		{
+			var map = stockManager.GetRawStockMap(containerId);
+			if (map == null) return;
+			foreach (KeyValuePair<string, int> kv in map)
+			{
+				if (string.IsNullOrEmpty(kv.Key) || kv.Value <= 0) continue;
+				stockManager.GetStarCounts(containerId, kv.Key, kv.Value, out int g1, out int g2, out int g3);
+				int total = g1 + g2 + g3;
+				if (total > 0)
+				{
+					_cachedIngredientAvgStars[kv.Key] = (g1 * 1f + g2 * 2f + g3 * 3f) / total;
+				}
 			}
 		}
 

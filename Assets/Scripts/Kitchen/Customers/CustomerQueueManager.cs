@@ -22,6 +22,7 @@ namespace IsometricMobile.Kitchen
 
 		[Header("NPC Skins (Opsional)")]
 		[SerializeField] private GameObject[] npcVisualPrefabs;
+		[SerializeField] private Material[] npcSkinMaterials;
 
 		[Header("NPC Movement, Ground & Sitting")]
 		[SerializeField, Min(0.3f)] private float npcWalkSpeed = 1.6f;
@@ -71,6 +72,9 @@ namespace IsometricMobile.Kitchen
 		private float _spawnInterval = 6f;
 		private float _patienceMultiplier = 1f;
 		private bool _spawningEnabled = true;
+		private int _serveComboCount;
+		private float _lastServeTime = -99f;
+		private int _lastNpcSkinIndex = -1;
 		[SerializeField] private StoreRatingManager ratingManager;
 		[SerializeField] private MenuProgressionManager menuProgression;
 
@@ -204,15 +208,53 @@ namespace IsometricMobile.Kitchen
 			if (front == null || !front.IsReadyToBeServed) return;
 
 			var qSys = CookingQualitySystem.Instance;
-			int sellPrice = qSys != null
-    			? qSys.GetMenuPrice(dish.Recipe.RecipeId, dish.Recipe.SellPrice)
-    			: dish.Recipe.SellPrice;
-			Money += sellPrice;
+			int sellPrice = GameSessionManager.Instance != null
+				? GameSessionManager.Instance.GetMenuPrice(dish.Recipe.RecipeId, dish.Recipe.SellPrice)
+				: (qSys != null
+					? qSys.GetMenuPrice(dish.Recipe.RecipeId, dish.Recipe.SellPrice)
+					: dish.Recipe.SellPrice);
 
-			bool highQuality = dish.QualityData.Score > 75f;
-			string floatMsg = highQuality ? $"+Rp{sellPrice:N0}\nSempurna!" : $"+Rp{sellPrice:N0}";
-			Color floatColor = highQuality ? new Color(1f, 0.85f, 0.2f) : new Color(0.28f, 0.9f, 0.42f);
-			WorldFloatingText.Spawn(front.transform.position + Vector3.up * 1.9f, floatMsg, floatColor);
+			int dishGrade = CookingQualitySystem.RoundDishGrade(dish.EffectiveStar);
+			int tip = 0;
+			if (dish.State != KitchenItemState.Burned)
+			{
+				float tipChance = dishGrade >= 3 ? 0.20f : (dishGrade == 2 ? 0.10f : 0f);
+				if (tipChance > 0f && UnityEngine.Random.value <= tipChance)
+				{
+					float tipRate = dishGrade >= 3 ? 0.15f : 0.10f;
+					tip = Mathf.Max(1000, Mathf.RoundToInt((sellPrice * tipRate) / 500f) * 500);
+				}
+			}
+
+			Money += sellPrice + tip;
+
+			DishTasteTier tier = dish.QualityData.Tier;
+			string floatMsg;
+			Color floatColor;
+			float floatSize;
+			if (tier == DishTasteTier.Mantap)
+			{
+				floatMsg = $"+Rp{sellPrice:N0}\nMantap!";
+				floatColor = new Color(1f, 0.86f, 0.18f);
+				floatSize = 1.22f;
+			}
+			else if (tier == DishTasteTier.Enak)
+			{
+				floatMsg = $"+Rp{sellPrice:N0}\nEnak!";
+				floatColor = new Color(0.45f, 0.96f, 0.42f);
+				floatSize = 1.16f;
+			}
+			else
+			{
+				floatMsg = $"+Rp{sellPrice:N0}";
+				floatColor = new Color(0.28f, 0.90f, 0.42f);
+				floatSize = 1.14f;
+			}
+			WorldFloatingText.Spawn(front.transform.position + Vector3.up * 1.9f, floatMsg, floatColor, 1.1f, floatSize);
+			if (tip > 0)
+			{
+				WorldFloatingText.Spawn(front.transform.position + Vector3.up * 2.45f, $"+Rp{tip:N0} Tip!", new Color(1f, 0.86f, 0.16f), 1.25f, 1.18f);
+			}
 
 			// Setor bertahap untuk double order: jika belum lengkap, NPC tetap menunggu porsi berikutnya
 			bool orderCompleted = front.TryReceiveDishPortion(partialOrderPatienceBonus);
@@ -228,12 +270,12 @@ namespace IsometricMobile.Kitchen
 
 			if (ratingManager != null)
 			{
-			    float foodReview = qSys != null
-				    ? qSys.CalculateReviewScore(dish.QualityData, sellPrice)
-				    : Mathf.Lerp(1f, 10f, Mathf.Clamp01(dish.Freshness / 100f));
-			    float serviceReview = Mathf.Lerp(1f, 10f, Mathf.Clamp01(patienceRatio));
-			    float reviewScore = foodReview * 0.7f + serviceReview * 0.3f;
-			    ratingManager.RecordServedCustomer(reviewScore);
+				float foodReview = qSys != null
+					? qSys.CalculateReviewScore(dish.QualityData, sellPrice, dishGrade)
+					: Mathf.Clamp(Mathf.Lerp(1f, 10f, Mathf.Clamp01(dish.Freshness / 100f)) + (dishGrade >= 3 ? 1.0f : (dishGrade == 2 ? 0.5f : 0f)), 1f, 10f);
+				float serviceReview = Mathf.Lerp(1f, 10f, Mathf.Clamp01(patienceRatio));
+				float reviewScore = foodReview * 0.7f + serviceReview * 0.3f;
+				ratingManager.RecordServedCustomer(reviewScore);
 			}
 
 			TryReserveAnySeat(out DiningTable table, out Transform seat);
@@ -242,10 +284,26 @@ namespace IsometricMobile.Kitchen
 			OnStatsChanged?.Invoke();
 		}
 
+		public int AdvanceServeCombo()
+		{
+			if (Time.time - _lastServeTime <= 12f)
+			{
+				_serveComboCount++;
+			}
+			else
+			{
+				_serveComboCount = 0;
+			}
+
+			_lastServeTime = Time.time;
+			return _serveComboCount;
+		}
+
 		public void NotifyCustomerTimedOut(CustomerAgent agent)
 		{
 			if (_queue.Remove(agent))
 			{
+				_serveComboCount = 0;
 				LostCount++;
 				ratingManager?.RecordWalkout();
 				ShiftQueueForward();
@@ -290,6 +348,17 @@ namespace IsometricMobile.Kitchen
 				for (int i = 0; i < cols.Length; i++)
 				{
 					cols[i].enabled = false;
+				}
+
+				if (npcSkinMaterials != null && npcSkinMaterials.Length > 0)
+				{
+					NpcSkinRandomizer randomizer = body.GetComponent<NpcSkinRandomizer>();
+					if (randomizer == null)
+					{
+						randomizer = body.AddComponent<NpcSkinRandomizer>();
+					}
+					randomizer.SetSkinMaterials(npcSkinMaterials);
+					_lastNpcSkinIndex = randomizer.ApplyRandomSkin(_lastNpcSkinIndex);
 				}
 
 				overheadAnchor = FindChildByName(body.transform, "OverheadUiPoint");

@@ -192,11 +192,13 @@ namespace IsometricMobile.Kitchen
 				if (IsPlaceableDish(item))
 				{
 					_placedDish = item;
+					WorldFloatingText.PunchScale(transform, 0.14f, 0.15f);
 					RefreshVisual();
 					return;
 				}
 
 				_addedItems.Add(item);
+				WorldFloatingText.PunchScale(transform, 0.14f, 0.15f);
 
 				// Otomatis jadi masakan mentah siap wok begitu semua bahan resep lengkap.
 				if (TryFindMatchingRecipe(out RecipeDefinition recipe))
@@ -205,8 +207,7 @@ namespace IsometricMobile.Kitchen
 					if (player.TryGiveItem(dish))
 					{
 						_addedItems.Clear();
-						AudioManager.Instance?.PlaySfx(AudioManager.Instance.prepCombine);
-						WorldFloatingText.Spawn(transform.position + Vector3.up * 1.35f, "Siap Masak!", new Color(1f, 0.96f, 0.86f));
+						SpawnPrepCombineFeedback(recipe, dish);
 					}
 				}
 			}
@@ -219,6 +220,10 @@ namespace IsometricMobile.Kitchen
 				{
 					_placedDish = dishToGive;
 				}
+				else
+				{
+					WorldFloatingText.PunchScale(transform, 0.12f, 0.15f);
+				}
 			}
 			else if (TryFindMatchingRecipe(out RecipeDefinition recipe))
 			{
@@ -226,8 +231,7 @@ namespace IsometricMobile.Kitchen
 				if (player.TryGiveItem(dish))
 				{
 					_addedItems.Clear();
-					AudioManager.Instance?.PlaySfx(AudioManager.Instance.prepCombine);
-					WorldFloatingText.Spawn(transform.position + Vector3.up * 1.35f, "Siap Masak!", new Color(1f, 0.96f, 0.86f));
+					SpawnPrepCombineFeedback(recipe, dish);
 				}
 			}
 			else
@@ -239,6 +243,10 @@ namespace IsometricMobile.Kitchen
 				if (!player.TryGiveItem(item))
 				{
 					_addedItems.Add(item);
+				}
+				else
+				{
+					WorldFloatingText.PunchScale(transform, 0.12f, 0.15f);
 				}
 			}
 
@@ -353,10 +361,24 @@ namespace IsometricMobile.Kitchen
 			    ? totalStars / _addedItems.Count
 			    : 1f;
 
+			int roundedGrade = CookingQualitySystem.RoundDishGrade(avgStarFloat);
 			KitchenItemInstance dish = new KitchenItemInstance(recipe, _ingredientBuffer, averageFreshness);
-			dish.AverageStar = avgStarFloat;
-			dish.Star = (IngredientStar)Mathf.Clamp(Mathf.RoundToInt(avgStarFloat), 1, 3);
+			dish.AverageStar = roundedGrade;
+			dish.Star = (IngredientStar)roundedGrade;
 			return dish;
+		}
+
+		private void SpawnPrepCombineFeedback(RecipeDefinition recipe, KitchenItemInstance dish)
+		{
+			WorldFloatingText.PunchScale(transform, 0.18f, 0.15f);
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.prepCombine);
+
+			int grade = dish != null ? CookingQualitySystem.RoundDishGrade(dish.EffectiveStar) : 1;
+			string stars = new string('★', grade);
+			string dishName = recipe != null ? recipe.DisplayName : "Siap Masak!";
+			Color textColor = grade >= 2 ? new Color(1f, 0.88f, 0.22f) : new Color(1f, 0.96f, 0.86f);
+			float size = grade >= 2 ? 1.08f : 1.0f;
+			WorldFloatingText.Spawn(transform.position + Vector3.up * 1.35f, $"{dishName} • Grade {stars}", textColor, 1.2f, size);
 		}
 		private void RefreshVisual()
 		{

@@ -45,10 +45,14 @@ namespace IsometricMobile.Kitchen
         [Header("Playback Settings")]
         [SerializeField, Range(0f, 0.1f)] private float pitchJitter = 0.04f;
         [SerializeField, Range(0f, 1f)] private float wokLoopVolume = 0.55f;
+        [SerializeField, Range(0.2f, 1f)] private float wokDuckScale = 0.60f;
+        [SerializeField, Min(0.1f)] private float wokDuckDuration = 0.40f;
 
         private AudioSource _sfxSource;
         private AudioSource _wokLoopSource;
         private int _activeWokCount;
+        private float _wokDuckTimer;
+        private float _wokDuckFactor = 1f;
 
         private void Awake()
         {
@@ -69,6 +73,28 @@ namespace IsometricMobile.Kitchen
             {
                 Instance = null;
             }
+        }
+
+        private void Update()
+        {
+            if (_wokLoopSource == null || !_wokLoopSource.isPlaying)
+            {
+                _wokDuckFactor = 1f;
+                return;
+            }
+
+            float dt = Time.unscaledDeltaTime;
+            if (_wokDuckTimer > 0f)
+            {
+                _wokDuckTimer = Mathf.Max(0f, _wokDuckTimer - dt);
+                _wokDuckFactor = Mathf.MoveTowards(_wokDuckFactor, wokDuckScale, dt * 8f);
+            }
+            else
+            {
+                _wokDuckFactor = Mathf.MoveTowards(_wokDuckFactor, 1f, dt * 3.5f);
+            }
+
+            _wokLoopSource.volume = wokLoopVolume * _wokDuckFactor;
         }
 
         private void EnsureAudioSources()
@@ -105,8 +131,30 @@ namespace IsometricMobile.Kitchen
         {
             if (clip == null) return;
             EnsureAudioSources();
+            MaybeDuckWok(clip);
             _sfxSource.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
             _sfxSource.PlayOneShot(clip, Mathf.Clamp01(volumeScale));
+        }
+
+        /// <summary>
+        /// Plays an SFX with ascending combo pitch (+0.05 per step, max +0.30).
+        /// </summary>
+        public void PlayComboSfx(AudioClip clip, int comboStep, float volumeScale = 1f)
+        {
+            if (clip == null) return;
+            EnsureAudioSources();
+            MaybeDuckWok(clip);
+            float stepBoost = Mathf.Min(0.30f, Mathf.Max(0, comboStep) * 0.05f);
+            _sfxSource.pitch = 1f + stepBoost + Random.Range(-0.01f, 0.01f);
+            _sfxSource.PlayOneShot(clip, Mathf.Clamp01(volumeScale));
+        }
+
+        private void MaybeDuckWok(AudioClip clip)
+        {
+            if (clip == dishReady || clip == cashRegister || clip == upgradeChime || clip == burnWarning)
+            {
+                _wokDuckTimer = Mathf.Max(_wokDuckTimer, wokDuckDuration);
+            }
         }
 
         public void StartWokCookingAudio()

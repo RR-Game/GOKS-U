@@ -238,6 +238,7 @@ namespace IsometricMobile.Kitchen
                 _outputQueue.RemoveAt(0);
                 if (player.TryGiveItem(item))
                 {
+                    WorldFloatingText.PunchScale(transform, 0.14f, 0.15f);
                     RefreshVisuals();
                     OnCookerChanged?.Invoke();
                 }
@@ -252,6 +253,7 @@ namespace IsometricMobile.Kitchen
             {
                 player.TakeHeldItem();
                 _loadedRiceKg++;
+                WorldFloatingText.PunchScale(transform, 0.14f, 0.15f);
 
                 if (_loadedRiceKg >= MaxCapacityKg)
                 {
@@ -310,6 +312,8 @@ namespace IsometricMobile.Kitchen
             _cookDurationTotal = 0f;
             RefreshVisuals();
             OnCookerChanged?.Invoke();
+            WorldFloatingText.PunchScale(transform, 0.18f, 0.15f);
+            WorldFloatingText.Spawn(transform.position + Vector3.up * 1.45f, "Nasi Matang!", new Color(1f, 0.96f, 0.88f));
             AudioManager.Instance?.PlaySfx(AudioManager.Instance.riceCookerDone);
         }
 

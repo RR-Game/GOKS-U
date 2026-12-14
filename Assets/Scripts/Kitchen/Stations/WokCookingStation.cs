@@ -90,11 +90,22 @@ namespace IsometricMobile.Kitchen
 				if (_cookTimer >= _activeRecipe.CookDuration)
 				{
 					_currentItem.State = KitchenItemState.Cooked;
+					int cookedGrade = CookingQualitySystem.RoundDishGrade(_currentItem.EffectiveStar);
 					if (CookingQualitySystem.Instance != null)
 					{
 						_currentItem.QualityData = CookingQualitySystem.Instance.EvaluateCookedDish(
-							_currentItem.EffectiveStar, _activeRecipe.SellPrice, false, _currentItem.Freshness);
+							cookedGrade, _activeRecipe.SellPrice, false, _currentItem.Freshness);
 						CookingQualitySystem.Instance.AddCookExp();
+					}
+					else
+					{
+						int fair = Mathf.Max(500, Mathf.RoundToInt((_activeRecipe.SellPrice * CookingQualitySystem.GetGradePriceTolerance(cookedGrade)) / 500f) * 500);
+						_currentItem.QualityData = new DishQualityData
+						{
+							Score = cookedGrade * 20f,
+							Tier = cookedGrade >= 3 ? DishTasteTier.Enak : DishTasteTier.Biasa,
+							FairPrice = fair
+						};
 					}
 					_currentItem.Recipe = _activeRecipe;
 					_burnTimer = 0f;
@@ -113,7 +124,8 @@ namespace IsometricMobile.Kitchen
 
 					_vfx?.UpdateState(true, KitchenItemState.Cooked, 0f);
 					TriggerVisualPunch();
-					WorldFloatingText.Spawn(GetFloatingTextOrigin(), "Matang!", new Color(1f, 0.88f, 0.25f));
+					string gradeText = cookedGrade >= 2 ? $" • Grade {new string('★', cookedGrade)}" : string.Empty;
+					WorldFloatingText.Spawn(GetFloatingTextOrigin(), $"Matang!{gradeText}", new Color(1f, 0.88f, 0.25f));
 				}
 
 				UpdateProgressBar();
@@ -253,6 +265,7 @@ namespace IsometricMobile.Kitchen
 				_vfx?.UpdateState(true, KitchenItemState.Raw, 0f);
 				_vfx?.PlayStartBurst();
 				TriggerVisualPunch();
+				WorldFloatingText.PunchScale(transform, 0.12f, 0.15f);
 				return;
 			}
 
@@ -266,6 +279,7 @@ namespace IsometricMobile.Kitchen
 			ResetVisualScale();
 			ReleaseCookingPlayer();
 			UpdateVisuals();
+			WorldFloatingText.PunchScale(transform, 0.12f, 0.15f);
 			player.TryGiveItem(finishedItem);
 		}
 
