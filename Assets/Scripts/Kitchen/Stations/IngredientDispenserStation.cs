@@ -37,7 +37,11 @@ namespace IsometricMobile.Kitchen
             }
 
             KitchenItemInstance spawned = new KitchenItemInstance(ingredient, ingredient.MaxFreshness);
-            player.TryGiveItem(spawned);
+            if (player.TryGiveItem(spawned))
+            {
+                AudioManager.Instance?.PlaySfx(AudioManager.Instance.itemPickup);
+                WorldFloatingText.PunchScale(transform, 0.14f, 0.14f);
+            }
         }
 
         public void SetHighlighted(bool highlighted)

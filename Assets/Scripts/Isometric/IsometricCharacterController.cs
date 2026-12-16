@@ -37,7 +37,12 @@ namespace IsometricMobile
 		[SerializeField, Range(0.01f, 0.5f)] private float walkThreshold = 0.08f;
 		[SerializeField, Min(0f)] private float animDampTime = 0.08f;
 
+		[Header("Audio")]
+		[SerializeField, Min(0.1f)] private float footstepInterval = 0.36f;
+		[SerializeField, Range(0f, 1f)] private float footstepVolume = 0.16f;
+
 		private PlayerCarryInteractor _carryInteractor;
+		private float _footstepTimer;
 		private int _isCarryingHash;
 		private int _isCookingHash;
 		private bool _hasIsCarryingParam;
@@ -126,7 +131,25 @@ namespace IsometricMobile
 			Vector3 totalVelocity = _horizontalVelocity + Vector3.up * _verticalVelocity;
 			_controller.Move(totalVelocity * dt);
 
+			UpdateFootstepAudio(dt);
 			UpdateAnimation(dt);
+		}
+
+		private void UpdateFootstepAudio(float dt)
+		{
+			if (IsGrounded && !IsCooking && NormalizedSpeed > 0.25f)
+			{
+				_footstepTimer -= dt;
+				if (_footstepTimer <= 0f)
+				{
+					_footstepTimer = footstepInterval;
+					AudioManager.Instance?.PlaySfx(AudioManager.Instance.footstepSoft, footstepVolume);
+				}
+			}
+			else if (_footstepTimer > 0.08f)
+			{
+				_footstepTimer = 0.08f;
+			}
 		}
 		/// <summary>Assigns scene references programmatically (used by editor setup tools).</summary>
 		public void ConfigureReferences(MobileVirtualJoystick joystick, Transform camTransform)

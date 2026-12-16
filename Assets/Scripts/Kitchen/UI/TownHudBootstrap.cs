@@ -762,6 +762,7 @@ namespace IsometricMobile.Kitchen
 
 		private void HandleActionClicked()
 		{
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick, 0.55f);
 			if (_interactor != null)
 			{
 				_interactor.TryInteract();

@@ -40,16 +40,19 @@ namespace IsometricMobile.Kitchen
 
         private float _refreshTimer;
         private GameDayManager _subscribedManager;
+        private Button _boundContinueButton;
 
         private void OnEnable()
         {
             SubscribeToManager();
+            BindSummaryButtonSfx();
             RefreshAll();
         }
 
         private void OnDisable()
         {
             UnsubscribeFromManager();
+            UnbindSummaryButtonSfx();
         }
 
         private void SubscribeToManager()
@@ -77,6 +80,32 @@ namespace IsometricMobile.Kitchen
 
             _subscribedManager.OnStateChanged -= RefreshAll;
             _subscribedManager = null;
+        }
+
+        private void BindSummaryButtonSfx()
+        {
+            Button btn = summaryActionLabel != null ? summaryActionLabel.GetComponentInParent<Button>(true) : null;
+            if (btn == _boundContinueButton) return;
+            UnbindSummaryButtonSfx();
+            _boundContinueButton = btn;
+            if (_boundContinueButton != null)
+            {
+                _boundContinueButton.onClick.AddListener(HandleContinueDayClicked);
+            }
+        }
+
+        private void UnbindSummaryButtonSfx()
+        {
+            if (_boundContinueButton != null)
+            {
+                _boundContinueButton.onClick.RemoveListener(HandleContinueDayClicked);
+                _boundContinueButton = null;
+            }
+        }
+
+        private void HandleContinueDayClicked()
+        {
+            AudioManager.Instance?.PlaySfx(AudioManager.Instance.storeOpenClose);
         }
 
         private void Update()
@@ -124,6 +153,7 @@ namespace IsometricMobile.Kitchen
             summaryActionLabel = actionLabel;
 
             SubscribeToManager();
+            BindSummaryButtonSfx();
             RefreshAll();
         }
 

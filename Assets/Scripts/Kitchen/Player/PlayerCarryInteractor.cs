@@ -81,6 +81,7 @@ namespace IsometricMobile.Kitchen
             if (carryVisual != null)
             {
                 carryVisual.Refresh(HeldItem);
+                WorldFloatingText.PunchScale(carryVisual.transform, 0.14f, 0.14f);
             }
 
             RefreshPromptAndNotify();

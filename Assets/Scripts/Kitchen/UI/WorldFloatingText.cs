@@ -5,23 +5,25 @@ using UnityEngine.UI;
 namespace IsometricMobile.Kitchen
 {
 	/// <summary>
-	/// Lightweight pooled world-space floating text with overshoot pop-in,
+	/// Lightweight pooled floating text rendered on a shared ScreenSpaceOverlay Canvas
+	/// (sortingOrder = 150, non-blocking raycasts) so popups never clip behind 3D models,
 	/// plus a pooled squash-and-stretch PunchScale helper for kitchen stations.
 	/// </summary>
 	public class WorldFloatingText : MonoBehaviour
 	{
-		private const int InitialPoolSize = 8;
+		private const int InitialPoolSize = 10;
 		private const float DefaultDuration = 1.1f;
 		private const float RiseHeight = 0.95f;
 		private const float PopInTime = 0.18f;
+		private const int OverlaySortingOrder = 150;
 
 		private class FloatingEntry
 		{
 			public GameObject Root;
-			public Transform Transform;
+			public RectTransform RectTransform;
 			public CanvasGroup CanvasGroup;
 			public Text Label;
-			public Vector3 StartPosition;
+			public Vector3 WorldPosition;
 			public float ArcOffsetX;
 			public float SizeScale;
 			public float Elapsed;
@@ -40,9 +42,12 @@ namespace IsometricMobile.Kitchen
 
 		public static WorldFloatingText Instance { get; private set; }
 
-		private readonly List<FloatingEntry> _pool = new List<FloatingEntry>();
-		private readonly List<PunchEntry> _punches = new List<PunchEntry>();
+		private readonly List<FloatingEntry> _pool = new List<FloatingEntry>(InitialPoolSize);
+		private readonly List<PunchEntry> _punches = new List<PunchEntry>(8);
+		private readonly Stack<PunchEntry> _punchPool = new Stack<PunchEntry>(8);
 		private Camera _mainCamera;
+		private Canvas _overlayCanvas;
+		private RectTransform _overlayRect;
 		private Font _font;
 
 		public static void Spawn(
@@ -87,6 +92,12 @@ namespace IsometricMobile.Kitchen
 			}
 
 			Instance = this;
+			if (transform.parent == null)
+			{
+				DontDestroyOnLoad(gameObject);
+			}
+
+			EnsureOverlayCanvas();
 			_mainCamera = Camera.main;
 			ResolveFont();
 
@@ -104,6 +115,42 @@ namespace IsometricMobile.Kitchen
 			}
 		}
 
+		private void EnsureOverlayCanvas()
+		{
+			if (_overlayCanvas != null && _overlayRect != null)
+			{
+				return;
+			}
+
+			Canvas canvas = GetComponent<Canvas>();
+			if (canvas == null)
+			{
+				canvas = gameObject.AddComponent<Canvas>();
+			}
+			canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+			canvas.sortingOrder = OverlaySortingOrder;
+			canvas.pixelPerfect = false;
+
+			CanvasScaler scaler = GetComponent<CanvasScaler>();
+			if (scaler == null)
+			{
+				scaler = gameObject.AddComponent<CanvasScaler>();
+			}
+			scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+			scaler.referenceResolution = new Vector2(1920f, 1080f);
+			scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+			scaler.matchWidthOrHeight = 0.5f;
+
+			GraphicRaycaster raycaster = GetComponent<GraphicRaycaster>();
+			if (raycaster != null)
+			{
+				raycaster.enabled = false;
+			}
+
+			_overlayCanvas = canvas;
+			_overlayRect = GetComponent<RectTransform>();
+		}
+
 		public void Show(
 			Vector3 worldPosition,
 			string message,
@@ -113,25 +160,20 @@ namespace IsometricMobile.Kitchen
 		{
 			if (string.IsNullOrEmpty(message)) return;
 
+			EnsureOverlayCanvas();
 			FloatingEntry entry = AcquireEntry();
-			entry.StartPosition = worldPosition;
+			entry.WorldPosition = worldPosition;
 			entry.ArcOffsetX = Random.Range(-0.18f, 0.18f);
 			entry.SizeScale = Mathf.Clamp(sizeScale, 0.7f, 1.8f);
-			entry.Transform.position = worldPosition;
-			entry.Transform.localScale = Vector3.one * (0.01f * entry.SizeScale * 0.5f);
 			entry.Elapsed = 0f;
 			entry.Duration = Mathf.Max(0.35f, duration);
 			entry.Active = true;
 			entry.Label.text = message;
 			entry.Label.color = color;
 			entry.CanvasGroup.alpha = 1f;
-			entry.Root.SetActive(true);
+			entry.RectTransform.localScale = Vector3.zero;
 
-			if (_mainCamera == null) _mainCamera = Camera.main;
-			if (_mainCamera != null)
-			{
-				entry.Transform.rotation = _mainCamera.transform.rotation;
-			}
+			UpdateEntryScreenPosition(entry, 0f);
 		}
 
 		private void TriggerPunch(Transform target, float intensity, float duration)
@@ -147,25 +189,23 @@ namespace IsometricMobile.Kitchen
 				}
 			}
 
-			_punches.Add(new PunchEntry
-			{
-				Target = target,
-				BaseScale = target.localScale,
-				Elapsed = 0f,
-				Duration = Mathf.Max(0.06f, duration),
-				Intensity = Mathf.Max(0.05f, intensity)
-			});
+			PunchEntry entry = _punchPool.Count > 0 ? _punchPool.Pop() : new PunchEntry();
+			entry.Target = target;
+			entry.BaseScale = target.localScale;
+			entry.Elapsed = 0f;
+			entry.Duration = Mathf.Max(0.06f, duration);
+			entry.Intensity = Mathf.Max(0.05f, intensity);
+			_punches.Add(entry);
 		}
 
 		private void LateUpdate()
 		{
-			if (_mainCamera == null)
+			if (_mainCamera == null || !_mainCamera.isActiveAndEnabled)
 			{
 				_mainCamera = Camera.main;
 			}
 
 			float dt = Time.deltaTime;
-			Quaternion camRot = _mainCamera != null ? _mainCamera.transform.rotation : Quaternion.identity;
 
 			for (int i = 0; i < _pool.Count; i++)
 			{
@@ -177,16 +217,19 @@ namespace IsometricMobile.Kitchen
 				if (t >= 1f)
 				{
 					entry.Active = false;
-					entry.Root.SetActive(false);
+					if (entry.Root.activeSelf)
+					{
+						entry.Root.SetActive(false);
+					}
 					continue;
 				}
 
-				// Pop-in overshoot: 0.5 -> 1.18 -> 1.0 in first 0.18s
+				// Pop-in overshoot: 0 -> 1.18 -> 1.0 in first 0.18s
 				float popMul;
 				if (entry.Elapsed < 0.10f)
 				{
 					float k = Mathf.Clamp01(entry.Elapsed / 0.10f);
-					popMul = Mathf.Lerp(0.5f, 1.18f, 1f - (1f - k) * (1f - k));
+					popMul = Mathf.Lerp(0f, 1.18f, 1f - (1f - k) * (1f - k));
 				}
 				else if (entry.Elapsed < PopInTime)
 				{
@@ -197,24 +240,62 @@ namespace IsometricMobile.Kitchen
 				{
 					popMul = 1.0f;
 				}
-				entry.Transform.localScale = Vector3.one * (0.01f * entry.SizeScale * popMul);
 
-				// Smooth upward curved motion
-				float easeUp = 1f - Mathf.Pow(1f - t, 2.4f);
-				float swayX = Mathf.Sin(t * Mathf.PI) * entry.ArcOffsetX;
-				Vector3 camRight = _mainCamera != null ? _mainCamera.transform.right : Vector3.right;
-				entry.Transform.position = entry.StartPosition + Vector3.up * (RiseHeight * easeUp) + camRight * swayX;
+				float scale = entry.SizeScale * popMul;
+				entry.RectTransform.localScale = new Vector3(scale, scale, 1f);
 
-				if (_mainCamera != null)
-				{
-					entry.Transform.rotation = camRot;
-				}
+				UpdateEntryScreenPosition(entry, t);
 
 				float alpha = t < 0.48f ? 1f : Mathf.Clamp01(1f - (t - 0.48f) / 0.52f);
 				entry.CanvasGroup.alpha = alpha;
 			}
 
 			UpdatePunches(dt);
+		}
+
+		private void UpdateEntryScreenPosition(FloatingEntry entry, float t)
+		{
+			if (_mainCamera == null || !_mainCamera.isActiveAndEnabled)
+			{
+				_mainCamera = Camera.main;
+			}
+
+			if (_mainCamera == null || _overlayRect == null)
+			{
+				if (entry.Root.activeSelf)
+				{
+					entry.Root.SetActive(false);
+				}
+				return;
+			}
+
+			float easeUp = 1f - Mathf.Pow(1f - t, 2.4f);
+			float swayX = Mathf.Sin(t * Mathf.PI) * entry.ArcOffsetX;
+			Vector3 worldPos = entry.WorldPosition + Vector3.up * (RiseHeight * easeUp) + _mainCamera.transform.right * swayX;
+			Vector3 screenPos = _mainCamera.WorldToScreenPoint(worldPos);
+
+			if (screenPos.z <= 0f)
+			{
+				if (entry.Root.activeSelf)
+				{
+					entry.Root.SetActive(false);
+				}
+				return;
+			}
+
+			if (!entry.Root.activeSelf)
+			{
+				entry.Root.SetActive(true);
+			}
+
+			if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
+				_overlayRect,
+				new Vector2(screenPos.x, screenPos.y),
+				null,
+				out Vector2 localPos))
+			{
+				entry.RectTransform.anchoredPosition = localPos;
+			}
 		}
 
 		private void UpdatePunches(float dt)
@@ -225,6 +306,7 @@ namespace IsometricMobile.Kitchen
 				if (p.Target == null)
 				{
 					_punches.RemoveAt(i);
+					_punchPool.Push(p);
 					continue;
 				}
 
@@ -233,7 +315,9 @@ namespace IsometricMobile.Kitchen
 				if (t >= 1f)
 				{
 					p.Target.localScale = p.BaseScale;
+					p.Target = null;
 					_punches.RemoveAt(i);
+					_punchPool.Push(p);
 					continue;
 				}
 
@@ -263,24 +347,22 @@ namespace IsometricMobile.Kitchen
 
 		private FloatingEntry CreateEntry()
 		{
-			GameObject go = new GameObject("FloatingTextItem");
+			GameObject go = new GameObject("FloatingTextItem", typeof(RectTransform));
 			go.transform.SetParent(transform, false);
-			go.transform.localScale = Vector3.one * 0.01f;
-
-			Canvas canvas = go.AddComponent<Canvas>();
-			canvas.renderMode = RenderMode.WorldSpace;
-			canvas.sortingOrder = 50;
 
 			RectTransform rt = go.GetComponent<RectTransform>();
-			rt.sizeDelta = new Vector2(400f, 110f);
+			rt.anchorMin = new Vector2(0.5f, 0.5f);
+			rt.anchorMax = new Vector2(0.5f, 0.5f);
+			rt.pivot = new Vector2(0.5f, 0.5f);
+			rt.sizeDelta = new Vector2(460f, 96f);
 
 			CanvasGroup cg = go.AddComponent<CanvasGroup>();
 			cg.interactable = false;
 			cg.blocksRaycasts = false;
 
-			GameObject textGo = new GameObject("Label");
+			GameObject textGo = new GameObject("Label", typeof(RectTransform));
 			textGo.transform.SetParent(go.transform, false);
-			RectTransform textRt = textGo.AddComponent<RectTransform>();
+			RectTransform textRt = textGo.GetComponent<RectTransform>();
 			textRt.anchorMin = Vector2.zero;
 			textRt.anchorMax = Vector2.one;
 			textRt.offsetMin = Vector2.zero;
@@ -288,7 +370,7 @@ namespace IsometricMobile.Kitchen
 
 			Text label = textGo.AddComponent<Text>();
 			label.font = ResolveFont();
-			label.fontSize = 36;
+			label.fontSize = 32;
 			label.fontStyle = FontStyle.Bold;
 			label.alignment = TextAnchor.MiddleCenter;
 			label.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -296,15 +378,15 @@ namespace IsometricMobile.Kitchen
 			label.raycastTarget = false;
 
 			Outline outline = textGo.AddComponent<Outline>();
-			outline.effectColor = new Color(0.08f, 0.05f, 0.03f, 0.95f);
-			outline.effectDistance = new Vector2(2f, -2f);
+			outline.effectColor = new Color32(70, 42, 22, 255); // #462a16
+			outline.effectDistance = new Vector2(2.5f, -2.5f);
 
 			go.SetActive(false);
 
 			return new FloatingEntry
 			{
 				Root = go,
-				Transform = go.transform,
+				RectTransform = rt,
 				CanvasGroup = cg,
 				Label = label,
 				SizeScale = 1f,

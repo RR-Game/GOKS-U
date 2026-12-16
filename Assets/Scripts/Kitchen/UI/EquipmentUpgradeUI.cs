@@ -173,13 +173,29 @@ namespace IsometricMobile.Kitchen
 
         private void HandleUpgradeClicked()
         {
-            _menu?.TryUpgrade();
+            if (_menu != null && _menu.TryUpgrade())
+            {
+                AudioManager.Instance?.PlaySfx(AudioManager.Instance.upgradeChime);
+                if (_upgradeButton != null) WorldFloatingText.PunchScale(_upgradeButton.transform, 0.14f, 0.14f);
+            }
+            else
+            {
+                AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+            }
             Refresh();
         }
 
         private void HandleCookerUpgradeClicked()
         {
-            _riceCooker?.TryUpgrade(_queue);
+            if (_riceCooker != null && _riceCooker.TryUpgrade(_queue))
+            {
+                AudioManager.Instance?.PlaySfx(AudioManager.Instance.upgradeChime);
+                if (_cookerUpgradeButton != null) WorldFloatingText.PunchScale(_cookerUpgradeButton.transform, 0.14f, 0.14f);
+            }
+            else
+            {
+                AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+            }
             Refresh();
         }
 

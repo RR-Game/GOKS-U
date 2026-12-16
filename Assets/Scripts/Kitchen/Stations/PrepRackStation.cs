@@ -91,6 +91,8 @@ namespace IsometricMobile.Kitchen
 				}
 
 				_stored.Add(item);
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.itemPlace);
+				WorldFloatingText.PunchScale(transform, 0.14f, 0.14f);
 				RefreshVisual();
 				return;
 			}
@@ -154,6 +156,11 @@ namespace IsometricMobile.Kitchen
 			if (!player.TryGiveItem(item))
 			{
 				_stored.Insert(index, item);
+			}
+			else
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.itemPickup);
+				WorldFloatingText.PunchScale(transform, 0.14f, 0.14f);
 			}
 
 			RefreshVisual();

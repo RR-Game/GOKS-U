@@ -195,7 +195,7 @@ namespace IsometricMobile.Kitchen
 
             _interactor.TakeHeldItem();
             AddEnergy(eatEnergyRestore);
-            AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
+            AudioManager.Instance?.PlaySfx(AudioManager.Instance.eatBite);
             WorldFloatingText.Spawn(
                 transform.position + Vector3.up * 1.9f,
                 $"+{Mathf.RoundToInt(eatEnergyRestore)} Energi",

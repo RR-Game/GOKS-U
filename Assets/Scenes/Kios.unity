@@ -13799,6 +13799,12 @@ MonoBehaviour:
   riceCookerDone: {fileID: 8300000, guid: b17896d8f3a2c0148b49c57b288f3c4a, type: 3}
   storageOpen: {fileID: 8300000, guid: 4e6692c8f34067f45b02982a3ff1c28b, type: 3}
   trashDump: {fileID: 8300000, guid: 6be5fbf322ca26140af4b162cb01bccb, type: 3}
+  itemPickup: {fileID: 8300000, guid: c5b37671e9b03a54fb05bb13382e0a45, type: 3}
+  itemPlace: {fileID: 8300000, guid: 83c24c4bbe6dd3e42870779542c488aa, type: 3}
+  eatBite: {fileID: 8300000, guid: 97e69ca11f90e924d9266d8ec3d6ccbe, type: 3}
+  storeOpenClose: {fileID: 8300000, guid: 421698e71d29b9c418c769f65a3cf36b, type: 3}
+  riceCookerStart: {fileID: 8300000, guid: bd94002d8cd1ebd40a2affa2fb667d83, type: 3}
+  footstepSoft: {fileID: 8300000, guid: ae87c87e5bc33f440bcad0379a8937aa, type: 3}
   customerBell: {fileID: 8300000, guid: a6dae28e964cdc6448847c3b918cbd0b, type: 3}
   cashRegister: {fileID: 8300000, guid: 68ef4faf8324c0246b3240afe19836b1, type: 3}
   customerHappy: {fileID: 8300000, guid: 01c14ddbfa92bed4e84503ff722bf2ac, type: 3}
@@ -13810,9 +13816,11 @@ MonoBehaviour:
   editPlace: {fileID: 8300000, guid: b013d2a0f08dd224892750470f5d809b, type: 3}
   doorTransition: {fileID: 8300000, guid: 4b4e5b6d1481ac643b67284398893a5b, type: 3}
   pitchJitter: 0.04
-  wokLoopVolume: 0.55
+  wokLoopVolume: 0.32
   wokDuckScale: 0.6
   wokDuckDuration: 0.4
+  clipCooldownSeconds: 0.045
+  wokLowPassCutoff: 6500
 --- !u!4 &869151862
 Transform:
   m_ObjectHideFlags: 0

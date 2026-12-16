@@ -110,11 +110,35 @@ namespace IsometricMobile.Kitchen
 
             if (panelRoot != null)
             {
+                EnsurePopupSortingAboveFloatingLabels();
                 panelRoot.transform.SetAsLastSibling();
                 panelRoot.SetActive(true);
             }
 
             IsOpen = true;
+        }
+
+        private void EnsurePopupSortingAboveFloatingLabels()
+        {
+            if (panelRoot == null) return;
+            Canvas panelCanvas = panelRoot.GetComponent<Canvas>();
+            if (panelCanvas == null)
+            {
+                Canvas parentCanvas = panelRoot.GetComponentInParent<Canvas>();
+                if (parentCanvas != null && parentCanvas.sortingOrder >= 220)
+                {
+                    return;
+                }
+
+                panelCanvas = panelRoot.AddComponent<Canvas>();
+            }
+
+            panelCanvas.overrideSorting = true;
+            panelCanvas.sortingOrder = 220;
+            if (panelRoot.GetComponent<GraphicRaycaster>() == null)
+            {
+                panelRoot.AddComponent<GraphicRaycaster>();
+            }
         }
 
         public void Close()

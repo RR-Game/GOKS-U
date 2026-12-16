@@ -150,14 +150,29 @@ namespace IsometricMobile.Kitchen
 
         private void HandleToggleClicked()
         {
-            _dayManager?.ToggleStore();
+            if (_dayManager == null || _dayManager.State != GameDayState.Running)
+            {
+                AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+                return;
+            }
+
+            _dayManager.ToggleStore();
+            AudioManager.Instance?.PlaySfx(AudioManager.Instance.storeOpenClose);
+            WorldFloatingText.PunchScale(_toggleButton != null ? _toggleButton.transform : transform, 0.12f, 0.14f);
         }
 
         private void HandleEndDayClicked()
         {
             if (_dayManager == null || _dayManager.IsStoreOpen || _dayManager.State != GameDayState.Running)
             {
+                AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
                 return;
+            }
+
+            AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick, 0.65f);
+            if (_endDayButton != null)
+            {
+                WorldFloatingText.PunchScale(_endDayButton.transform, 0.12f, 0.14f);
             }
 
             if (confirmPanel != null)
@@ -172,17 +187,27 @@ namespace IsometricMobile.Kitchen
 
         private void HandleConfirmEndDayYes()
         {
-            CloseConfirmPanel();
+            CloseConfirmPanel(playClick: false);
             if (_dayManager != null && !_dayManager.IsStoreOpen && _dayManager.State == GameDayState.Running)
             {
+                AudioManager.Instance?.PlaySfx(AudioManager.Instance.storeOpenClose);
                 _dayManager.EndDay();
             }
         }
 
         private void CloseConfirmPanel()
         {
+            CloseConfirmPanel(playClick: true);
+        }
+
+        private void CloseConfirmPanel(bool playClick)
+        {
             if (confirmPanel != null)
             {
+                if (playClick && confirmPanel.activeSelf)
+                {
+                    AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick, 0.65f);
+                }
                 confirmPanel.SetActive(false);
             }
         }

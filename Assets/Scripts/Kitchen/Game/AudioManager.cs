@@ -5,11 +5,19 @@ namespace IsometricMobile.Kitchen
 {
     /// <summary>
     /// Singleton persistent audio manager for 2D/isometric kitchen & mobile UI SFX.
-    /// Uses 2 AudioSources: one for one-shot SFX with subtle pitch jitter, and one for
-    /// the continuous wok burner loop managed via reference counter (supports 2 stoves).
+    /// Uses 2 AudioSources: one for one-shot SFX with subtle pitch jitter + per-clip cooldown,
+    /// and one dedicated child source with AudioLowPassFilter for the warm wok burner loop.
     /// </summary>
     public class AudioManager : MonoBehaviour
     {
+        private const int CooldownPoolCapacity = 32;
+
+        private struct ClipCooldownEntry
+        {
+            public AudioClip Clip;
+            public float LastPlayedTime;
+        }
+
         public static AudioManager Instance { get; private set; }
 
         [Header("Mixer Routing")]
@@ -28,6 +36,14 @@ namespace IsometricMobile.Kitchen
         public AudioClip storageOpen;
         public AudioClip trashDump;
 
+        [Header("Item, Vitals & Ambience SFX")]
+        public AudioClip itemPickup;
+        public AudioClip itemPlace;
+        public AudioClip eatBite;
+        public AudioClip storeOpenClose;
+        public AudioClip riceCookerStart;
+        public AudioClip footstepSoft;
+
         [Header("Customer & Economy SFX")]
         public AudioClip customerBell;
         public AudioClip cashRegister;
@@ -44,15 +60,21 @@ namespace IsometricMobile.Kitchen
 
         [Header("Playback Settings")]
         [SerializeField, Range(0f, 0.1f)] private float pitchJitter = 0.04f;
-        [SerializeField, Range(0f, 1f)] private float wokLoopVolume = 0.55f;
+        [SerializeField, Range(0f, 1f)] private float wokLoopVolume = 0.32f;
         [SerializeField, Range(0.2f, 1f)] private float wokDuckScale = 0.60f;
         [SerializeField, Min(0.1f)] private float wokDuckDuration = 0.40f;
+        [SerializeField, Range(0.01f, 0.25f)] private float clipCooldownSeconds = 0.045f;
+        [SerializeField, Range(800f, 22000f)] private float wokLowPassCutoff = 6500f;
 
         private AudioSource _sfxSource;
         private AudioSource _wokLoopSource;
+        private AudioLowPassFilter _wokLowPass;
         private int _activeWokCount;
         private float _wokDuckTimer;
         private float _wokDuckFactor = 1f;
+
+        private readonly ClipCooldownEntry[] _cooldowns = new ClipCooldownEntry[CooldownPoolCapacity];
+        private int _cooldownWriteIndex;
 
         private void Awake()
         {
@@ -101,7 +123,11 @@ namespace IsometricMobile.Kitchen
         {
             if (_sfxSource == null)
             {
-                _sfxSource = gameObject.AddComponent<AudioSource>();
+                _sfxSource = GetComponent<AudioSource>();
+                if (_sfxSource == null)
+                {
+                    _sfxSource = gameObject.AddComponent<AudioSource>();
+                }
                 _sfxSource.playOnAwake = false;
                 _sfxSource.loop = false;
                 _sfxSource.spatialBlend = 0f;
@@ -110,12 +136,32 @@ namespace IsometricMobile.Kitchen
 
             if (_wokLoopSource == null)
             {
-                _wokLoopSource = gameObject.AddComponent<AudioSource>();
+                Transform wokChild = transform.Find("WokLoopSource");
+                if (wokChild == null)
+                {
+                    GameObject childGo = new GameObject("WokLoopSource");
+                    childGo.transform.SetParent(transform, false);
+                    wokChild = childGo.transform;
+                }
+
+                _wokLoopSource = wokChild.GetComponent<AudioSource>();
+                if (_wokLoopSource == null)
+                {
+                    _wokLoopSource = wokChild.gameObject.AddComponent<AudioSource>();
+                }
                 _wokLoopSource.playOnAwake = false;
                 _wokLoopSource.loop = true;
                 _wokLoopSource.spatialBlend = 0f;
                 _wokLoopSource.volume = wokLoopVolume;
                 _wokLoopSource.outputAudioMixerGroup = wokMixerGroup != null ? wokMixerGroup : sfxMixerGroup;
+
+                _wokLowPass = wokChild.GetComponent<AudioLowPassFilter>();
+                if (_wokLowPass == null)
+                {
+                    _wokLowPass = wokChild.gameObject.AddComponent<AudioLowPassFilter>();
+                }
+                _wokLowPass.cutoffFrequency = wokLowPassCutoff;
+                _wokLowPass.lowpassResonanceQ = 0.8f;
             }
         }
 
@@ -130,6 +176,8 @@ namespace IsometricMobile.Kitchen
         public void PlaySfx(AudioClip clip, float volumeScale = 1f)
         {
             if (clip == null) return;
+            if (!TryConsumeCooldown(clip)) return;
+
             EnsureAudioSources();
             MaybeDuckWok(clip);
             _sfxSource.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
@@ -142,11 +190,47 @@ namespace IsometricMobile.Kitchen
         public void PlayComboSfx(AudioClip clip, int comboStep, float volumeScale = 1f)
         {
             if (clip == null) return;
+            if (!TryConsumeCooldown(clip)) return;
+
             EnsureAudioSources();
             MaybeDuckWok(clip);
             float stepBoost = Mathf.Min(0.30f, Mathf.Max(0, comboStep) * 0.05f);
             _sfxSource.pitch = 1f + stepBoost + Random.Range(-0.01f, 0.01f);
             _sfxSource.PlayOneShot(clip, Mathf.Clamp01(volumeScale));
+        }
+
+        private bool TryConsumeCooldown(AudioClip clip)
+        {
+            float now = Time.unscaledTime;
+            for (int i = 0; i < _cooldowns.Length; i++)
+            {
+                if (ReferenceEquals(_cooldowns[i].Clip, clip))
+                {
+                    if (now - _cooldowns[i].LastPlayedTime < clipCooldownSeconds)
+                    {
+                        return false;
+                    }
+
+                    _cooldowns[i].LastPlayedTime = now;
+                    return true;
+                }
+            }
+
+            // Fill an empty slot first before overwriting round-robin
+            for (int i = 0; i < _cooldowns.Length; i++)
+            {
+                if (_cooldowns[i].Clip == null)
+                {
+                    _cooldowns[i].Clip = clip;
+                    _cooldowns[i].LastPlayedTime = now;
+                    return true;
+                }
+            }
+
+            _cooldowns[_cooldownWriteIndex].Clip = clip;
+            _cooldowns[_cooldownWriteIndex].LastPlayedTime = now;
+            _cooldownWriteIndex = (_cooldownWriteIndex + 1) % _cooldowns.Length;
+            return true;
         }
 
         private void MaybeDuckWok(AudioClip clip)

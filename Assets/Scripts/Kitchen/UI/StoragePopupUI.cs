@@ -12,6 +12,7 @@ namespace IsometricMobile.Kitchen
 	public class StoragePopupUI : MonoBehaviour
 	{
 		private const float PopInDuration = 0.15f;
+		private const int PopupSortingOrder = 220;
 
 		private class RowView
 		{
@@ -96,22 +97,7 @@ namespace IsometricMobile.Kitchen
 				return existing;
 			}
 
-			Canvas targetCanvas = ResolveTargetCanvas();
-			if (targetCanvas == null)
-			{
-				GameObject canvasGo = new GameObject("StoragePopupCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-				targetCanvas = canvasGo.GetComponent<Canvas>();
-				targetCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-				targetCanvas.sortingOrder = 110;
-				CanvasScaler scaler = canvasGo.GetComponent<CanvasScaler>();
-				scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-				scaler.referenceResolution = new Vector2(1920f, 1080f);
-				scaler.matchWidthOrHeight = 0.5f;
-			}
-			else if (targetCanvas.GetComponent<GraphicRaycaster>() == null)
-			{
-				targetCanvas.gameObject.AddComponent<GraphicRaycaster>();
-			}
+			Canvas targetCanvas = ResolveStorageOverlayCanvas();
 
 			GameObject root = new GameObject("StoragePopupUI", typeof(RectTransform));
 			root.transform.SetParent(targetCanvas.transform, false);
@@ -122,23 +108,34 @@ namespace IsometricMobile.Kitchen
 			return created;
 		}
 
-		private static Canvas ResolveTargetCanvas()
+		private static Canvas ResolveStorageOverlayCanvas()
 		{
-			KitchenHudUI kitchenHud = FindAnyObjectByType<KitchenHudUI>();
-			if (kitchenHud != null)
+			GameObject existingGo = GameObject.Find("StoragePopupCanvas");
+			if (existingGo != null)
 			{
-				Canvas c = kitchenHud.GetComponentInParent<Canvas>();
-				if (c != null) return c;
+				Canvas existingCanvas = existingGo.GetComponent<Canvas>();
+				if (existingCanvas != null)
+				{
+					existingCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+					existingCanvas.sortingOrder = PopupSortingOrder;
+					if (existingGo.GetComponent<GraphicRaycaster>() == null)
+					{
+						existingGo.AddComponent<GraphicRaycaster>();
+					}
+					return existingCanvas;
+				}
 			}
 
-			TownHudBootstrap townHud = FindAnyObjectByType<TownHudBootstrap>();
-			if (townHud != null)
-			{
-				Canvas c = townHud.GetComponentInParent<Canvas>();
-				if (c != null) return c;
-			}
-
-			return FindAnyObjectByType<Canvas>();
+			GameObject canvasGo = new GameObject("StoragePopupCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+			Canvas targetCanvas = canvasGo.GetComponent<Canvas>();
+			targetCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+			targetCanvas.sortingOrder = PopupSortingOrder;
+			CanvasScaler scaler = canvasGo.GetComponent<CanvasScaler>();
+			scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+			scaler.referenceResolution = new Vector2(1920f, 1080f);
+			scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+			scaler.matchWidthOrHeight = 0.5f;
+			return targetCanvas;
 		}
 
 		private void Awake()
@@ -214,6 +211,7 @@ namespace IsometricMobile.Kitchen
 
 		private void OpenWithPopIn()
 		{
+			EnsureSortingAboveFloatingLabels();
 			transform.SetAsLastSibling();
 			if (_backdropRoot != null)
 			{
@@ -224,6 +222,33 @@ namespace IsometricMobile.Kitchen
 			{
 				_cardTransform.localScale = Vector3.one * 0.88f;
 				_popTimer = 0f;
+			}
+		}
+
+		private void EnsureSortingAboveFloatingLabels()
+		{
+			Canvas rootCanvas = GetComponent<Canvas>();
+			if (rootCanvas != null)
+			{
+				rootCanvas.overrideSorting = true;
+				rootCanvas.sortingOrder = PopupSortingOrder;
+				if (GetComponent<GraphicRaycaster>() == null)
+				{
+					gameObject.AddComponent<GraphicRaycaster>();
+				}
+				return;
+			}
+
+			Canvas parentCanvas = GetComponentInParent<Canvas>();
+			if (parentCanvas != null && parentCanvas.sortingOrder < PopupSortingOrder)
+			{
+				Canvas nested = gameObject.AddComponent<Canvas>();
+				nested.overrideSorting = true;
+				nested.sortingOrder = PopupSortingOrder;
+				if (GetComponent<GraphicRaycaster>() == null)
+				{
+					gameObject.AddComponent<GraphicRaycaster>();
+				}
 			}
 		}
 

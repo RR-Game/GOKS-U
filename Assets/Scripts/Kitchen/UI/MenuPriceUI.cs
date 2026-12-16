@@ -97,12 +97,14 @@ namespace IsometricMobile.Kitchen
 
 		public void OpenPopup()
 		{
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick, 0.65f);
 			RefreshRows();
 			_modalRoot.SetActive(true);
 		}
 
 		public void ClosePopup()
 		{
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick, 0.65f);
 			_modalRoot.SetActive(false);
 		}
 
@@ -190,9 +192,15 @@ namespace IsometricMobile.Kitchen
 		private void AdjustPrice(RecipeDefinition recipe, int delta)
 		{
 			var qSys = CookingQualitySystem.Instance;
-			if (qSys == null || recipe == null) return;
+			if (qSys == null || recipe == null)
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+				return;
+			}
 			int cur = qSys.GetMenuPrice(recipe.RecipeId, recipe.SellPrice);
 			qSys.SetMenuPrice(recipe.RecipeId, cur + delta);
+			int updated = qSys.GetMenuPrice(recipe.RecipeId, recipe.SellPrice);
+			AudioManager.Instance?.PlaySfx(updated != cur ? AudioManager.Instance.uiClick : AudioManager.Instance.uiError, updated != cur ? 0.65f : 1f);
 			RefreshRows();
 		}
 	}

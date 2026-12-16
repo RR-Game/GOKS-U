@@ -50,12 +50,25 @@ namespace IsometricMobile.Kitchen
             if (_storedItem == null)
             {
                 _storedItem = player.TakeHeldItem();
+                if (_storedItem != null)
+                {
+                    AudioManager.Instance?.PlaySfx(AudioManager.Instance.itemPlace);
+                    WorldFloatingText.PunchScale(transform, 0.14f, 0.14f);
+                }
             }
             else
             {
                 KitchenItemInstance picked = _storedItem;
                 _storedItem = null;
-                player.TryGiveItem(picked);
+                if (player.TryGiveItem(picked))
+                {
+                    AudioManager.Instance?.PlaySfx(AudioManager.Instance.itemPickup);
+                    WorldFloatingText.PunchScale(transform, 0.14f, 0.14f);
+                }
+                else
+                {
+                    _storedItem = picked;
+                }
             }
 
             if (contentsVisual != null)

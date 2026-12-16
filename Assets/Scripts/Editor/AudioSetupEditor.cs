@@ -7,7 +7,7 @@ using UnityEngine.Audio;
 namespace IsometricMobile.Editor
 {
     /// <summary>
-    /// Optimizes the 20 SFX_*.wav assets for Android, creates/wires AudioManager in Kios.unity,
+    /// Optimizes all 26 SFX_*.wav assets for Android, creates/wires AudioManager in the active scene,
     /// and routes AudioManager to an existing AudioMixer's SFX/Wok groups if present.
     /// </summary>
     public static class AudioSetupEditor
@@ -75,6 +75,14 @@ namespace IsometricMobile.Editor
             AssignClip(so, "riceCookerDone", "SFX_RiceCooker_Done");
             AssignClip(so, "storageOpen", "SFX_Storage_Open");
             AssignClip(so, "trashDump", "SFX_Trash_Dump");
+
+            AssignClip(so, "itemPickup", "SFX_Item_Pickup");
+            AssignClip(so, "itemPlace", "SFX_Item_Place");
+            AssignClip(so, "eatBite", "SFX_Eat_Bite");
+            AssignClip(so, "storeOpenClose", "SFX_Store_OpenClose");
+            AssignClip(so, "riceCookerStart", "SFX_RiceCooker_Start");
+            AssignClip(so, "footstepSoft", "SFX_Footstep_Soft");
+
             AssignClip(so, "customerBell", "SFX_Customer_Bell");
             AssignClip(so, "cashRegister", "SFX_Cash_Register");
             AssignClip(so, "customerHappy", "SFX_Customer_Happy");
@@ -85,6 +93,15 @@ namespace IsometricMobile.Editor
             AssignClip(so, "upgradeChime", "SFX_Upgrade_Chime");
             AssignClip(so, "editPlace", "SFX_Edit_Place");
             AssignClip(so, "doorTransition", "SFX_Door_Transition");
+
+            SerializedProperty wokVolProp = so.FindProperty("wokLoopVolume");
+            if (wokVolProp != null) wokVolProp.floatValue = 0.32f;
+
+            SerializedProperty cooldownProp = so.FindProperty("clipCooldownSeconds");
+            if (cooldownProp != null) cooldownProp.floatValue = 0.045f;
+
+            SerializedProperty lowPassProp = so.FindProperty("wokLowPassCutoff");
+            if (lowPassProp != null) lowPassProp.floatValue = 6500f;
 
             // Route to existing AudioMixer SFX / Wok groups if present
             string[] mixerGuids = AssetDatabase.FindAssets("t:AudioMixer");
@@ -108,7 +125,7 @@ namespace IsometricMobile.Editor
 
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(mgr);
-            Debug.Log("[AudioSetupEditor] AudioManager configured with all 20 SFX clips in active scene.");
+            Debug.Log("[AudioSetupEditor] AudioManager configured with all 26 SFX clips in active scene.");
         }
 
         private static void AssignClip(SerializedObject so, string propName, string fileNameNoExt)

@@ -44,7 +44,7 @@ namespace IsometricMobile.Kitchen
             if (interactButton != null && playerInteractor != null)
             {
                 interactButton.onClick.RemoveAllListeners();
-                interactButton.onClick.AddListener(playerInteractor.TryInteract);
+                interactButton.onClick.AddListener(HandleInteractButtonClicked);
             }
 
             SubscribeToSources();
@@ -185,7 +185,7 @@ namespace IsometricMobile.Kitchen
             if (interactButton != null && playerInteractor != null)
             {
                 interactButton.onClick.RemoveAllListeners();
-                interactButton.onClick.AddListener(playerInteractor.TryInteract);
+                interactButton.onClick.AddListener(HandleInteractButtonClicked);
             }
 
             SubscribeToSources();
@@ -208,6 +208,12 @@ namespace IsometricMobile.Kitchen
 		    SubscribeToSources();
 		    RefreshInteraction();
 	    }
+
+        private void HandleInteractButtonClicked()
+        {
+            AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick, 0.55f);
+            playerInteractor?.TryInteract();
+        }
 
         private void RefreshStats()
         {

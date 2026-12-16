@@ -239,7 +239,8 @@ namespace IsometricMobile.Kitchen
                 if (player.TryGiveItem(item))
                 {
                     player.GetComponent<PlayerVitals>()?.ConsumeEnergy(1.0f);
-                    WorldFloatingText.PunchScale(transform, 0.14f, 0.15f);
+                    AudioManager.Instance?.PlaySfx(AudioManager.Instance.itemPickup);
+                    WorldFloatingText.PunchScale(transform, 0.14f, 0.14f);
                     RefreshVisuals();
                     OnCookerChanged?.Invoke();
                 }
@@ -263,6 +264,7 @@ namespace IsometricMobile.Kitchen
                 }
                 else
                 {
+                    AudioManager.Instance?.PlaySfx(AudioManager.Instance.itemPlace);
                     RefreshVisuals();
                     OnCookerChanged?.Invoke();
                 }
@@ -296,6 +298,8 @@ namespace IsometricMobile.Kitchen
             _loadedRiceKg = 0;
             _cookTimer = 0f;
             _cookDurationTotal = Mathf.Max(1.5f, _cookingKg * secondsPerKg);
+            AudioManager.Instance?.PlaySfx(AudioManager.Instance.riceCookerStart);
+            WorldFloatingText.PunchScale(transform, 0.15f, 0.14f);
             RefreshVisuals();
             OnCookerChanged?.Invoke();
         }

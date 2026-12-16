@@ -1040,7 +1040,7 @@ namespace IsometricMobile.Kitchen
 		public void TogglePhone()
 		{
 			if (!_usingToolkit && _phoneOverlay == null) return;
-			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick, 0.65f);
 			bool next = !IsPhoneOpen;
 			if (_isManualCanvas) SetPhoneOpen(next);
 			else if (_phoneOverlay != null)

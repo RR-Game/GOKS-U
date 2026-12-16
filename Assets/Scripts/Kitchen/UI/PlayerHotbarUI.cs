@@ -216,7 +216,10 @@ namespace IsometricMobile.Kitchen
 
         private void HandleEatClicked()
         {
-            _vitals?.TryEatHeldItem();
+            if (_vitals != null && _vitals.TryEatHeldItem())
+            {
+                WorldFloatingText.PunchScale(transform, 0.12f, 0.14f);
+            }
             Refresh();
         }
 
