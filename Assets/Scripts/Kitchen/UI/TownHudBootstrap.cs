@@ -130,6 +130,7 @@ namespace IsometricMobile.Kitchen
 			BuildTopLeftCozyCard(_safeAreaRoot);
 			BuildTopCenterClockPill(_safeAreaRoot);
 			BuildSmartphoneHud(canvas.transform, _safeAreaRoot);
+			KitchenDebugMenuUI.Create(canvas.transform);
 			EnsureCameraTarget();
 
 			if (GameSessionManager.Instance != null)

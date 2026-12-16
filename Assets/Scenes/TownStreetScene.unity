@@ -11407,6 +11407,498 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1017445710}
   m_SourcePrefab: {fileID: 100100000, guid: 5a57451aceb154241af43453572e50a6, type: 3}
+--- !u!1 &538959199
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 538959201}
+  - component: {fileID: 538959200}
+  m_Layer: 0
+  m_Name: TownAmbientSystem
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &538959200
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 538959199}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43e78a99188dcdd4da100b43dc97f7c1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.TownAmbientSceneBinder
+  vehiclePrefabs:
+  - {fileID: 919132149155446097, guid: 06612c910fb44024ea11e711e14e5925, type: 3}
+  - {fileID: 919132149155446097, guid: c37ef78d0222c874ab11d78cf9d1b89a, type: 3}
+  - {fileID: 919132149155446097, guid: 5197e7377dbe8bb48a41e3e3145bfe4d, type: 3}
+  - {fileID: 919132149155446097, guid: 13efb508dac6c3f498416bf5a1e53290, type: 3}
+  - {fileID: 919132149155446097, guid: 999eb34295e7a3b4abbe93776c1d2a12, type: 3}
+  - {fileID: 919132149155446097, guid: f7a19dd1f4afd3243a97d435d097ee76, type: 3}
+  - {fileID: 919132149155446097, guid: d586395599f58f447a1109586eb2bda6, type: 3}
+  - {fileID: 919132149155446097, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
+  - {fileID: 919132149155446097, guid: 59af86140aa026b44ac08c5d0beb4562, type: 3}
+  - {fileID: 919132149155446097, guid: 78ec0c53cd973124eb7061d1a3e31f22, type: 3}
+  - {fileID: 919132149155446097, guid: 5aad0e38ff19a0f47af7bac00c479816, type: 3}
+  - {fileID: 919132149155446097, guid: ed762451b5c026645af533e342009766, type: 3}
+  - {fileID: 919132149155446097, guid: 8d342f3e21c035c41b3162752b81af8d, type: 3}
+  - {fileID: 919132149155446097, guid: a9cb385fbd9ef8444a9bd48f41db8512, type: 3}
+  motorcycleStartIndex: 6
+  vehicleScale: 1.25
+  pedestrianPrefab: {fileID: 2229025852519672006, guid: 2f91a6d6ccbcb974a9656f11da90ce13, type: 3}
+  pedestrianSkinMaterials:
+  - {fileID: 2100000, guid: 7ccd1416512503b4894f0dcb54b126d7, type: 2}
+  - {fileID: 2100000, guid: 233928eb2abb6c142a6df10aada9ebab, type: 2}
+  - {fileID: 2100000, guid: 63804c73161bebf49847d8b775c6f1a3, type: 2}
+  - {fileID: 2100000, guid: ce262d8bfac58d24fa192c5c2d639017, type: 2}
+  - {fileID: 2100000, guid: 0adca63d8efc2ae4fbc6d804fa7b0dc2, type: 2}
+  - {fileID: 2100000, guid: df8e1361e1741124cb225a82d88c2c96, type: 2}
+  - {fileID: 2100000, guid: 14aefec2cc5f6f84bb8009d299971cf1, type: 2}
+  - {fileID: 2100000, guid: 2d52b0fa0146faa4da6fbc09771534aa, type: 2}
+  - {fileID: 2100000, guid: fa77659a2556b05408e958a1dd72ab16, type: 2}
+  - {fileID: 2100000, guid: fe49c3751ae944141b229c3c3570fa4d, type: 2}
+  pedestrianScale: 1
+  detailCullDistance: 35
+  vehicleRoutes:
+  - routeName: Alun-Alun Loop CW
+    category: 0
+    closedLoop: 1
+    waypoints:
+    - position: {x: 54.85, y: 0.31, z: 13.7}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 54.85, y: 0.31, z: 47.5}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 54.85, y: 0.31, z: 81.3}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 61.2, y: 0.31, z: 87.65}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 95, y: 0.31, z: 87.65}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 128.8, y: 0.31, z: 87.65}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 135.15, y: 0.31, z: 81.3}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 135.15, y: 0.31, z: 47.5}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 135.15, y: 0.31, z: 13.7}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 128.8, y: 0.31, z: 7.35}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 95, y: 0.31, z: 7.35}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 61.2, y: 0.31, z: 7.35}
+      speedMultiplier: 0.65
+      idleChance: 0
+  - routeName: Alun-Alun Loop CCW
+    category: 0
+    closedLoop: 1
+    waypoints:
+    - position: {x: 61.2, y: 0.31, z: 11.65}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 95, y: 0.31, z: 11.65}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 128.8, y: 0.31, z: 11.65}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 130.85, y: 0.31, z: 13.7}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 130.85, y: 0.31, z: 47.5}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 130.85, y: 0.31, z: 81.3}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 128.8, y: 0.31, z: 83.35}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 95, y: 0.31, z: 83.35}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 61.2, y: 0.31, z: 83.35}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 59.15, y: 0.31, z: 81.3}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 59.15, y: 0.31, z: 47.5}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 59.15, y: 0.31, z: 13.7}
+      speedMultiplier: 0.65
+      idleChance: 0
+  - routeName: Arteri Selatan-AlunAlun-Barat
+    category: 0
+    closedLoop: 1
+    waypoints:
+    - position: {x: 92.85, y: 0.31, z: -14}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 92.85, y: 0.31, z: -4.25}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 92.85, y: 0.31, z: 5.5}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 91, y: 0.31, z: 7.35}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 76, y: 0.31, z: 7.35}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 61, y: 0.31, z: 7.35}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 54.85, y: 0.31, z: 13.5}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 54.85, y: 0.31, z: 28.5}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 54.85, y: 0.31, z: 43.5}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 53, y: 0.31, z: 45.35}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 24.5, y: 0.31, z: 45.35}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: -4, y: 0.31, z: 45.35}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: -4, y: 0.31, z: 49.65}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 24.5, y: 0.31, z: 49.65}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 53, y: 0.31, z: 49.65}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 59.15, y: 0.31, z: 43.5}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 59.15, y: 0.31, z: 28.5}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 59.15, y: 0.31, z: 13.5}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 61, y: 0.31, z: 11.65}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 76, y: 0.31, z: 11.65}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 91, y: 0.31, z: 11.65}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 97.15, y: 0.31, z: 5.5}
+      speedMultiplier: 0.6
+      idleChance: 0
+    - position: {x: 97.15, y: 0.31, z: -4.25}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 97.15, y: 0.31, z: -14}
+      speedMultiplier: 0.6
+      idleChance: 0
+  - routeName: Arteri Utara-Selatan (X=95)
+    category: 0
+    closedLoop: 1
+    waypoints:
+    - position: {x: 92.85, y: 0.31, z: -14}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 92.85, y: 0.31, z: -4.25}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 92.85, y: 0.31, z: 5.5}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 91, y: 0.31, z: 7.35}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 76, y: 0.31, z: 7.35}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 61, y: 0.31, z: 7.35}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 54.85, y: 0.31, z: 13.5}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 54.85, y: 0.31, z: 47.5}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 54.85, y: 0.31, z: 81.5}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 61, y: 0.31, z: 87.65}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 76, y: 0.31, z: 87.65}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 91, y: 0.31, z: 87.65}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 92.85, y: 0.31, z: 89.5}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 92.85, y: 0.31, z: 103.75}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 92.85, y: 0.31, z: 118}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 97.15, y: 0.31, z: 118}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 97.15, y: 0.31, z: 103.75}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 97.15, y: 0.31, z: 89.5}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 99, y: 0.31, z: 87.65}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 114, y: 0.31, z: 87.65}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 129, y: 0.31, z: 87.65}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 135.15, y: 0.31, z: 81.5}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 135.15, y: 0.31, z: 47.5}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 135.15, y: 0.31, z: 13.5}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 129, y: 0.31, z: 7.35}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 114, y: 0.31, z: 7.35}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 99, y: 0.31, z: 7.35}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 97.15, y: 0.31, z: 5.5}
+      speedMultiplier: 0.62
+      idleChance: 0
+    - position: {x: 97.15, y: 0.31, z: -4.25}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 97.15, y: 0.31, z: -14}
+      speedMultiplier: 0.62
+      idleChance: 0
+  - routeName: Rute Khusus Motor (Jalan Barat X=19)
+    category: 1
+    closedLoop: 1
+    waypoints:
+    - position: {x: 20.85, y: 0.31, z: -24}
+      speedMultiplier: 0.7
+      idleChance: 0
+    - position: {x: 20.85, y: 0.31, z: 15}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 20.85, y: 0.31, z: 47.5}
+      speedMultiplier: 0.55
+      idleChance: 0
+    - position: {x: 20.85, y: 0.31, z: 92}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 17.15, y: 0.31, z: 92}
+      speedMultiplier: 0.65
+      idleChance: 0
+    - position: {x: 17.15, y: 0.31, z: 47.5}
+      speedMultiplier: 0.55
+      idleChance: 0
+    - position: {x: 17.15, y: 0.31, z: 15}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 17.15, y: 0.31, z: -24}
+      speedMultiplier: 0.7
+      idleChance: 0
+  pedestrianRoutes:
+  - routeName: Trotoar Warung & Kosan
+    category: 2
+    closedLoop: 1
+    waypoints:
+    - position: {x: 25.8, y: 0.29, z: -6.5}
+      speedMultiplier: 1
+      idleChance: 0.2
+    - position: {x: 25.8, y: 0.29, z: 13.5}
+      speedMultiplier: 1
+      idleChance: 0.25
+    - position: {x: 25.8, y: 0.29, z: 36.8}
+      speedMultiplier: 1
+      idleChance: 0.2
+    - position: {x: 25.8, y: 0.29, z: 47.5}
+      speedMultiplier: 0.85
+      idleChance: 0
+    - position: {x: 25.8, y: 0.29, z: 72}
+      speedMultiplier: 1
+      idleChance: 0.15
+    - position: {x: 25.8, y: 0.29, z: 98}
+      speedMultiplier: 1
+      idleChance: 0.2
+    - position: {x: 24.8, y: 0.29, z: 98}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 24.8, y: 0.29, z: 36.8}
+      speedMultiplier: 1
+      idleChance: 0.15
+    - position: {x: 24.8, y: 0.29, z: -6.5}
+      speedMultiplier: 1
+      idleChance: 0
+  - routeName: Trotoar Kios & Kopdes
+    category: 2
+    closedLoop: 1
+    waypoints:
+    - position: {x: 12.2, y: 0.29, z: -2.5}
+      speedMultiplier: 1
+      idleChance: 0.2
+    - position: {x: 12.2, y: 0.29, z: 13.5}
+      speedMultiplier: 1
+      idleChance: 0.1
+    - position: {x: 12.2, y: 0.29, z: 40}
+      speedMultiplier: 1
+      idleChance: 0.2
+    - position: {x: 3.2, y: 0.29, z: 40}
+      speedMultiplier: 1
+      idleChance: 0.15
+    - position: {x: -5.8, y: 0.29, z: 14.5}
+      speedMultiplier: 1
+      idleChance: 0.25
+    - position: {x: 11.6, y: 0.29, z: 14.5}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 11.6, y: 0.29, z: -2.5}
+      speedMultiplier: 1
+      idleChance: 0
+  - routeName: Trotoar Alun-Alun Barat
+    category: 2
+    closedLoop: 1
+    waypoints:
+    - position: {x: 49.8, y: 0.29, z: 5}
+      speedMultiplier: 1
+      idleChance: 0.2
+    - position: {x: 49.8, y: 0.29, z: 24}
+      speedMultiplier: 1
+      idleChance: 0.15
+    - position: {x: 49.8, y: 0.29, z: 40.5}
+      speedMultiplier: 1
+      idleChance: 0.2
+    - position: {x: 49.8, y: 0.29, z: 62}
+      speedMultiplier: 1
+      idleChance: 0.15
+    - position: {x: 49.8, y: 0.29, z: 92}
+      speedMultiplier: 1
+      idleChance: 0.2
+    - position: {x: 48.8, y: 0.29, z: 92}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 48.8, y: 0.29, z: 40.5}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 48.8, y: 0.29, z: 5}
+      speedMultiplier: 1
+      idleChance: 0
+  - routeName: Trotoar Sayur 24 Jam (Timur)
+    category: 2
+    closedLoop: 1
+    waypoints:
+    - position: {x: 139.5, y: 0.29, z: 8}
+      speedMultiplier: 1
+      idleChance: 0.2
+    - position: {x: 139.5, y: 0.29, z: 23.8}
+      speedMultiplier: 1
+      idleChance: 0.25
+    - position: {x: 139.5, y: 0.29, z: 56}
+      speedMultiplier: 1
+      idleChance: 0.15
+    - position: {x: 139.5, y: 0.29, z: 91.5}
+      speedMultiplier: 1
+      idleChance: 0.2
+    - position: {x: 140.5, y: 0.29, z: 91.5}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 140.5, y: 0.29, z: 23.8}
+      speedMultiplier: 1
+      idleChance: 0.15
+    - position: {x: 140.5, y: 0.29, z: 8}
+      speedMultiplier: 1
+      idleChance: 0
+  - routeName: Trotoar Utara & Minimarket
+    category: 2
+    closedLoop: 1
+    waypoints:
+    - position: {x: 56, y: 0.29, z: 92}
+      speedMultiplier: 1
+      idleChance: 0.2
+    - position: {x: 102, y: 0.29, z: 92}
+      speedMultiplier: 1
+      idleChance: 0.15
+    - position: {x: 102, y: 0.29, z: 104}
+      speedMultiplier: 1
+      idleChance: 0.25
+    - position: {x: 102, y: 0.29, z: 118}
+      speedMultiplier: 1
+      idleChance: 0.15
+    - position: {x: 138, y: 0.29, z: 118}
+      speedMultiplier: 1
+      idleChance: 0.2
+    - position: {x: 138, y: 0.29, z: 92}
+      speedMultiplier: 1
+      idleChance: 0.15
+    - position: {x: 102, y: 0.29, z: 91}
+      speedMultiplier: 1
+      idleChance: 0
+    - position: {x: 56, y: 0.29, z: 91}
+      speedMultiplier: 1
+      idleChance: 0
+--- !u!4 &538959201
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 538959199}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &539918932 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 9713b5d9913cab940a820ac2f12af7b1, type: 3}
@@ -42658,3 +43150,4 @@ SceneRoots:
   - {fileID: 1533686112}
   - {fileID: 1851693184}
   - {fileID: 5377001}
+  - {fileID: 538959201}

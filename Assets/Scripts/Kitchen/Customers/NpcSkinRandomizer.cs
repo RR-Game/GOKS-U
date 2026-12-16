@@ -26,12 +26,17 @@ namespace IsometricMobile.Kitchen
 			}
 
 			int chosen = PickIndex(avoidIndex);
-			if (chosen < 0 || skinMaterials[chosen] == null)
+			return ApplySkinIndex(chosen) ? chosen : -1;
+		}
+
+		public bool ApplySkinIndex(int index)
+		{
+			if (skinMaterials == null || index < 0 || index >= skinMaterials.Length || skinMaterials[index] == null)
 			{
-				return -1;
+				return false;
 			}
 
-			Material targetMat = skinMaterials[chosen];
+			Material targetMat = skinMaterials[index];
 			Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
 			for (int i = 0; i < renderers.Length; i++)
 			{
@@ -53,8 +58,8 @@ namespace IsometricMobile.Kitchen
 				}
 			}
 
-			LastAppliedIndex = chosen;
-			return chosen;
+			LastAppliedIndex = index;
+			return true;
 		}
 
 		private int PickIndex(int avoidIndex)

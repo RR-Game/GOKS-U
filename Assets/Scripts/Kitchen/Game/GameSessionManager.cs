@@ -549,6 +549,42 @@ namespace IsometricMobile.Kitchen
 			return false;
 		}
 
+		public void AdvanceTimeMinutes(float deltaMinutes)
+		{
+			if (deltaMinutes <= 0f) return;
+			if (_hookedDayManager != null)
+			{
+				_hookedDayManager.AdvanceTimeMinutes(deltaMinutes);
+				return;
+			}
+
+			CurrentData.currentTimeMinutes += deltaMinutes;
+			if (CurrentData.currentTimeMinutes >= 1440f)
+			{
+				while (CurrentData.currentTimeMinutes >= 1440f)
+				{
+					CurrentData.currentTimeMinutes -= 1440f;
+					CurrentData.dayNumber = Mathf.Max(1, CurrentData.dayNumber + 1);
+				}
+
+				SaveNow();
+				Debug.Log($"[GameSessionManager] Hari {CurrentData.dayNumber} • Tersimpan");
+			}
+			OnSessionDataChanged?.Invoke();
+		}
+
+		public void SetClockMinutes(float targetMinutes)
+		{
+			if (_hookedDayManager != null)
+			{
+				_hookedDayManager.SetClockMinutes(targetMinutes);
+				return;
+			}
+
+			CurrentData.currentTimeMinutes = Mathf.Clamp(targetMinutes, 0f, 1439.9f);
+			OnSessionDataChanged?.Invoke();
+		}
+
 		private void UpsertMenuPrice(string recipeId, int price)
 		{
 			if (string.IsNullOrEmpty(recipeId)) return;

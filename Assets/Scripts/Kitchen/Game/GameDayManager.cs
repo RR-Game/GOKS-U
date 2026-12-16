@@ -257,6 +257,33 @@ namespace IsometricMobile.Kitchen
             OnStateChanged?.Invoke();
         }
 
+        public void AdvanceTimeMinutes(float deltaMinutes)
+        {
+            if (deltaMinutes <= 0f) return;
+            CurrentTimeMinutes += deltaMinutes;
+            if (CurrentTimeMinutes >= 1440f)
+            {
+                HandleMidnightRollover();
+                return;
+            }
+
+            if (GameSessionManager.Instance != null)
+            {
+                GameSessionManager.Instance.CurrentData.currentTimeMinutes = CurrentTimeMinutes;
+            }
+            OnStateChanged?.Invoke();
+        }
+
+        public void SetClockMinutes(float targetMinutes)
+        {
+            CurrentTimeMinutes = Mathf.Clamp(targetMinutes, 0f, 1439.9f);
+            if (GameSessionManager.Instance != null)
+            {
+                GameSessionManager.Instance.CurrentData.currentTimeMinutes = CurrentTimeMinutes;
+            }
+            OnStateChanged?.Invoke();
+        }
+
         public void Configure(
             CustomerQueueManager manager,
             CustomerFlowEventManager flowEventManager,

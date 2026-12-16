@@ -197,6 +197,46 @@ namespace IsometricMobile.Kitchen
             return true;
         }
 
+        public bool TryRemoveAll(string containerId, IngredientDefinition ingredient)
+        {
+            if (ingredient == null || string.IsNullOrEmpty(ingredient.IngredientId)) return false;
+            var dict = GetDict(containerId);
+            if (dict == null) return false;
+
+            string id = ingredient.IngredientId;
+            bool removedStock = dict.Remove(id);
+
+            var starMap = GetStarDict(containerId);
+            bool removedStars = starMap != null && starMap.Remove(id);
+
+            if (!removedStock && !removedStars)
+            {
+                return false;
+            }
+
+            if (GameSessionManager.Instance != null)
+            {
+                var sessionList = string.Equals(containerId, "chiller", StringComparison.OrdinalIgnoreCase)
+                    ? GameSessionManager.Instance.CurrentData.chillerStock
+                    : string.Equals(containerId, "pantry", StringComparison.OrdinalIgnoreCase)
+                        ? GameSessionManager.Instance.CurrentData.pantryStock
+                        : null;
+                if (sessionList != null)
+                {
+                    for (int i = sessionList.Count - 1; i >= 0; i--)
+                    {
+                        if (sessionList[i] != null && string.Equals(sessionList[i].ingredientId, id, StringComparison.OrdinalIgnoreCase))
+                        {
+                            sessionList.RemoveAt(i);
+                        }
+                    }
+                }
+            }
+
+            OnStockChanged?.Invoke();
+            return true;
+        }
+
         public bool TryAdd(string containerId, IngredientDefinition ingredient, int amount = 1)
         {
             if (!CanStore(containerId, ingredient, amount)) return false;

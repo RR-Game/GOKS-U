@@ -15,11 +15,9 @@ namespace IsometricMobile.Kitchen
 		[Tooltip("Daftar jenis bahan yang BOLEH disimpan di Pantry (bukan stok awal).")]
 		[SerializeField] private IngredientDefinition[] ingredients;
 		[SerializeField] private StationHighlightVisual highlightVisual;
-		[SerializeField] private ItemListPopupUI popup;
+		[SerializeField, HideInInspector] private ItemListPopupUI popup;
+		[SerializeField] private StoragePopupUI storagePopup;
 		[SerializeField] private KitchenStockManager stockManager;
-
-		private readonly List<ItemListPopupEntry> _entries = new List<ItemListPopupEntry>();
-		private readonly List<IngredientDefinition> _listedIngredients = new List<IngredientDefinition>();
 
 		public void Configure(IngredientDefinition[] availableIngredients, StationHighlightVisual highlight)
 		{
@@ -95,116 +93,42 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
-			// Cabang 2: Tangan kosong -> buka popup setor / ambil bahan
-			if (popup == null)
-			{
-				Debug.LogWarning("[PantryStorageStation] Popup UI reference is missing.");
-				return;
-			}
-
+			// Cabang 2: Tangan kosong -> buka Cozy StoragePopupUI
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.storageOpen);
 			OpenPopup(player);
 		}
 
 		private void OpenPopup(PlayerCarryInteractor player)
 		{
-			_entries.Clear();
-			_listedIngredients.Clear();
-
-			if (ingredients == null || ingredients.Length == 0)
-			{
-				Debug.LogWarning("[PantryStorageStation] Array 'ingredients' kosong! Isi daftar bahan Pantry di Inspector.");
-				_entries.Add(new ItemListPopupEntry(
-					"Daftar Bahan Pantry Belum Diisi",
-					"Isi array Ingredients di Inspector (bukan stok awal)",
-					new Color(0.85f, 0.35f, 0.25f)));
-				popup.Show("PANTRY", _entries, _ => { });
-				return;
-			}
-
-			GameSessionManager session = GameSessionManager.Instance;
-			int bagMatchingCount = CountMatchingBagItems();
-			int totalBagItems = session != null ? session.TotalShoppingBagItems : 0;
-
-			bool hasBagDepositRow = bagMatchingCount > 0;
-			bool hasBagMismatchRow = !hasBagDepositRow && totalBagItems > 0;
-			int headerRows = (hasBagDepositRow || hasBagMismatchRow) ? 1 : 0;
-
-			if (hasBagDepositRow)
-			{
-				_entries.Add(new ItemListPopupEntry(
-					$"SETOR SEMUA DARI TAS ({bagMatchingCount} item)",
-					"Masukkan semua bahan Pantry dari tas ke penyimpanan",
-					new Color(0.22f, 0.78f, 0.42f)));
-			}
-			else if (hasBagMismatchRow)
-			{
-				_entries.Add(new ItemListPopupEntry(
-					$"TAS BELANJA ({totalBagItems} item)",
-					"Tidak ada bahan Pantry di tas — coba setor ke Chiller",
-					new Color(0.88f, 0.66f, 0.22f)));
-			}
-
-			for (int i = 0; i < ingredients.Length; i++)
-			{
-				IngredientDefinition ingredient = ingredients[i];
-				if (ingredient == null || ingredient.PreferredContainerId != ContainerId) continue;
-
-				int qty = stockManager.GetStock(ContainerId, ingredient);
-				int inBag = GetBagItemCount(ingredient.IngredientId);
-				string unit = ingredient.IngredientId == "beras_raw" ? " kg" : "";
-
-				string status = qty > 0 ? $"Stok: {qty}{unit}" : "Habis";
-				if (inBag > 0)
+			StoragePopupUI ui = storagePopup != null ? storagePopup : StoragePopupUI.GetOrCreate();
+			storagePopup = ui;
+			ui.Open(
+				ContainerId,
+				"PANTRY",
+				StoragePopupUI.PantryAccent,
+				ingredients,
+				stockManager,
+				player,
+				CountMatchingBagItems,
+				GetBagItemCount,
+				() =>
 				{
-					status += qty > 0 ? $"  |  Di Tas: {inBag}" : $"  |  Di Tas: {inBag} (Tap untuk setor)";
-				}
-
-				_listedIngredients.Add(ingredient);
-				_entries.Add(new ItemListPopupEntry(ingredient.DisplayName, status, ingredient.VisualColor, ingredient.Icon));
-			}
-
-			popup.Show(
-				$"PANTRY ({stockManager.GetUsedSlots(ContainerId)}/{stockManager.GetCapacity(ContainerId)})",
-				_entries,
-				index =>
+					DepositMatchingFromShoppingBag();
+					AudioManager.Instance?.PlaySfx(AudioManager.Instance.storageOpen);
+				},
+				ing =>
 				{
-					if (hasBagDepositRow && index == 0)
+					if (DepositSingleIngredientFromBag(ing) > 0)
 					{
-						DepositMatchingFromShoppingBag();
-						StartCoroutine(ReopenPopupNextFrame(player));
-						return;
+						AudioManager.Instance?.PlaySfx(AudioManager.Instance.storageOpen);
 					}
-
-					if (hasBagMismatchRow && index == 0)
+					else
 					{
-						return;
+						AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+						WorldFloatingText.Spawn(transform.position + Vector3.up * 1.55f, "Stok Penuh!", new Color32(216, 90, 84, 255));
 					}
-
-					int ingIndex = index - headerRows;
-					if (ingIndex < 0 || ingIndex >= _listedIngredients.Count) return;
-
-					IngredientDefinition chosen = _listedIngredients[ingIndex];
-					if (chosen != null &&
-						stockManager.GetStock(ContainerId, chosen) <= 0 &&
-						GetBagItemCount(chosen.IngredientId) > 0)
-					{
-						DepositSingleIngredientFromBag(chosen);
-						StartCoroutine(ReopenPopupNextFrame(player));
-						return;
-					}
-
-					TakeIngredient(player, ingIndex);
-				});
-		}
-
-		private IEnumerator ReopenPopupNextFrame(PlayerCarryInteractor player)
-		{
-			yield return null;
-			if (player != null && !player.HasItem && popup != null && stockManager != null)
-			{
-				OpenPopup(player);
-			}
+				},
+				ing => TakeIngredient(player, ing));
 		}
 
 		public void SetHighlighted(bool highlighted)
@@ -290,13 +214,9 @@ namespace IsometricMobile.Kitchen
 			return false;
 		}
 
-		private void TakeIngredient(PlayerCarryInteractor player, int index)
+		private void TakeIngredient(PlayerCarryInteractor player, IngredientDefinition ingredient)
 		{
-			if (player == null || player.HasItem) return;
-			if (index < 0 || index >= _listedIngredients.Count) return;
-
-			IngredientDefinition ingredient = _listedIngredients[index];
-			if (ingredient == null || stockManager == null) return;
+			if (player == null || player.HasItem || ingredient == null || stockManager == null) return;
 
 			if (!stockManager.TryTake(ContainerId, ingredient, 1)) return;
 
