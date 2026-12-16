@@ -8262,7 +8262,7 @@ MonoBehaviour:
   buildingRoofMargin: 0.9
   forwardOffset: 1
   cozyPillSprite: {fileID: 21300000, guid: 42d432fd8941f974c99f7ebfa6cc2b68, type: 3}
-  labelFont: {fileID: 0}
+  labelFont: {fileID: 12800000, guid: f6064b1dc1b972d4a8e583defd84c9c3, type: 3}
 --- !u!1001 &388565535
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -20194,7 +20194,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e92c5b8d4d387c643809185722d41888, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.SceneSpawnPoint
-  spawnId: Front_Sayur24J
+  spawnId: FromSayur24
   isDefaultSpawn: 0
 --- !u!114 &930082598
 MonoBehaviour:
@@ -20208,13 +20208,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 89e8a84385c8a084b9a1c75201b2a02a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.InteractableEntranceBeacon
-  ringSize: 2.4
-  markerHeight: 5.8
-  autoHeightFromBuilding: 1
-  buildingRoofMargin: 0.9
+  ringSize: 4
+  markerHeight: 2
+  autoHeightFromBuilding: 0
+  buildingRoofMargin: 2.26
   forwardOffset: 1
   cozyPillSprite: {fileID: 21300000, guid: 42d432fd8941f974c99f7ebfa6cc2b68, type: 3}
-  labelFont: {fileID: 0}
+  labelFont: {fileID: 12800000, guid: fa727d0d597033648813d8e89797a432, type: 3}
 --- !u!1 &933636504 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8164078558771037576, guid: 5a57451aceb154241af43453572e50a6, type: 3}

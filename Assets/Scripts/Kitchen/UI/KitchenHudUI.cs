@@ -33,6 +33,11 @@ namespace IsometricMobile.Kitchen
         private PlayerCarryInteractor _subscribedInteractor;
         private bool _lastCanAct;
         private Vector3 _targetButtonScale = Vector3.one * 0.94f;
+        private CanvasGroup _promptCanvasGroup;
+        private RectTransform _promptRect;
+        private float _promptBaseY;
+        private float _promptAnim01;
+        private bool _promptAnimInitialized;
 
         private void OnEnable()
         {
@@ -102,13 +107,58 @@ namespace IsometricMobile.Kitchen
 
         private void Update()
         {
-            if (interactButton != null)
+            if (interactButton != null && interactButton.GetComponent<CozyTactileButton>() == null)
             {
                 Transform btnTr = interactButton.transform;
                 if ((btnTr.localScale - _targetButtonScale).sqrMagnitude > 0.0001f)
                 {
                     btnTr.localScale = Vector3.Lerp(btnTr.localScale, _targetButtonScale, Time.unscaledDeltaTime * 14f);
                 }
+            }
+
+            UpdatePromptPillAnimation();
+        }
+
+        private void EnsurePromptAnimRefs()
+        {
+            if (_promptAnimInitialized || interactPromptRoot == null) return;
+            _promptAnimInitialized = true;
+            _promptCanvasGroup = interactPromptRoot.GetComponent<CanvasGroup>();
+            if (_promptCanvasGroup == null)
+            {
+                _promptCanvasGroup = interactPromptRoot.AddComponent<CanvasGroup>();
+            }
+            _promptCanvasGroup.blocksRaycasts = false;
+            _promptCanvasGroup.interactable = false;
+            _promptRect = interactPromptRoot.transform as RectTransform;
+            if (_promptRect != null) _promptBaseY = _promptRect.anchoredPosition.y;
+            _promptAnim01 = _lastCanAct ? 1f : 0f;
+        }
+
+        private void UpdatePromptPillAnimation()
+        {
+            if (interactPromptRoot == null) return;
+            EnsurePromptAnimRefs();
+
+            float target = _lastCanAct ? 1f : 0f;
+            if (Mathf.Abs(_promptAnim01 - target) > 0.001f)
+            {
+                _promptAnim01 = Mathf.MoveTowards(_promptAnim01, target, Time.unscaledDeltaTime * 8.5f);
+                float eased = _promptAnim01 * _promptAnim01 * (3f - 2f * _promptAnim01);
+                if (_promptCanvasGroup != null) _promptCanvasGroup.alpha = eased;
+                if (_promptRect != null)
+                {
+                    Vector2 p = _promptRect.anchoredPosition;
+                    p.y = _promptBaseY - (1f - eased) * 10f;
+                    _promptRect.anchoredPosition = p;
+                    float s = Mathf.Lerp(0.92f, 1f, eased);
+                    _promptRect.localScale = new Vector3(s, s, 1f);
+                }
+            }
+
+            if (_promptAnim01 <= 0.001f && !_lastCanAct && interactPromptRoot.activeSelf)
+            {
+                interactPromptRoot.SetActive(false);
             }
         }
 
@@ -166,7 +216,7 @@ namespace IsometricMobile.Kitchen
                 return;
             }
 
-            statsText.text = $"Rp. {queueManager.Money:N0}";
+            statsText.text = $"Rp {queueManager.Money:N0}";
         }
 
         private void RefreshInteraction()
@@ -184,10 +234,16 @@ namespace IsometricMobile.Kitchen
 
             if (interactCanvasGroup != null)
             {
-                interactCanvasGroup.alpha = canAct ? 1f : 0.45f;
+                interactCanvasGroup.alpha = canAct ? 1f : 0.62f;
             }
 
-            if (canAct && !_lastCanAct)
+            CozyTactileButton tactile = interactButton.GetComponent<CozyTactileButton>();
+            if (tactile != null)
+            {
+                tactile.SetBaseScale(canAct ? 1f : 0.94f);
+                if (canAct && !_lastCanAct) tactile.TriggerPop(1.10f);
+            }
+            else if (canAct && !_lastCanAct)
             {
                 interactButton.transform.localScale = Vector3.one * 1.12f;
             }
@@ -196,16 +252,24 @@ namespace IsometricMobile.Kitchen
 
             if (interactButtonText != null)
             {
-                interactButtonText.text = canAct ? prompt : string.Empty;
+                interactButtonText.text = string.Empty;
                 interactButtonText.gameObject.SetActive(false);
             }
 
             if (interactPromptRoot != null)
             {
-                interactPromptRoot.SetActive(canAct);
-                if (canAct && interactPromptText != null)
+                EnsurePromptAnimRefs();
+                if (canAct)
                 {
-                    interactPromptText.text = FormatSingleLinePrompt(prompt);
+                    interactPromptRoot.SetActive(true);
+                    if (interactPromptText != null)
+                    {
+                        interactPromptText.text = FormatSingleLinePrompt(prompt);
+                    }
+                }
+                else if (_promptAnim01 <= 0.001f)
+                {
+                    interactPromptRoot.SetActive(false);
                 }
             }
 

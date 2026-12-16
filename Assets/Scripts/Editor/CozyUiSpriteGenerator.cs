@@ -23,8 +23,8 @@ namespace IsometricMobile.Editor
         {
             EnsureFolder();
 
-            CreateRoundedPanel("Cozy_CardPanel", 64, 14, 3, 4, CreamFill, OutlineWarm, OutlineDark, new Vector4(18, 18, 18, 18));
-            CreateRoundedPanel("Cozy_Button", 64, 14, 3, 5, Color.white, OutlineDark, OutlineDark, new Vector4(18, 18, 18, 18));
+            CreateRoundedPanel("Cozy_CardPanel", 64, 14, 3, 1, CreamFill, OutlineWarm, OutlineDark, new Vector4(18, 18, 18, 18));
+            CreateRoundedPanel("Cozy_Button", 64, 14, 3, 1, Color.white, OutlineDark, OutlineDark, new Vector4(18, 18, 18, 18));
             CreateRoundedPanel("Cozy_PillBar", 48, 20, 2, 0, Color.white, OutlineWarm, OutlineDark, new Vector4(22, 22, 22, 22));
             CreateRoundedPanel("Cozy_BarTrack", 32, 4, 2, 0, Color.white, OutlineWarm, OutlineDark, new Vector4(6, 6, 6, 6));
             CreateSolidRectSprite("Cozy_BarFill", 16);

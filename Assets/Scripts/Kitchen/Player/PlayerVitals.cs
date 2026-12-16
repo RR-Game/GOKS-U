@@ -4,25 +4,23 @@ using UnityEngine;
 namespace IsometricMobile.Kitchen
 {
     /// <summary>
-    /// Player needs: energy for running around and satiety that drains into hunger.
-    /// Low energy slows movement, and eating a cooked dish restores both needs.
+    /// Activity-based player Energy system (hunger/satiety removed).
+    /// GameSessionManager.CurrentData.playerEnergy is the Single Source of Truth across scenes;
+    /// local fallback is only used when running a scene without GameSessionManager.
     /// </summary>
     public class PlayerVitals : MonoBehaviour
     {
         [Header("Energy")]
         [SerializeField, Min(1f)] private float maxEnergy = 100f;
         [Tooltip("Energy lost per real second while standing still.")]
-        [SerializeField, Min(0f)] private float energyDecayPerSecond = 0.05f;
-        [SerializeField, Min(1f)] private float movingEnergyMultiplier = 1.5f;
-
-        [Header("Hunger")]
-        [SerializeField, Min(1f)] private float maxSatiety = 100f;
-        [SerializeField, Min(0f)] private float hungerDecayPerSecond = 0.04f;
-        [SerializeField, Min(0f)] private float starvingExtraEnergyDrain = 0.04f;
+        [SerializeField, Min(0f)] private float idleEnergyDecayPerSecond = 0.015f;
+        [Tooltip("Energy lost per real second while walking.")]
+        [SerializeField, Min(0f)] private float walkEnergyDecayPerSecond = 0.22f;
+        [Tooltip("Extra energy lost per real second when carrying an item.")]
+        [SerializeField, Min(0f)] private float carryExtraEnergyDecayPerSecond = 0.10f;
 
         [Header("Eating")]
-        [SerializeField, Min(0f)] private float eatSatietyRestore = 45f;
-        [SerializeField, Min(0f)] private float eatEnergyRestore = 30f;
+        [SerializeField, Min(0f)] private float eatEnergyRestore = 18f;
 
         [Header("Movement Penalty")]
         [SerializeField, Range(0.3f, 1f)] private float exhaustedSpeed = 0.55f;
@@ -31,44 +29,79 @@ namespace IsometricMobile.Kitchen
         private PlayerCarryInteractor _interactor;
         private IsometricCharacterController _controller;
         private GameDayManager _dayManager;
+        private float _localFallbackEnergy = 100f;
         private float _notifyTimer;
         private float _lastNotifiedEnergy = -1f;
-        private float _lastNotifiedSatiety = -1f;
 
         public event Action OnVitalsChanged;
 
-        public float Energy { get; private set; }
-        public float Satiety { get; private set; }
+        public float Energy
+        {
+            get => GameSessionManager.Instance != null
+                ? Mathf.Clamp(GameSessionManager.Instance.PlayerEnergy, 0f, maxEnergy)
+                : Mathf.Clamp(_localFallbackEnergy, 0f, maxEnergy);
+            private set
+            {
+                float clamped = Mathf.Clamp(value, 0f, maxEnergy);
+                if (GameSessionManager.Instance != null)
+                {
+                    GameSessionManager.Instance.SetPlayerEnergy(clamped);
+                }
+                else
+                {
+                    _localFallbackEnergy = clamped;
+                }
+            }
+        }
 
-        public float Energy01 => Mathf.Clamp01(Energy / Mathf.Max(1f, maxEnergy));
-        public float Satiety01 => Mathf.Clamp01(Satiety / Mathf.Max(1f, maxSatiety));
+        public float MaxEnergy => maxEnergy;
 
-        /// <summary>0 = full, 1 = starving. Used by the "Lapar" HUD bar.</summary>
-        public float Hunger01 => 1f - Satiety01;
-        public float Hunger => Hunger01 * 100f;
+        // Kept for backward compatibility with older scripts/saves
+        public float Satiety => 100f;
+        public float Satiety01 => 1f;
+        public float Hunger01 => 0f;
+        public float Hunger => 0f;
+
+        public float Energy01 => GameSessionManager.Instance != null
+            ? GameSessionManager.Instance.PlayerEnergy01
+            : Mathf.Clamp01(_localFallbackEnergy / Mathf.Max(1f, maxEnergy));
         public bool IsExhausted => Energy01 <= 0.05f;
 
         private void Awake()
         {
             _interactor = GetComponent<PlayerCarryInteractor>();
             _controller = GetComponent<IsometricCharacterController>();
-
-            Energy = maxEnergy;
-            Satiety = maxSatiety;
+            if (GameSessionManager.Instance == null)
+            {
+                _localFallbackEnergy = maxEnergy;
+            }
         }
 
         private void Start()
         {
             _dayManager = FindAnyObjectByType<GameDayManager>();
+            ApplyMovementPenalty();
             NotifyChanged();
         }
-	    public void RefreshDayManager()
-	    {
-		    _dayManager = FindAnyObjectByType<GameDayManager>();
-	    }
+
+        public void RefreshDayManager()
+        {
+            _dayManager = FindAnyObjectByType<GameDayManager>();
+        }
+
+        public void SyncMovementPenaltyFromSession()
+        {
+            ApplyMovementPenalty();
+            NotifyChanged();
+        }
 
         private void Update()
         {
+            if (PersistentPlayer.Instance != null && PersistentPlayer.Instance.gameObject != gameObject)
+            {
+                return;
+            }
+
             if (_dayManager != null && _dayManager.State != GameDayState.Running)
             {
                 ApplyMovementPenalty();
@@ -76,20 +109,24 @@ namespace IsometricMobile.Kitchen
             }
 
             float dt = Time.deltaTime;
-            float energyRate = energyDecayPerSecond;
+            if (dt <= 0f) return;
 
-            if (_controller != null && _controller.NormalizedSpeed > 0.08f)
+            bool isMoving = _controller != null && _controller.NormalizedSpeed > 0.08f;
+            float energyRate = isMoving ? walkEnergyDecayPerSecond : idleEnergyDecayPerSecond;
+
+            if (isMoving && _interactor != null && _interactor.HasItem)
             {
-                energyRate *= movingEnergyMultiplier;
+                energyRate += carryExtraEnergyDecayPerSecond;
             }
 
-            if (Satiety01 <= 0.15f)
+            if (GameSessionManager.Instance != null)
             {
-                energyRate += starvingExtraEnergyDrain;
+                GameSessionManager.Instance.ConsumePlayerEnergy(energyRate * dt);
             }
-
-            Energy = Mathf.Clamp(Energy - energyRate * dt, 0f, maxEnergy);
-            Satiety = Mathf.Clamp(Satiety - hungerDecayPerSecond * dt, 0f, maxSatiety);
+            else
+            {
+                _localFallbackEnergy = Mathf.Clamp(_localFallbackEnergy - energyRate * dt, 0f, maxEnergy);
+            }
 
             ApplyMovementPenalty();
 
@@ -97,24 +134,52 @@ namespace IsometricMobile.Kitchen
             if (_notifyTimer <= 0f)
             {
                 _notifyTimer = 0.25f;
-
-                if (Mathf.Abs(Energy - _lastNotifiedEnergy) > 0.05f ||
-                    Mathf.Abs(Satiety - _lastNotifiedSatiety) > 0.05f)
+                if (Mathf.Abs(Energy - _lastNotifiedEnergy) > 0.05f)
                 {
                     NotifyChanged();
                 }
             }
         }
 
+        public void ConsumeEnergy(float amount)
+        {
+            if (amount <= 0f) return;
+            if (GameSessionManager.Instance != null)
+            {
+                GameSessionManager.Instance.ConsumePlayerEnergy(amount);
+            }
+            else
+            {
+                _localFallbackEnergy = Mathf.Clamp(_localFallbackEnergy - amount, 0f, maxEnergy);
+            }
+            ApplyMovementPenalty();
+            NotifyChanged();
+        }
+
+        public void AddEnergy(float amount)
+        {
+            if (amount <= 0f) return;
+            if (GameSessionManager.Instance != null)
+            {
+                GameSessionManager.Instance.AddPlayerEnergy(amount);
+            }
+            else
+            {
+                _localFallbackEnergy = Mathf.Clamp(_localFallbackEnergy + amount, 0f, maxEnergy);
+            }
+            ApplyMovementPenalty();
+            NotifyChanged();
+        }
+
         /// <summary>Called when a new business day starts (sleeping at home).</summary>
         public void StartNewDay()
         {
             Energy = maxEnergy;
-            Satiety = maxSatiety * 0.85f;
+            ApplyMovementPenalty();
             NotifyChanged();
         }
 
-        /// <summary>Consumes the cooked dish in the player's hands.</summary>
+        /// <summary>Consumes the cooked dish in the player's hands to restore energy.</summary>
         public bool TryEatHeldItem()
         {
             if (_interactor == null || !_interactor.HasItem)
@@ -129,9 +194,12 @@ namespace IsometricMobile.Kitchen
             }
 
             _interactor.TakeHeldItem();
-            Satiety = Mathf.Min(maxSatiety, Satiety + eatSatietyRestore);
-            Energy = Mathf.Min(maxEnergy, Energy + eatEnergyRestore);
-            NotifyChanged();
+            AddEnergy(eatEnergyRestore);
+            AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
+            WorldFloatingText.Spawn(
+                transform.position + Vector3.up * 1.9f,
+                $"+{Mathf.RoundToInt(eatEnergyRestore)} Energi",
+                new Color(0.32f, 0.92f, 0.52f));
             return true;
         }
 
@@ -142,19 +210,20 @@ namespace IsometricMobile.Kitchen
                 return;
             }
 
+            float e01 = Energy01;
             float multiplier = 1f;
 
-            if (Energy01 <= 0.05f)
+            if (e01 <= 0.05f)
             {
                 multiplier = exhaustedSpeed;
             }
-            else if (Energy01 < 0.25f)
+            else if (e01 < 0.25f)
             {
-                multiplier = Mathf.Lerp(exhaustedSpeed, lowEnergySpeed, Energy01 / 0.25f);
+                multiplier = Mathf.Lerp(exhaustedSpeed, lowEnergySpeed, e01 / 0.25f);
             }
-            else if (Energy01 < 0.50f)
+            else if (e01 < 0.50f)
             {
-                multiplier = Mathf.Lerp(lowEnergySpeed, 1f, (Energy01 - 0.25f) / 0.25f);
+                multiplier = Mathf.Lerp(lowEnergySpeed, 1f, (e01 - 0.25f) / 0.25f);
             }
 
             _controller.SpeedMultiplier = multiplier;
@@ -163,16 +232,15 @@ namespace IsometricMobile.Kitchen
         private void NotifyChanged()
         {
             _lastNotifiedEnergy = Energy;
-            _lastNotifiedSatiety = Satiety;
             OnVitalsChanged?.Invoke();
         }
-	    /// <summary>Memulihkan energi & kenyang dari GameSessionManager / Save file.</summary>
-	    public void RestoreVitals(float energy, float satiety)
-	    {
-		    Energy = Mathf.Clamp(energy, 0f, maxEnergy);
-		    Satiety = Mathf.Clamp(satiety, 0f, maxSatiety);
-		    ApplyMovementPenalty();
-		    NotifyChanged();
-	    }
+
+        /// <summary>Explicitly sets player energy (e.g., from debug menu or tests).</summary>
+        public void RestoreVitals(float energy, float satiety = 100f)
+        {
+            Energy = energy;
+            ApplyMovementPenalty();
+            NotifyChanged();
+        }
     }
 }

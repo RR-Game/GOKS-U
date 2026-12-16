@@ -30,9 +30,11 @@ namespace IsometricMobile.Kitchen
 
 		public GameSaveData CurrentData { get; private set; } = new GameSaveData();
 		public bool HasActiveSession { get; private set; }
+		public bool IsTransitioning { get; private set; }
 		public string PendingSpawnPointId { get; private set; } = string.Empty;
 
 		public event Action OnSessionDataChanged;
+		public event Action<float> OnEnergyChanged;
 
 		private GameDayManager _hookedDayManager;
 		private readonly Dictionary<string, float> _cachedIngredientAvgStars =
@@ -42,6 +44,31 @@ namespace IsometricMobile.Kitchen
 		public int DayNumber => CurrentData.dayNumber;
 		public int ShoppingBagCapacity => Mathf.Max(1, CurrentData.shoppingBagCapacity);
 		public float RealSecondsPerGameMinute => Mathf.Max(0.01f, realSecondsPerGameMinute);
+		public float PlayerEnergy => Mathf.Clamp(CurrentData.playerEnergy, 0f, 100f);
+		public float PlayerEnergy01 => PlayerEnergy / 100f;
+
+		public void SetPlayerEnergy(float value)
+		{
+			float clamped = Mathf.Clamp(value, 0f, 100f);
+			if (Mathf.Approximately(CurrentData.playerEnergy, clamped))
+			{
+				return;
+			}
+			CurrentData.playerEnergy = clamped;
+			OnEnergyChanged?.Invoke(PlayerEnergy01);
+		}
+
+		public void ConsumePlayerEnergy(float amount)
+		{
+			if (amount <= 0f) return;
+			SetPlayerEnergy(CurrentData.playerEnergy - amount);
+		}
+
+		public void AddPlayerEnergy(float amount)
+		{
+			if (amount <= 0f) return;
+			SetPlayerEnergy(CurrentData.playerEnergy + amount);
+		}
 
 		public int TotalShoppingBagItems
 		{
@@ -137,27 +164,68 @@ namespace IsometricMobile.Kitchen
 			}
 		}
 
+		public PlayerVitals GetCanonicalPlayerVitals()
+		{
+			if (PersistentPlayer.Instance != null)
+			{
+				PlayerVitals persistentVitals = PersistentPlayer.Instance.GetComponent<PlayerVitals>();
+				if (persistentVitals != null)
+				{
+					return persistentVitals;
+				}
+			}
+
+			return FindAnyObjectByType<PlayerVitals>();
+		}
+
+		private static void SetPlayerMovementLocked(bool locked)
+		{
+			IsometricCharacterController ctrl = PersistentPlayer.Instance != null
+				? PersistentPlayer.Instance.GetComponent<IsometricCharacterController>()
+				: FindAnyObjectByType<IsometricCharacterController>();
+			if (ctrl != null)
+			{
+				ctrl.enabled = !locked;
+			}
+		}
+
 		/// <summary>
-		/// Pindah ke scene lain sambil mengamankan seluruh data dan menentukan titik spawn tujuan.
-		/// Contoh: GameSessionManager.Instance.TransitionToScene("TownStreetScene", "FromKios");
+		/// Pindah ke scene lain sambil mengamankan seluruh data, menampilkan animasi transisi halus,
+		/// dan menentukan titik spawn tujuan.
 		/// </summary>
 		public void TransitionToScene(string targetSceneName, string spawnPointId = "")
 		{
+			if (IsTransitioning)
+			{
+				return;
+			}
+
 			if (string.IsNullOrWhiteSpace(targetSceneName))
 			{
 				Debug.LogWarning("[GameSessionManager] Nama scene tujuan kosong.");
 				return;
 			}
 
-			CaptureFromActiveScene();
-
-			if (autoSaveOnSceneTransition)
-			{
-				SaveLoadManager.Save(CurrentData);
-			}
-
+			IsTransitioning = true;
 			PendingSpawnPointId = spawnPointId ?? string.Empty;
-			SceneManager.LoadScene(targetSceneName);
+			SetPlayerMovementLocked(true);
+
+			SceneTransitionOverlay.GetOrCreate().TransitionTo(
+				targetSceneName,
+				null,
+				() =>
+				{
+					CaptureFromActiveScene();
+					if (autoSaveOnSceneTransition)
+					{
+						SaveLoadManager.Save(CurrentData);
+					}
+				},
+				() =>
+				{
+					IsTransitioning = false;
+					SetPlayerMovementLocked(false);
+				});
 		}
 
 		[ContextMenu("Simpan Sekarang")]
@@ -174,6 +242,7 @@ namespace IsometricMobile.Kitchen
 			CurrentData = new GameSaveData();
 			HasActiveSession = false;
 			PendingSpawnPointId = string.Empty;
+			OnEnergyChanged?.Invoke(PlayerEnergy01);
 			OnSessionDataChanged?.Invoke();
 		}
 
@@ -266,14 +335,17 @@ namespace IsometricMobile.Kitchen
 				CacheStockAverageStars(stockManager);
 			}
 
-			PlayerVitals vitals = FindAnyObjectByType<PlayerVitals>();
-			if (vitals != null)
+			if (!HasActiveSession)
 			{
-				CurrentData.playerEnergy = vitals.Energy;
-				CurrentData.playerSatiety = vitals.Satiety;
+				PlayerVitals vitals = GetCanonicalPlayerVitals();
+				if (vitals != null)
+				{
+					CurrentData.playerEnergy = Mathf.Clamp(vitals.Energy, 0f, 100f);
+				}
 			}
 
 			HasActiveSession = true;
+			OnEnergyChanged?.Invoke(PlayerEnergy01);
 			OnSessionDataChanged?.Invoke();
 		}
 
@@ -384,10 +456,23 @@ namespace IsometricMobile.Kitchen
 				dayManager.RestoreDayState(CurrentData.dayNumber, CurrentData.currentTimeMinutes, false);
 			}
 
-			PlayerVitals vitals = FindAnyObjectByType<PlayerVitals>();
+			PlayerVitals vitals = GetCanonicalPlayerVitals();
 			if (vitals != null)
 			{
-				vitals.RestoreVitals(CurrentData.playerEnergy, CurrentData.playerSatiety);
+				vitals.SyncMovementPenaltyFromSession();
+			}
+			OnEnergyChanged?.Invoke(PlayerEnergy01);
+
+			PlayerVitalsUI vitalsUi = FindAnyObjectByType<PlayerVitalsUI>(FindObjectsInactive.Include);
+			if (vitalsUi != null)
+			{
+				vitalsUi.RebindVitals(vitals);
+			}
+
+			TownHudBootstrap townHud = FindAnyObjectByType<TownHudBootstrap>(FindObjectsInactive.Include);
+			if (townHud != null)
+			{
+				townHud.RebindVitals(vitals);
 			}
 		}
 

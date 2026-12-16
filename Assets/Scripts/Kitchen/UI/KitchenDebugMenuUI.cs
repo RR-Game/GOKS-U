@@ -154,7 +154,7 @@ namespace IsometricMobile.Kitchen
 			// --- Stok & Player ---
 			AddGridBtn("Restock +5", new Color(0.22f, 0.60f, 0.64f), RestockAllIngredients);
 			AddGridBtn("Kosongkan Stok", new Color(0.68f, 0.32f, 0.26f), ClearAllStock);
-			AddGridBtn("Full Vitals", new Color(0.24f, 0.66f, 0.46f), RestoreFullVitals);
+			AddGridBtn("Full Energi", new Color(0.24f, 0.66f, 0.46f), RestoreFullVitals);
 			AddGridBtn("Save Sekarang", new Color(0.24f, 0.56f, 0.40f), SaveNowDebug);
 			AddGridBtn("Reset Save", new Color(0.62f, 0.20f, 0.22f), ResetSaveDebug);
 			AddGridBtn("Tutup Debug", new Color(0.32f, 0.34f, 0.38f), () => _panelRoot.SetActive(false));
@@ -461,11 +461,10 @@ namespace IsometricMobile.Kitchen
 			_vitals?.StartNewDay();
 			if (GameSessionManager.Instance != null)
 			{
-				GameSessionManager.Instance.CurrentData.playerEnergy = 100f;
-				GameSessionManager.Instance.CurrentData.playerSatiety = 100f;
+				GameSessionManager.Instance.SetPlayerEnergy(100f);
 				GameSessionManager.Instance.SaveNow();
 			}
-			LogStatus("Energi & Lapar penuh (100%)!");
+			LogStatus("Energi penuh (100%)!");
 		}
 
 		private void SaveNowDebug()

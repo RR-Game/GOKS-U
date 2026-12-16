@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace IsometricMobile.Kitchen
@@ -20,6 +21,8 @@ namespace IsometricMobile.Kitchen
 		[SerializeField] private Sprite cozyBarTrackSprite;
 		[SerializeField] private Sprite cozyBarFillSprite;
 		[SerializeField] private Sprite cozyCircleSprite;
+		[SerializeField] private Sprite cozyJoystickRingSprite;
+		[SerializeField] private Sprite cozyJoystickKnobSprite;
 		[SerializeField] private Sprite iconCoinSprite;
 		[SerializeField] private Sprite iconPhoneSprite;
 		[SerializeField] private Sprite iconActionSprite;
@@ -34,8 +37,13 @@ namespace IsometricMobile.Kitchen
 		private Button _actionButton;
 		private Image _actionButtonImage;
 		private Image _actionIconImage;
+		private CozyTactileButton _actionTactile;
 		private CanvasGroup _actionCanvasGroup;
 		private GameObject _promptPillRoot;
+		private CanvasGroup _promptPillCanvasGroup;
+		private RectTransform _promptPillRect;
+		private float _promptPillBaseY;
+		private float _promptPillAnim01;
 		private Text _promptPillText;
 
 		private Text _moneyText;
@@ -43,23 +51,27 @@ namespace IsometricMobile.Kitchen
 		private Text _clockText;
 		private Image _energyFill;
 		private Text _energyValueText;
-		private Image _satietyFill;
-		private Text _satietyValueText;
 
 		private float _clockTickAccum;
 		private bool _lastHasAction;
 		private Vector3 _targetActionScale = Vector3.one * 0.94f;
 
-		private static readonly Color WoodDark = new Color32(82, 49, 27, 255);
-		private static readonly Color WoodText = new Color32(70, 42, 22, 255);
-		private static readonly Color WoodMuted = new Color32(126, 86, 56, 255);
-		private static readonly Color CreamLight = new Color32(255, 250, 240, 255);
-		private static readonly Color CreamSoft = new Color32(246, 236, 217, 255);
-		private static readonly Color DividerTan = new Color32(226, 209, 179, 255);
-		private static readonly Color MatchaGreen = new Color32(79, 138, 91, 255);
-		private static readonly Color TerracottaRed = new Color32(201, 74, 56, 255);
-		private static readonly Color EnergyGold = new Color32(236, 174, 56, 255);
-		private static readonly Color SatietyLeaf = new Color32(108, 176, 86, 255);
+		private static readonly Color WoodDark = new Color32(82, 49, 27, 255);      // #52311B
+		private static readonly Color WoodBorder = new Color32(107, 66, 38, 255);   // #6B4226
+		private static readonly Color WoodText = new Color32(70, 42, 22, 255);      // #462A16
+		private static readonly Color WoodMuted = new Color32(117, 79, 52, 255);    // #754F34
+		private static readonly Color CreamWood = new Color32(253, 246, 231, 255);  // #FDF6E7
+		private static readonly Color CreamLight = new Color32(255, 250, 240, 255); // #FFFAF0
+		private static readonly Color CreamSoft = new Color32(230, 213, 184, 255);  // #E6D5B8
+		private static readonly Color DividerTan = new Color32(212, 190, 152, 255); // #D4BE98
+		private static readonly Color MatchaGreen = new Color32(79, 138, 91, 255);  // #4F8A5B
+		private static readonly Color TerracottaRed = new Color32(201, 74, 56, 255);// #C94A38
+		private static readonly Color MoneyGreen = new Color32(61, 107, 70, 255);   // #3D6B46
+		private static readonly Color GoldWarm = new Color32(242, 183, 73, 255);    // #F2B749
+		private static readonly Color PillGoldBg = new Color32(255, 231, 163, 255); // #FFE7A3
+		private static readonly Color PillGoldBorder = new Color32(194, 135, 43, 255);// #C2872B
+		private static readonly Color EnergySky = new Color32(91, 155, 213, 255);   // #5B9BD5
+		private static readonly Color EnergyWarn = new Color32(227, 155, 59, 255);  // #E39B3B
 
 		public Sprite CozyCardPanelSprite => cozyCardPanelSprite;
 		public Sprite CozyBarFillSprite => cozyBarFillSprite;
@@ -81,6 +93,8 @@ namespace IsometricMobile.Kitchen
 			cozyBarTrackSprite ??= UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/CozyIcons/Cozy_BarTrack.png");
 			cozyBarFillSprite ??= UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/CozyIcons/Cozy_BarFill.png");
 			cozyCircleSprite ??= UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/CozyIcons/Cozy_Circle.png");
+			cozyJoystickRingSprite ??= UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/CozyIcons/Cozy_JoystickRing.png");
+			cozyJoystickKnobSprite ??= UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/CozyIcons/Cozy_JoystickKnob.png");
 			iconCoinSprite ??= UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/CozyIcons/Icon_Coin.png");
 			iconPhoneSprite ??= UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/CozyIcons/Icon_Phone.png");
 			iconActionSprite ??= UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/CozyIcons/Icon_Action.png");
@@ -108,7 +122,9 @@ namespace IsometricMobile.Kitchen
 			EnsureCanvasScaler(canvas);
 			_safeAreaRoot = EnsureSafeAreaRoot(canvas.transform);
 
-			_interactor = FindAnyObjectByType<PlayerCarryInteractor>();
+			_interactor = PersistentPlayer.Instance != null
+				? PersistentPlayer.Instance.GetComponent<PlayerCarryInteractor>()
+				: FindAnyObjectByType<PlayerCarryInteractor>();
 			_controller = _interactor != null
 				? _interactor.GetComponent<IsometricCharacterController>()
 				: FindAnyObjectByType<IsometricCharacterController>();
@@ -128,18 +144,27 @@ namespace IsometricMobile.Kitchen
 			}
 
 			BuildTopLeftCozyCard(_safeAreaRoot);
-			BuildTopCenterClockPill(_safeAreaRoot);
 			BuildSmartphoneHud(canvas.transform, _safeAreaRoot);
 			KitchenDebugMenuUI.Create(canvas.transform);
 			EnsureCameraTarget();
 
 			if (GameSessionManager.Instance != null)
 			{
+				GameSessionManager.Instance.OnSessionDataChanged -= RefreshHudData;
 				GameSessionManager.Instance.OnSessionDataChanged += RefreshHudData;
+				GameSessionManager.Instance.OnEnergyChanged -= HandleEnergyChanged;
+				GameSessionManager.Instance.OnEnergyChanged += HandleEnergyChanged;
 			}
+			SceneManager.sceneLoaded -= HandleSceneLoaded;
+			SceneManager.sceneLoaded += HandleSceneLoaded;
 			if (_dayManager != null)
 			{
 				_dayManager.OnStateChanged += RefreshHudData;
+			}
+			if (_vitals != null)
+			{
+				_vitals.OnVitalsChanged -= RefreshHudData;
+				_vitals.OnVitalsChanged += RefreshHudData;
 			}
 
 			RefreshActionButton();
@@ -148,7 +173,7 @@ namespace IsometricMobile.Kitchen
 
 		private void Update()
 		{
-			if (_actionButton != null)
+			if (_actionButton != null && _actionTactile == null)
 			{
 				Transform btnTr = _actionButton.transform;
 				if ((btnTr.localScale - _targetActionScale).sqrMagnitude > 0.0001f)
@@ -156,6 +181,8 @@ namespace IsometricMobile.Kitchen
 					btnTr.localScale = Vector3.Lerp(btnTr.localScale, _targetActionScale, Time.unscaledDeltaTime * 14f);
 				}
 			}
+
+			UpdatePromptPillAnimation();
 
 			_clockTickAccum += Time.deltaTime;
 			if (_clockTickAccum >= 0.25f)
@@ -165,8 +192,45 @@ namespace IsometricMobile.Kitchen
 			}
 		}
 
+		private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+		{
+			RefreshHudData();
+		}
+
+		private void HandleEnergyChanged(float energy01)
+		{
+			ApplyEnergyBarVisual(energy01);
+		}
+
+		private void UpdatePromptPillAnimation()
+		{
+			if (_promptPillRoot == null) return;
+
+			float target = _lastHasAction ? 1f : 0f;
+			if (Mathf.Abs(_promptPillAnim01 - target) > 0.001f)
+			{
+				_promptPillAnim01 = Mathf.MoveTowards(_promptPillAnim01, target, Time.unscaledDeltaTime * 8.5f);
+				float eased = _promptPillAnim01 * _promptPillAnim01 * (3f - 2f * _promptPillAnim01);
+				if (_promptPillCanvasGroup != null) _promptPillCanvasGroup.alpha = eased;
+				if (_promptPillRect != null)
+				{
+					Vector2 p = _promptPillRect.anchoredPosition;
+					p.y = _promptPillBaseY - (1f - eased) * 10f;
+					_promptPillRect.anchoredPosition = p;
+					float s = Mathf.Lerp(0.92f, 1f, eased);
+					_promptPillRect.localScale = new Vector3(s, s, 1f);
+				}
+			}
+
+			if (_promptPillAnim01 <= 0.001f && !_lastHasAction && _promptPillRoot.activeSelf)
+			{
+				_promptPillRoot.SetActive(false);
+			}
+		}
+
 		private void OnDestroy()
 		{
+			SceneManager.sceneLoaded -= HandleSceneLoaded;
 			if (_interactor != null)
 			{
 				_interactor.OnInteractionStateChanged -= RefreshActionButton;
@@ -175,11 +239,38 @@ namespace IsometricMobile.Kitchen
 			if (GameSessionManager.Instance != null)
 			{
 				GameSessionManager.Instance.OnSessionDataChanged -= RefreshHudData;
+				GameSessionManager.Instance.OnEnergyChanged -= HandleEnergyChanged;
 			}
 			if (_dayManager != null)
 			{
 				_dayManager.OnStateChanged -= RefreshHudData;
 			}
+			if (_vitals != null)
+			{
+				_vitals.OnVitalsChanged -= RefreshHudData;
+			}
+		}
+
+		public void RebindVitals(PlayerVitals vitals)
+		{
+			if (_vitals != null)
+			{
+				_vitals.OnVitalsChanged -= RefreshHudData;
+			}
+
+			_vitals = vitals != null
+				? vitals
+				: (PersistentPlayer.Instance != null
+					? PersistentPlayer.Instance.GetComponent<PlayerVitals>()
+					: FindAnyObjectByType<PlayerVitals>());
+
+			if (_vitals != null)
+			{
+				_vitals.OnVitalsChanged -= RefreshHudData;
+				_vitals.OnVitalsChanged += RefreshHudData;
+			}
+
+			RefreshHudData();
 		}
 
 		private static void EnsureCanvasScaler(Canvas canvas)
@@ -251,34 +342,47 @@ namespace IsometricMobile.Kitchen
 			touchZone.rectTransform.offsetMax = Vector2.zero;
 
 			Sprite circleSprite = ResolveSprite(cozyCircleSprite, RuntimeUiFactory.CozyCircleSprite);
+			Sprite ringSprite = cozyJoystickRingSprite;
+			Sprite knobSprite = cozyJoystickKnobSprite;
 
 			Image bg = RuntimeUiFactory.CreateImage(
 				touchZone.transform,
 				"JoystickBackground",
-				new Color(1f, 0.98f, 0.94f, 0.28f),
+				ringSprite != null ? Color.white : new Color(0.99f, 0.96f, 0.90f, 0.45f),
 				raycastTarget: false);
-			bg.sprite = circleSprite;
+			bg.sprite = ringSprite != null ? ringSprite : circleSprite;
 			RuntimeUiFactory.SetRect(
 				bg.rectTransform,
 				new Vector2(0f, 0f),
 				new Vector2(0f, 0f),
 				new Vector2(0.5f, 0.5f),
 				new Vector2(180f, 180f),
-				new Vector2(210f, 210f));
+				new Vector2(214f, 214f));
 
 			Image handle = RuntimeUiFactory.CreateImage(
 				bg.transform,
 				"JoystickHandle",
-				new Color(1f, 0.98f, 0.94f, 0.78f),
+				knobSprite != null ? Color.white : WoodDark,
 				raycastTarget: false);
-			handle.sprite = circleSprite;
+			handle.sprite = knobSprite != null ? knobSprite : circleSprite;
 			RuntimeUiFactory.SetRect(
 				handle.rectTransform,
 				new Vector2(0.5f, 0.5f),
 				new Vector2(0.5f, 0.5f),
 				new Vector2(0.5f, 0.5f),
 				Vector2.zero,
-				new Vector2(96f, 96f));
+				new Vector2(98f, 98f));
+
+			if (knobSprite == null)
+			{
+				Image knobFill = RuntimeUiFactory.CreateImage(handle.transform, "KnobFill", CreamLight, false);
+				knobFill.sprite = circleSprite;
+				RuntimeUiFactory.Stretch(knobFill.rectTransform, 5f);
+
+				Image dot = RuntimeUiFactory.CreateImage(knobFill.transform, "CenterDot", new Color32(214, 165, 110, 255), false);
+				dot.sprite = circleSprite;
+				RuntimeUiFactory.SetRect(dot.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30f, 30f));
+			}
 
 			MobileVirtualJoystick joystick = touchZone.gameObject.AddComponent<MobileVirtualJoystick>();
 			joystick.ConfigureReferences(bg.rectTransform, handle.rectTransform, floating: true);
@@ -293,37 +397,36 @@ namespace IsometricMobile.Kitchen
 		{
 			Sprite cardSpr = ResolveSprite(cozyCardPanelSprite, RuntimeUiFactory.CozyBubbleSprite);
 			Sprite pillSpr = ResolveSprite(cozyPillBarSprite, RuntimeUiFactory.CozyPillSprite);
-			Sprite coinSpr = ResolveSprite(iconCoinSprite, RuntimeUiFactory.CozyCoinIcon);
+			Sprite circleSpr = ResolveSprite(cozyCircleSprite, RuntimeUiFactory.CozyCircleSprite);
 
-			Image border = RuntimeUiFactory.CreateImage(hudRoot, "TopLeftStatusPanel", WoodDark, raycastTarget: false);
-			border.sprite = cardSpr;
-			border.type = GetSlicedType(cardSpr);
+			Image card = RuntimeUiFactory.CreateImage(hudRoot, "TopLeftStatusPanel", CreamWood, raycastTarget: false);
+			card.sprite = cardSpr;
+			card.type = GetSlicedType(cardSpr);
 			RuntimeUiFactory.SetRect(
-				border.rectTransform,
+				card.rectTransform,
 				new Vector2(0f, 1f),
 				new Vector2(0f, 1f),
 				new Vector2(0f, 1f),
 				new Vector2(24f, -20f),
-				new Vector2(452f, 196f));
+				new Vector2(456f, 148f));
+			Shadow cardShadow = card.gameObject.AddComponent<Shadow>();
+			cardShadow.effectColor = WoodDark;
+			cardShadow.effectDistance = new Vector2(0f, -4f);
 
-			Image fill = RuntimeUiFactory.CreateImage(border.transform, "CardBody", CreamLight, raycastTarget: false);
-			fill.sprite = cardSpr;
-			fill.type = GetSlicedType(cardSpr);
-			RuntimeUiFactory.Stretch(fill.rectTransform, 5f);
+			// Baris 1: Koin bulat Rp (#f2b749, border #6b4226) + nominal uang (#3d6b46) + Pill Tas (#ffe7a3)
+			Image coinRim = RuntimeUiFactory.CreateImage(card.transform, "CoinRim", WoodBorder, raycastTarget: false);
+			coinRim.sprite = circleSpr;
+			RuntimeUiFactory.SetRect(coinRim.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(18f, -34f), new Vector2(36f, 36f));
 
-			// Baris 1: Uang (kiri) & Kapasitas Tas (kanan)
-			Image coinImg = RuntimeUiFactory.CreateImage(fill.transform, "CoinIcon", Color.white, raycastTarget: false);
-			coinImg.sprite = coinSpr;
-			coinImg.preserveAspect = true;
-			RuntimeUiFactory.SetRect(
-				coinImg.rectTransform,
-				new Vector2(0f, 1f),
-				new Vector2(0f, 1f),
-				new Vector2(0f, 0.5f),
-				new Vector2(16f, -34f),
-				new Vector2(34f, 34f));
+			Image coinFill = RuntimeUiFactory.CreateImage(coinRim.transform, "CoinFill", GoldWarm, raycastTarget: false);
+			coinFill.sprite = circleSpr;
+			RuntimeUiFactory.Stretch(coinFill.rectTransform, 3f);
 
-			_moneyText = RuntimeUiFactory.CreateText(fill.transform, "MoneyText", "Rp 0", 24, WoodText, TextAnchor.MiddleLeft);
+			Text coinTxt = RuntimeUiFactory.CreateText(coinFill.transform, "RpTxt", "Rp", 14, WoodDark, TextAnchor.MiddleCenter);
+			coinTxt.fontStyle = FontStyle.Bold;
+			RuntimeUiFactory.Stretch(coinTxt.rectTransform);
+
+			_moneyText = RuntimeUiFactory.CreateText(card.transform, "MoneyText", "Rp 0", 24, MoneyGreen, TextAnchor.MiddleLeft);
 			_moneyText.fontStyle = FontStyle.Bold;
 			_moneyText.resizeTextForBestFit = true;
 			_moneyText.resizeTextMinSize = 16;
@@ -333,39 +436,52 @@ namespace IsometricMobile.Kitchen
 				new Vector2(0f, 1f),
 				new Vector2(0f, 1f),
 				new Vector2(0f, 0.5f),
-				new Vector2(58f, -34f),
-				new Vector2(236f, 40f));
+				new Vector2(62f, -34f),
+				new Vector2(226f, 38f));
 
-			Image bagPill = RuntimeUiFactory.CreateImage(fill.transform, "BagPill", CreamSoft, raycastTarget: false);
-			bagPill.sprite = pillSpr;
-			bagPill.type = GetSlicedType(pillSpr);
+			Image bagBorder = RuntimeUiFactory.CreateImage(card.transform, "BagPillBorder", PillGoldBorder, raycastTarget: false);
+			bagBorder.sprite = pillSpr;
+			bagBorder.type = GetSlicedType(pillSpr);
 			RuntimeUiFactory.SetRect(
-				bagPill.rectTransform,
+				bagBorder.rectTransform,
 				new Vector2(1f, 1f),
 				new Vector2(1f, 1f),
 				new Vector2(1f, 0.5f),
-				new Vector2(-14f, -34f),
-				new Vector2(138f, 36f));
+				new Vector2(-18f, -34f),
+				new Vector2(138f, 34f));
 
-			_bagText = RuntimeUiFactory.CreateText(bagPill.transform, "BagText", "Tas: 0/10", 17, WoodText, TextAnchor.MiddleCenter);
+			Image bagPill = RuntimeUiFactory.CreateImage(bagBorder.transform, "BagPill", PillGoldBg, raycastTarget: false);
+			bagPill.sprite = pillSpr;
+			bagPill.type = GetSlicedType(pillSpr);
+			RuntimeUiFactory.Stretch(bagPill.rectTransform, 2f);
+
+			_bagText = RuntimeUiFactory.CreateText(bagPill.transform, "BagText", "Tas: 0/10", 16, WoodBorder, TextAnchor.MiddleCenter);
 			_bagText.fontStyle = FontStyle.Bold;
-			RuntimeUiFactory.Stretch(_bagText.rectTransform, 6f);
+			RuntimeUiFactory.Stretch(_bagText.rectTransform, 4f);
+
+			// Baris 2: Hari X · HH:MM
+			_clockText = RuntimeUiFactory.CreateText(card.transform, "DayClockText", "Hari 1 · 00:00", 18, WoodMuted, TextAnchor.MiddleLeft);
+			_clockText.fontStyle = FontStyle.Bold;
+			RuntimeUiFactory.SetRect(
+				_clockText.rectTransform,
+				new Vector2(0f, 1f),
+				new Vector2(1f, 1f),
+				new Vector2(0f, 1f),
+				new Vector2(18f, -58f),
+				new Vector2(-36f, 28f));
 
 			// Divider tipis
-			Image divider = RuntimeUiFactory.CreateImage(fill.transform, "Divider", DividerTan, raycastTarget: false);
+			Image divider = RuntimeUiFactory.CreateImage(card.transform, "Divider", DividerTan, raycastTarget: false);
 			RuntimeUiFactory.SetRect(
 				divider.rectTransform,
 				new Vector2(0f, 1f),
 				new Vector2(1f, 1f),
 				new Vector2(0.5f, 1f),
-				new Vector2(0f, -66f),
-				new Vector2(-28f, 2f));
+				new Vector2(0f, -90f),
+				new Vector2(-36f, 2f));
 
-			// Baris 2: Energi
-			BuildVitalBarRow(fill.transform, "EnergyRow", "Energi", -96f, EnergyGold, out _energyFill, out _energyValueText);
-
-			// Baris 3: Lapar
-			BuildVitalBarRow(fill.transform, "SatietyRow", "Lapar", -144f, SatietyLeaf, out _satietyFill, out _satietyValueText);
+			// Baris 3: 1 Bar Energi full-width (#5b9bd5)
+			BuildVitalBarRow(card.transform, "EnergyRow", "Energi", -118f, EnergySky, out _energyFill, out _energyValueText);
 		}
 
 		private void BuildVitalBarRow(
@@ -383,16 +499,16 @@ namespace IsometricMobile.Kitchen
 			GameObject row = new GameObject(rowName, typeof(RectTransform));
 			row.transform.SetParent(parent, false);
 			RectTransform rowRt = row.GetComponent<RectTransform>();
-			RuntimeUiFactory.SetRect(rowRt, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, yPos), new Vector2(-28f, 34f));
+			RuntimeUiFactory.SetRect(rowRt, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, yPos), new Vector2(-36f, 34f));
 
-			Text title = RuntimeUiFactory.CreateText(row.transform, "Label", label, 18, WoodMuted, TextAnchor.MiddleLeft);
+			Text title = RuntimeUiFactory.CreateText(row.transform, "Label", label, 17, WoodBorder, TextAnchor.MiddleLeft);
 			title.fontStyle = FontStyle.Bold;
-			RuntimeUiFactory.SetRect(title.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(76f, 30f));
+			RuntimeUiFactory.SetRect(title.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(72f, 28f));
 
 			Image track = RuntimeUiFactory.CreateImage(row.transform, "Track", CreamSoft, raycastTarget: false);
 			track.sprite = trackSpr;
 			track.type = GetSlicedType(trackSpr);
-			RuntimeUiFactory.SetRect(track.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(11f, 0f), new Vector2(-146f, 24f));
+			RuntimeUiFactory.SetRect(track.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(10f, 0f), new Vector2(-140f, 22f));
 
 			fillOut = RuntimeUiFactory.CreateImage(track.transform, "Fill", fillColor, raycastTarget: false);
 			fillOut.sprite = fillSpr;
@@ -402,37 +518,9 @@ namespace IsometricMobile.Kitchen
 			fillOut.fillAmount = 1f;
 			RuntimeUiFactory.Stretch(fillOut.rectTransform, 3f);
 
-			valueTextOut = RuntimeUiFactory.CreateText(row.transform, "ValueText", "100%", 17, WoodText, TextAnchor.MiddleRight);
+			valueTextOut = RuntimeUiFactory.CreateText(row.transform, "ValueText", "100%", 16, WoodBorder, TextAnchor.MiddleRight);
 			valueTextOut.fontStyle = FontStyle.Bold;
-			RuntimeUiFactory.SetRect(valueTextOut.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(60f, 30f));
-		}
-
-		private void BuildTopCenterClockPill(Transform hudRoot)
-		{
-			Sprite pillSpr = ResolveSprite(cozyPillBarSprite, RuntimeUiFactory.CozyPillSprite);
-
-			Image border = RuntimeUiFactory.CreateImage(hudRoot, "ClockBanner", WoodDark, raycastTarget: false);
-			border.sprite = pillSpr;
-			border.type = GetSlicedType(pillSpr);
-			RuntimeUiFactory.SetRect(
-				border.rectTransform,
-				new Vector2(0.5f, 1f),
-				new Vector2(0.5f, 1f),
-				new Vector2(0.5f, 1f),
-				new Vector2(0f, -20f),
-				new Vector2(316f, 62f));
-
-			Image fill = RuntimeUiFactory.CreateImage(border.transform, "Fill", CreamLight, raycastTarget: false);
-			fill.sprite = pillSpr;
-			fill.type = GetSlicedType(pillSpr);
-			RuntimeUiFactory.Stretch(fill.rectTransform, 4f);
-
-			_clockText = RuntimeUiFactory.CreateText(fill.transform, "ClockText", "Hari 1  •  00:00", 21, WoodText, TextAnchor.MiddleCenter);
-			_clockText.fontStyle = FontStyle.Bold;
-			_clockText.resizeTextForBestFit = true;
-			_clockText.resizeTextMinSize = 15;
-			_clockText.resizeTextMaxSize = 22;
-			RuntimeUiFactory.Stretch(_clockText.rectTransform, 14f);
+			RuntimeUiFactory.SetRect(valueTextOut.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(56f, 28f));
 		}
 
 		private void BuildActionButton(Transform hudRoot)
@@ -441,34 +529,55 @@ namespace IsometricMobile.Kitchen
 			Sprite pillSpr = ResolveSprite(cozyPillBarSprite, RuntimeUiFactory.CozyPillSprite);
 			Sprite defaultIcon = ResolveSprite(iconActionSprite, RuntimeUiFactory.CozyHandIcon);
 
-			Image pill = RuntimeUiFactory.CreateImage(
+			Image pillBorder = RuntimeUiFactory.CreateImage(
 				hudRoot,
 				"InteractPromptPill",
-				CreamLight,
+				WoodDark,
 				raycastTarget: false);
-			pill.sprite = pillSpr;
-			pill.type = GetSlicedType(pillSpr);
+			pillBorder.sprite = pillSpr;
+			pillBorder.type = GetSlicedType(pillSpr);
 			RuntimeUiFactory.SetRect(
-				pill.rectTransform,
+				pillBorder.rectTransform,
 				new Vector2(1f, 0f),
 				new Vector2(1f, 0f),
 				new Vector2(0.5f, 0f),
-				new Vector2(-144f, 236f),
-				new Vector2(256f, 52f));
+				new Vector2(-148f, 240f),
+				new Vector2(276f, 54f));
+			Shadow pillShadow = pillBorder.gameObject.AddComponent<Shadow>();
+			pillShadow.effectColor = WoodDark;
+			pillShadow.effectDistance = new Vector2(0f, -3f);
+			pillShadow.useGraphicAlpha = true;
+
+			Image pillInner = RuntimeUiFactory.CreateImage(
+				pillBorder.transform,
+				"Fill",
+				CreamWood,
+				raycastTarget: false);
+			pillInner.sprite = pillSpr;
+			pillInner.type = GetSlicedType(pillSpr);
+			RuntimeUiFactory.Stretch(pillInner.rectTransform, 3f);
 
 			_promptPillText = RuntimeUiFactory.CreateText(
-				pill.transform,
+				pillInner.transform,
 				"PromptText",
 				string.Empty,
-				19,
+				18,
 				WoodText,
 				TextAnchor.MiddleCenter);
 			_promptPillText.fontStyle = FontStyle.Bold;
 			_promptPillText.resizeTextForBestFit = true;
-			_promptPillText.resizeTextMinSize = 14;
-			_promptPillText.resizeTextMaxSize = 20;
-			RuntimeUiFactory.Stretch(_promptPillText.rectTransform, 16f);
-			_promptPillRoot = pill.gameObject;
+			_promptPillText.resizeTextMinSize = 13;
+			_promptPillText.resizeTextMaxSize = 19;
+			RuntimeUiFactory.Stretch(_promptPillText.rectTransform, 14f);
+
+			_promptPillRoot = pillBorder.gameObject;
+			_promptPillRect = pillBorder.rectTransform;
+			_promptPillBaseY = _promptPillRect.anchoredPosition.y;
+			_promptPillCanvasGroup = pillBorder.gameObject.AddComponent<CanvasGroup>();
+			_promptPillCanvasGroup.alpha = 0f;
+			_promptPillCanvasGroup.blocksRaycasts = false;
+			_promptPillCanvasGroup.interactable = false;
+			_promptPillAnim01 = 0f;
 			_promptPillRoot.SetActive(false);
 
 			Image ring = RuntimeUiFactory.CreateImage(
@@ -482,11 +591,11 @@ namespace IsometricMobile.Kitchen
 				new Vector2(1f, 0f),
 				new Vector2(1f, 0f),
 				new Vector2(1f, 0f),
-				new Vector2(-52f, 38f),
+				new Vector2(-56f, 42f),
 				new Vector2(184f, 184f));
 
 			_actionCanvasGroup = ring.gameObject.AddComponent<CanvasGroup>();
-			_actionCanvasGroup.alpha = 0.45f;
+			_actionCanvasGroup.alpha = 0.62f;
 
 			Image inner = RuntimeUiFactory.CreateImage(
 				ring.transform,
@@ -521,6 +630,14 @@ namespace IsometricMobile.Kitchen
 				new Vector2(0.5f, 0.5f),
 				Vector2.zero,
 				new Vector2(88f, 88f));
+
+			Shadow ringShadow = ring.gameObject.AddComponent<Shadow>();
+			ringShadow.effectColor = WoodDark;
+			ringShadow.effectDistance = new Vector2(0f, -4f);
+			ringShadow.useGraphicAlpha = true;
+
+			_actionTactile = ring.gameObject.AddComponent<CozyTactileButton>();
+			_actionTactile.Configure(ring.rectTransform, ringShadow, true);
 		}
 
 		private void BuildHotbarAndCarryLabel(Transform hudRoot)
@@ -603,6 +720,7 @@ namespace IsometricMobile.Kitchen
 			cb.highlightedColor = new Color(1f, 0.96f, 0.94f, 1f);
 			cb.pressedColor = new Color(0.84f, 0.80f, 0.78f, 1f);
 			btn.colors = cb;
+			bg.gameObject.AddComponent<CozyTactileButton>();
 
 			Image iconImg = RuntimeUiFactory.CreateImage(bg.transform, "Icon", CreamLight, raycastTarget: false);
 			iconImg.sprite = phoneSpr;
@@ -663,10 +781,15 @@ namespace IsometricMobile.Kitchen
 			_actionButton.interactable = hasAction;
 			if (_actionCanvasGroup != null)
 			{
-				_actionCanvasGroup.alpha = hasAction ? 1f : 0.45f;
+				_actionCanvasGroup.alpha = hasAction ? 1f : 0.62f;
 			}
 
-			if (hasAction && !_lastHasAction)
+			if (_actionTactile != null)
+			{
+				_actionTactile.SetBaseScale(hasAction ? 1f : 0.94f);
+				if (hasAction && !_lastHasAction) _actionTactile.TriggerPop(1.10f);
+			}
+			else if (hasAction && !_lastHasAction)
 			{
 				_actionButton.transform.localScale = Vector3.one * 1.12f;
 			}
@@ -675,12 +798,19 @@ namespace IsometricMobile.Kitchen
 
 			if (_promptPillRoot != null)
 			{
-				_promptPillRoot.SetActive(hasAction);
-				if (hasAction && _promptPillText != null)
+				if (hasAction)
 				{
-					string clean = prompt.Replace('\r', ' ').Replace('\n', ' ').Trim();
-					while (clean.Contains("  ")) clean = clean.Replace("  ", " ");
-					_promptPillText.text = clean;
+					_promptPillRoot.SetActive(true);
+					if (_promptPillText != null)
+					{
+						string clean = prompt.Replace('\r', ' ').Replace('\n', ' ').Trim();
+						while (clean.Contains("  ")) clean = clean.Replace("  ", " ");
+						_promptPillText.text = clean;
+					}
+				}
+				else if (_promptPillAnim01 <= 0.001f)
+				{
+					_promptPillRoot.SetActive(false);
 				}
 			}
 
@@ -732,21 +862,27 @@ namespace IsometricMobile.Kitchen
 
 			if (_clockText != null)
 			{
-				var date = BusinessCalendar.GetDate(dayNum);
-				_clockText.text = $"{date.ShortDayName}, {date.DayOfMonth} {date.ShortMonthName}  •  {hour:00}:{min:00}";
+				_clockText.text = $"Hari {Mathf.Max(1, dayNum)} · {hour:00}:{min:00}";
 			}
 
-			float energy01 = _vitals != null
-				? _vitals.Energy01
-				: (session != null ? Mathf.Clamp01(session.CurrentData.playerEnergy / 100f) : 1f);
-			float satiety01 = _vitals != null
-				? _vitals.Satiety01
-				: (session != null ? Mathf.Clamp01(session.CurrentData.playerSatiety / 100f) : 1f);
+			float energy01 = GameSessionManager.Instance != null
+				? GameSessionManager.Instance.PlayerEnergy01
+				: (_vitals != null ? _vitals.Energy01 : 1f);
 
-			if (_energyFill != null) _energyFill.fillAmount = energy01;
-			if (_energyValueText != null) _energyValueText.text = $"{Mathf.RoundToInt(energy01 * 100f)}%";
-			if (_satietyFill != null) _satietyFill.fillAmount = satiety01;
-			if (_satietyValueText != null) _satietyValueText.text = $"{Mathf.RoundToInt(satiety01 * 100f)}%";
+			ApplyEnergyBarVisual(energy01);
+		}
+
+		private void ApplyEnergyBarVisual(float energy01)
+		{
+			float clamped = Mathf.Clamp01(energy01);
+			if (_energyFill != null)
+			{
+				_energyFill.fillAmount = clamped;
+				_energyFill.color = clamped > 0.45f
+					? EnergySky
+					: clamped > 0.20f ? EnergyWarn : TerracottaRed;
+			}
+			if (_energyValueText != null) _energyValueText.text = $"{Mathf.RoundToInt(clamped * 100f)}%";
 		}
 
 		private static Sprite ResolveSprite(Sprite primary, Sprite fallback)

@@ -1276,7 +1276,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.ShopCounterStation
   catalog: {fileID: 11400000, guid: cd26da3889b47ec4eb8197cb070c33d9, type: 2}
   highlightVisual: {fileID: 0}
-  popup: {fileID: 2066880597}
 --- !u!23 &1120207811
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1876,10 +1875,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.SceneTransitionStation
   targetSceneName: TownStreetScene
-  targetSpawnPointId: FromTownReturn
+  targetSpawnPointId: FromSayur24
   actionLabel: KOTA
   blockWhenStoreIsOpen: 0
-  placeDisplayName: Kota
+  placeDisplayName: Toko Sayur 24 jam
   shopCatalog: {fileID: 11400000, guid: cd26da3889b47ec4eb8197cb070c33d9, type: 2}
   useCustomHours: 0
   openHour: 6

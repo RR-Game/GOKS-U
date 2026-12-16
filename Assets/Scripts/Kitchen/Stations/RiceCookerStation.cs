@@ -238,6 +238,7 @@ namespace IsometricMobile.Kitchen
                 _outputQueue.RemoveAt(0);
                 if (player.TryGiveItem(item))
                 {
+                    player.GetComponent<PlayerVitals>()?.ConsumeEnergy(1.0f);
                     WorldFloatingText.PunchScale(transform, 0.14f, 0.15f);
                     RefreshVisuals();
                     OnCookerChanged?.Invoke();
@@ -257,6 +258,7 @@ namespace IsometricMobile.Kitchen
 
                 if (_loadedRiceKg >= MaxCapacityKg)
                 {
+                    player.GetComponent<PlayerVitals>()?.ConsumeEnergy(1.0f);
                     StartBatchCook();
                 }
                 else
@@ -269,6 +271,7 @@ namespace IsometricMobile.Kitchen
 
             if (_loadedRiceKg > 0)
             {
+                player.GetComponent<PlayerVitals>()?.ConsumeEnergy(1.0f);
                 StartBatchCook();
             }
         }

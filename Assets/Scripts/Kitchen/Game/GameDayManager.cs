@@ -212,7 +212,9 @@ namespace IsometricMobile.Kitchen
         {
             if (autoStart)
             {
-                BeginDay(startingDay);
+                bool hasActiveSession = GameSessionManager.Instance != null && GameSessionManager.Instance.HasActiveSession;
+                int startDay = hasActiveSession ? Mathf.Max(1, GameSessionManager.Instance.DayNumber) : startingDay;
+                BeginDay(startDay, resetVitals: !hasActiveSession);
             }
         }
 
@@ -300,7 +302,7 @@ namespace IsometricMobile.Kitchen
             CurrentTimeMinutes = DayStartMinutes;
         }
 
-        public void BeginDay(int day)
+        public void BeginDay(int day, bool resetVitals = true)
         {
             if (queueManager == null)
             {
@@ -340,10 +342,15 @@ namespace IsometricMobile.Kitchen
 
             State = GameDayState.Running;
 
-            PlayerVitals vitals = FindAnyObjectByType<PlayerVitals>();
-            if (vitals != null)
+            if (resetVitals)
             {
-                vitals.StartNewDay();
+                PlayerVitals vitals = GameSessionManager.Instance != null
+                    ? GameSessionManager.Instance.GetCanonicalPlayerVitals()
+                    : FindAnyObjectByType<PlayerVitals>();
+                if (vitals != null)
+                {
+                    vitals.StartNewDay();
+                }
             }
 
             Debug.Log(

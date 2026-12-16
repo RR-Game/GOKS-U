@@ -92,10 +92,22 @@ namespace IsometricMobile.Kitchen
 				hotbarUi.RebindPlayer(_interactor, _vitals);
 			}
 
-			// 4) Segarkan referensi GameDayManager untuk PlayerVitals
+			// 4) Segarkan referensi GameDayManager & HUD Vitals untuk PlayerVitals
 			if (_vitals != null)
 			{
 				_vitals.RefreshDayManager();
+			}
+
+			PlayerVitalsUI vitalsUi = FindAnyObjectByType<PlayerVitalsUI>(FindObjectsInactive.Include);
+			if (vitalsUi != null)
+			{
+				vitalsUi.RebindVitals(_vitals);
+			}
+
+			TownHudBootstrap townHud = FindAnyObjectByType<TownHudBootstrap>(FindObjectsInactive.Include);
+			if (townHud != null)
+			{
+				townHud.RebindVitals(_vitals);
 			}
 		}
 	}

@@ -255,6 +255,7 @@ namespace IsometricMobile.Kitchen
 				// Kunci gerak player & jalankan animasi memasak menghadap kompor.
 				_cookingPlayer = player.GetComponent<IsometricCharacterController>();
 				_cookingPlayer?.SetCookingLock(true, transform);
+				player.GetComponent<PlayerVitals>()?.ConsumeEnergy(2.5f);
 
 				_wokAudioActive = true;
 				_playedFlare = false;

@@ -136,8 +136,9 @@ namespace IsometricMobile.Kitchen
 
             if (dayText != null)
             {
-                dayText.text =
-                    $"HARI {Mathf.Max(1, dayManager.DayNumber)}  •  {dayManager.DateLabel}";
+                dayText.text = (clockText == null && clockBannerText == null)
+                    ? $"Hari {Mathf.Max(1, dayManager.DayNumber)} · {dayManager.ClockLabel}"
+                    : $"HARI {Mathf.Max(1, dayManager.DayNumber)}  •  {dayManager.DateLabel}";
             }
 
             RefreshLive();
@@ -245,7 +246,7 @@ namespace IsometricMobile.Kitchen
             {
                 ratingText.text = phaseText != null
                     ? $"{dayManager.RatingLabel}  |  {dayManager.CustomerFlowPercent}% pelanggan"
-                    : dayManager.RatingLabel;
+                    : $"★ {dayManager.Rating:0.0}";
             }
 
             float timeRatio = dayManager.DayProgress;
@@ -271,6 +272,10 @@ namespace IsometricMobile.Kitchen
             if (clockText != null)
             {
                 clockText.text = dayManager.ClockLabel;
+            }
+            else if (clockBannerText == null && dayText != null)
+            {
+                dayText.text = $"Hari {Mathf.Max(1, dayManager.DayNumber)} · {dayManager.ClockLabel}";
             }
 
             if (clockBannerText != null)

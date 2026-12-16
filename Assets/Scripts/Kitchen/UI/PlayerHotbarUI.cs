@@ -70,7 +70,8 @@ namespace IsometricMobile.Kitchen
             {
                 _slotIcon = slotIcon != null
                     ? slotIcon
-                    : transform.Find("SlotFrame/SlotIcon")?.GetComponent<Image>()
+                    : transform.Find("SlotFrame/ItemIcon")?.GetComponent<Image>()
+                        ?? transform.Find("SlotFrame/SlotIcon")?.GetComponent<Image>()
                         ?? transform.Find("Slot/ItemIcon")?.GetComponent<Image>();
             }
             if (_itemName == null)
@@ -96,6 +97,10 @@ namespace IsometricMobile.Kitchen
             {
                 _eatButton.onClick.RemoveListener(HandleEatClicked);
                 _eatButton.onClick.AddListener(HandleEatClicked);
+                if (_eatButton.GetComponent<CozyTactileButton>() == null)
+                {
+                    _eatButton.gameObject.AddComponent<CozyTactileButton>();
+                }
             }
         }
 
@@ -104,14 +109,14 @@ namespace IsometricMobile.Kitchen
             PlayerCarryInteractor interactor,
             PlayerVitals vitals)
         {
-            RectTransform root = RuntimeUiFactory.CreateRect(canvas, "HotbarUI");
+            RectTransform root = RuntimeUiFactory.CreateRect(canvas, "HotbarPanel");
             RuntimeUiFactory.SetRect(
                 root,
                 new Vector2(0.5f, 0f),
                 new Vector2(0.5f, 0f),
                 new Vector2(0.5f, 0f),
-                new Vector2(0f, 12f),
-                new Vector2(480f, 200f));
+                new Vector2(0f, 28f),
+                new Vector2(460f, 112f));
 
             PlayerHotbarUI ui = root.gameObject.AddComponent<PlayerHotbarUI>();
             ui.Build(interactor, vitals);
@@ -123,58 +128,55 @@ namespace IsometricMobile.Kitchen
             _interactor = interactor;
             _vitals = vitals;
 
-            Image slot = RuntimeUiFactory.CreateImage(
-                transform,
-                "Slot",
-                new Color(0.08f, 0.10f, 0.14f, 0.88f));
+            Image card = gameObject.AddComponent<Image>();
+            card.sprite = RuntimeUiFactory.CozyBubbleSprite;
+            card.type = card.sprite != null && card.sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+            card.color = Color.white;
+            Shadow cardShadow = gameObject.AddComponent<Shadow>();
+            cardShadow.effectColor = new Color32(82, 49, 27, 255);
+            cardShadow.effectDistance = new Vector2(0f, -4f);
 
-            RuntimeUiFactory.SetRect(
-                slot.rectTransform,
-                new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f),
-                Vector2.zero,
-                new Vector2(136f, 136f));
+            Image slotFrame = RuntimeUiFactory.CreateImage(transform, "SlotFrame", new Color32(255, 231, 184, 255), false);
+            slotFrame.sprite = RuntimeUiFactory.CozyPillSprite;
+            slotFrame.type = slotFrame.sprite != null && slotFrame.sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+            RuntimeUiFactory.SetRect(slotFrame.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(78f, 78f));
 
-            _slotIcon = RuntimeUiFactory.CreateImage(
-                slot.transform,
-                "ItemIcon",
-                new Color(0.16f, 0.18f, 0.22f, 0.95f));
+            _slotIcon = RuntimeUiFactory.CreateImage(slotFrame.transform, "ItemIcon", new Color(0.92f, 0.85f, 0.72f, 0.9f), false);
+            _slotIcon.sprite = RuntimeUiFactory.CozyCircleSprite;
+            RuntimeUiFactory.Stretch(_slotIcon.rectTransform, 10f);
 
-            RuntimeUiFactory.Stretch(_slotIcon.rectTransform, 12f);
+            _itemName = RuntimeUiFactory.CreateText(transform, "ItemName", "Tangan Kosong", 22, new Color32(70, 42, 22, 255), TextAnchor.MiddleLeft);
+            _itemName.fontStyle = FontStyle.Bold;
+            RuntimeUiFactory.SetRect(_itemName.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(108f, -18f), new Vector2(-240f, 38f));
 
-            _itemName = RuntimeUiFactory.CreateText(
-                transform,
-                "ItemName",
-                "Tangan: Kosong",
-                24,
-                Color.white,
-                TextAnchor.MiddleCenter);
-
-            RuntimeUiFactory.SetRect(
-                _itemName.rectTransform,
-                new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f),
-                new Vector2(0f, 142f),
-                new Vector2(480f, 38f));
+            _itemSubText = RuntimeUiFactory.CreateText(transform, "ItemSubText", "Ambil bahan di dapur", 17, new Color32(117, 79, 52, 255), TextAnchor.MiddleLeft);
+            _itemSubText.fontStyle = FontStyle.Bold;
+            RuntimeUiFactory.SetRect(_itemSubText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(108f, 18f), new Vector2(-240f, 32f));
 
             _eatButton = RuntimeUiFactory.CreateButton(
                 transform,
                 "EatButton",
                 "MAKAN",
-                new Color(0.20f, 0.62f, 0.34f, 0.95f),
-                out _);
+                new Color32(79, 138, 91, 255),
+                out Text eatLbl);
+            if (_eatButton.targetGraphic is Image eatImg)
+            {
+                eatImg.sprite = RuntimeUiFactory.CozyPillSprite;
+                eatImg.type = eatImg.sprite != null && eatImg.sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+            }
+            eatLbl.fontSize = 19;
+            eatLbl.fontStyle = FontStyle.Bold;
 
             RuntimeUiFactory.SetRect(
                 _eatButton.GetComponent<RectTransform>(),
-                new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f),
-                new Vector2(0.5f, 0f),
-                new Vector2(152f, 16f),
-                new Vector2(122f, 68f));
+                new Vector2(1f, 0.5f),
+                new Vector2(1f, 0.5f),
+                new Vector2(1f, 0.5f),
+                new Vector2(-16f, 0f),
+                new Vector2(116f, 64f));
 
             _eatButton.onClick.AddListener(HandleEatClicked);
+            _eatButton.gameObject.AddComponent<CozyTactileButton>();
 
             if (_interactor != null)
             {

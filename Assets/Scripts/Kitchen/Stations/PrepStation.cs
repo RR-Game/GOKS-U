@@ -207,6 +207,7 @@ namespace IsometricMobile.Kitchen
 					if (player.TryGiveItem(dish))
 					{
 						_addedItems.Clear();
+						player.GetComponent<PlayerVitals>()?.ConsumeEnergy(1.5f);
 						SpawnPrepCombineFeedback(recipe, dish);
 					}
 				}
@@ -231,6 +232,7 @@ namespace IsometricMobile.Kitchen
 				if (player.TryGiveItem(dish))
 				{
 					_addedItems.Clear();
+					player.GetComponent<PlayerVitals>()?.ConsumeEnergy(1.5f);
 					SpawnPrepCombineFeedback(recipe, dish);
 				}
 			}

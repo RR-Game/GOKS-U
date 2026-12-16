@@ -1,0 +1,255 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd">
+    <ui:Style src="SmartphoneWarung.uss" />
+
+    <ui:VisualElement name="PhoneBackdrop" class="phone-backdrop" picking-mode="Position">
+        <ui:VisualElement name="PhoneFrame" class="phone-frame">
+            <!-- Header Terracotta -->
+            <ui:VisualElement class="phone-header">
+                <ui:VisualElement class="phone-header-left">
+                    <ui:Label name="HeaderTitle" text="HP WARUNG" class="phone-title" />
+                    <ui:Label name="MoneyText" text="Kas: Rp 0" class="phone-kas" />
+                </ui:VisualElement>
+                <ui:Button name="CloseBtn" text="✕" class="tactile-btn close-btn" />
+            </ui:VisualElement>
+
+            <!-- Screen Body -->
+            <ui:VisualElement class="phone-screen">
+                <!-- Home App Grid -->
+                <ui:ScrollView name="HomePage" class="home-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
+                    <ui:VisualElement class="app-grid">
+                        <ui:Button name="AppAturDapurBtn" class="app-card">
+                            <ui:VisualElement class="app-icon-box app-icon-box--dapur" picking-mode="Ignore">
+                                <ui:VisualElement name="IconAturDapur" class="app-icon-sprite" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:Label text="Atur Dapur" class="app-label" picking-mode="Ignore" />
+                        </ui:Button>
+
+                        <ui:Button name="AppAturHargaBtn" class="app-card">
+                            <ui:VisualElement class="app-icon-box app-icon-box--harga" picking-mode="Ignore">
+                                <ui:VisualElement name="IconAturHarga" class="app-icon-sprite" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:Label text="Atur Harga" class="app-label" picking-mode="Ignore" />
+                        </ui:Button>
+
+                        <ui:Button name="AppUpgradeBtn" class="app-card app-card--col3">
+                            <ui:VisualElement class="app-icon-box app-icon-box--upgrade" picking-mode="Ignore">
+                                <ui:VisualElement name="IconUpgrade" class="app-icon-sprite" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:Label text="Upgrade" class="app-label" picking-mode="Ignore" />
+                        </ui:Button>
+
+                        <ui:Button name="AppStokBtn" class="app-card">
+                            <ui:VisualElement class="app-icon-box app-icon-box--stok" picking-mode="Ignore">
+                                <ui:VisualElement name="IconStok" class="app-icon-sprite" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:Label text="Stok" class="app-label" picking-mode="Ignore" />
+                        </ui:Button>
+
+                        <ui:Button name="AppResepBtn" class="app-card">
+                            <ui:VisualElement class="app-icon-box app-icon-box--resep" picking-mode="Ignore">
+                                <ui:VisualElement name="IconResep" class="app-icon-sprite" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:Label text="Buku Resep" class="app-label" picking-mode="Ignore" />
+                        </ui:Button>
+
+                        <ui:Button name="AppStatBtn" class="app-card app-card--col3">
+                            <ui:VisualElement class="app-icon-box app-icon-box--stat" picking-mode="Ignore">
+                                <ui:VisualElement name="IconStat" class="app-icon-sprite" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:Label text="Statistik" class="app-label" picking-mode="Ignore" />
+                        </ui:Button>
+
+                        <ui:Button name="AppBankBtn" class="app-card">
+                            <ui:VisualElement class="app-icon-box app-icon-box--bank" picking-mode="Ignore">
+                                <ui:VisualElement name="IconBank" class="app-icon-sprite" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:Label text="Bank" class="app-label" picking-mode="Ignore" />
+                        </ui:Button>
+                    </ui:VisualElement>
+                </ui:ScrollView>
+
+                <!-- Sub-Page Container -->
+                <ui:VisualElement name="SubPageContainer" class="subpage-container">
+                    <ui:VisualElement class="sub-header">
+                        <ui:Button name="BackHomeBtn" text="← Home" class="tactile-btn-sm back-btn" />
+                        <ui:Label name="SubPageTitle" text="App" class="sub-title" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="sub-content">
+                        <!-- Atur Harga Page -->
+                        <ui:VisualElement name="AturHargaPage" class="sub-page">
+                            <ui:Label name="PriceHeaderInfo" text="Skill Masak Lv.1" class="price-header-pill" />
+                            <ui:ScrollView name="PriceScrollView" class="cozy-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" />
+                        </ui:VisualElement>
+
+                        <!-- Upgrade Page -->
+                        <ui:VisualElement name="UpgradePage" class="sub-page">
+                            <ui:ScrollView class="cozy-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
+                                <ui:VisualElement class="upgrade-card">
+                                    <ui:Label name="StoveInfoText" text="KOMPOR WOK LV 1" class="upgrade-info" />
+                                    <ui:Button name="StoveUpgradeBtn" text="UPGRADE" class="tactile-btn-sm btn-gold upgrade-btn" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="upgrade-card">
+                                    <ui:Label name="CookerInfoText" text="RICE COOKER LV 1" class="upgrade-info" />
+                                    <ui:Button name="CookerUpgradeBtn" text="UPGRADE" class="tactile-btn-sm btn-sky upgrade-btn" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="upgrade-card">
+                                    <ui:Label name="ChillerInfoText" text="CHILLER LV 1" class="upgrade-info" />
+                                    <ui:Button name="ChillerUpgradeBtn" text="UPGRADE" class="tactile-btn-sm btn-teal upgrade-btn" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="upgrade-card">
+                                    <ui:Label name="PantryInfoText" text="PANTRY LV 1" class="upgrade-info" />
+                                    <ui:Button name="PantryUpgradeBtn" text="UPGRADE" class="tactile-btn-sm btn-pantry upgrade-btn" />
+                                </ui:VisualElement>
+                            </ui:ScrollView>
+                        </ui:VisualElement>
+
+                        <!-- Stok Bahan Page (Opsi 1) -->
+                        <ui:VisualElement name="StokPage" class="sub-page">
+                            <ui:VisualElement class="stok-tabs">
+                                <ui:Button name="StokTabChillerBtn" text="Chiller (0/4)" class="stok-tab stok-tab--left stok-tab--chiller-active" />
+                                <ui:Button name="StokTabPantryBtn" text="Pantry (0/4)" class="stok-tab" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="cap-box">
+                                <ui:VisualElement class="cap-top">
+                                    <ui:Label name="StokCapTitle" text="Kapasitas Chiller Lv.1" class="cap-label" />
+                                    <ui:Label name="StokCapValue" text="0 / 4 slot" class="cap-val" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="bar-track">
+                                    <ui:VisualElement name="StokCapFill" class="bar-fill" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <ui:Label name="StokBagBanner" text="" class="stok-bag-banner" />
+                            <ui:ScrollView name="StokScrollView" class="cozy-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" />
+                            <ui:Label name="StokEmptyText" text="Chiller masih kosong" class="empty-state-label" />
+                        </ui:VisualElement>
+
+                        <!-- Buku Resep Page -->
+                        <ui:VisualElement name="ResepPage" class="sub-page">
+                            <ui:VisualElement name="ResepListView" style="flex-grow: 1; flex-direction: column; overflow: hidden;">
+                                <ui:VisualElement class="resep-list-header">
+                                    <ui:Label text="Daftar Menu Warung" style="font-size: 13px; -unity-font-style: bold; color: #754f34;" />
+                                    <ui:Label name="ResepUnlockedCount" text="1 / 14" class="resep-chip resep-chip--gold resep-chip--header" />
+                                </ui:VisualElement>
+                                <ui:ScrollView name="ResepScrollView" class="cozy-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" />
+                            </ui:VisualElement>
+
+                            <ui:ScrollView name="ResepDetailView" class="cozy-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" style="display: none;">
+                                <ui:VisualElement class="resep-hero-card">
+                                    <ui:VisualElement class="resep-hero-icon-box">
+                                        <ui:VisualElement name="ResepDetailIcon" class="resep-hero-icon" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="resep-hero-info">
+                                        <ui:Label name="ResepDetailName" text="Nasi Goreng" class="resep-hero-title" />
+                                        <ui:VisualElement class="resep-chip-row">
+                                            <ui:Label name="ResepDetailStatusBadge" text="TERBUKA • DIJUAL" class="status-badge status-badge--hero status-badge--open" />
+                                            <ui:Label name="ResepDetailPriceChip" text="Rp 18.000" class="resep-chip resep-chip--gold" />
+                                            <ui:Label name="ResepDetailCookChip" text="3.5s • Gosong +4.5s" class="resep-chip" />
+                                        </ui:VisualElement>
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+
+                                <ui:VisualElement class="item-card">
+                                    <ui:Label text="KOMBINASI RESEP" style="font-size: 11px; -unity-font-style: bold; color: #754f34;" />
+                                    <ui:VisualElement class="combo-row">
+                                        <ui:VisualElement class="combo-slot">
+                                            <ui:VisualElement name="ComboIng1Icon" class="combo-slot-icon" />
+                                            <ui:Label name="ComboIng1Text" text="Bahan 1" class="combo-slot-label" />
+                                        </ui:VisualElement>
+                                        <ui:Label text="+" class="combo-op" />
+                                        <ui:VisualElement class="combo-slot">
+                                            <ui:VisualElement name="ComboIng2Icon" class="combo-slot-icon" />
+                                            <ui:Label name="ComboIng2Text" text="Bahan 2" class="combo-slot-label" />
+                                        </ui:VisualElement>
+                                        <ui:Label text="→" class="combo-op" />
+                                        <ui:VisualElement class="combo-slot combo-slot--result">
+                                            <ui:VisualElement name="ComboResultIcon" class="combo-slot-icon" />
+                                            <ui:Label name="ComboResultText" text="Menu" class="combo-slot-label" />
+                                        </ui:VisualElement>
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+
+                                <ui:VisualElement class="unlock-card">
+                                    <ui:Label text="SYARAT BUKA" style="font-size: 11px; -unity-font-style: bold; color: #754f34;" />
+                                    <ui:Label name="ResepDetailUnlockText" text="Terbuka dari awal" style="font-size: 14px; -unity-font-style: bold; color: #462a16; white-space: normal; margin-top: 3px;" />
+                                </ui:VisualElement>
+
+                                <ui:Button name="ResepSellToggleBtn" text="JUAL MENU INI : ON" class="tactile-btn btn-matcha" style="width: 100%; height: 42px; font-size: 14px; margin-bottom: 4px;" />
+                                <ui:Label name="ResepDetailNoticeText" text="Minimal 1 menu terbuka wajib tetap ON" style="font-size: 11px; -unity-font-style: bold; color: #754f34; -unity-text-align: middle-center; white-space: normal;" />
+
+                                <ui:VisualElement class="margin-card">
+                                    <ui:Label text="INFO MASAK &amp; MARGIN" style="font-size: 11px; -unity-font-style: bold; color: #754f34; margin-bottom: 4px;" />
+                                    <ui:VisualElement class="margin-row">
+                                        <ui:Label text="Estimasi HPP Bahan" class="margin-label" />
+                                        <ui:Label name="ResepMarginHpp" text="Rp 0" class="margin-value" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="margin-row">
+                                        <ui:Label text="Harga Jual Saat Ini" class="margin-label" />
+                                        <ui:Label name="ResepMarginPrice" text="Rp 0" class="margin-value" style="color: #3d6b46;" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="margin-row" style="border-bottom-width: 0;">
+                                        <ui:Label text="Estimasi Profit / Porsi" class="margin-label" />
+                                        <ui:Label name="ResepMarginProfit" text="+Rp 0" class="margin-value" style="color: #4f8a5b;" />
+                                    </ui:VisualElement>
+                                    <ui:Label name="ResepMarginTips" text="Tips masak..." class="margin-tips" />
+                                </ui:VisualElement>
+                            </ui:ScrollView>
+                        </ui:VisualElement>
+
+                        <!-- Statistik Page -->
+                        <ui:VisualElement name="StatPage" class="sub-page">
+                            <ui:ScrollView class="cozy-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
+                                <ui:VisualElement class="stat-row-card">
+                                    <ui:Label text="Hari Operasional" class="stat-row-label" />
+                                    <ui:Label name="StatDayValue" text="Hari ke-1" class="stat-row-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="stat-row-card">
+                                    <ui:Label text="Rating Warung" class="stat-row-label" />
+                                    <ui:Label name="StatRatingValue" text="0.5 / 10" class="stat-row-value" style="color: #c27a12;" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="stat-row-card">
+                                    <ui:Label text="Pelanggan Terlayani" class="stat-row-label" />
+                                    <ui:Label name="StatServedValue" text="0 orang" class="stat-row-value" style="color: #4f8a5b;" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="stat-row-card">
+                                    <ui:Label text="Pelanggan Pergi" class="stat-row-label" />
+                                    <ui:Label name="StatLostValue" text="0 orang" class="stat-row-value" style="color: #c94a38;" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="stat-row-card stat-row-card--highlight">
+                                    <ui:Label text="Total Kas Warung" class="stat-row-label" />
+                                    <ui:Label name="StatMoneyValue" text="Rp 0" class="stat-row-value" style="color: #3d6b46;" />
+                                </ui:VisualElement>
+                            </ui:ScrollView>
+                        </ui:VisualElement>
+
+                        <!-- Bank Page -->
+                        <ui:VisualElement name="BankPage" class="sub-page">
+                            <ui:VisualElement class="bank-card">
+                                <ui:Label text="BANK &amp; PINJAMAN" style="font-size: 16px; -unity-font-style: bold; color: #462a16; margin-bottom: 6px;" />
+                                <ui:Label text="KUR, Koperasi, dan Pinjol akan tersedia di tahap berikutnya." style="font-size: 13px; color: #754f34; -unity-text-align: middle-center; white-space: normal;" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Notice Page -->
+                        <ui:VisualElement name="NoticePage" class="sub-page">
+                            <ui:VisualElement class="notice-card">
+                                <ui:Label name="NoticeText" text="-" class="notice-text" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- Bottom Nav Bar -->
+            <ui:VisualElement class="bottom-nav">
+                <ui:Button name="NavHomeBtn" text="Home" class="nav-tab nav-tab--active" />
+                <ui:Button name="NavHargaBtn" text="Harga" class="nav-tab" />
+                <ui:Button name="NavStokBtn" text="Stok" class="nav-tab" />
+                <ui:Button name="NavUpgradeBtn" text="Upgrade" class="nav-tab" />
+                <ui:Button name="NavStatBtn" text="Stat" class="nav-tab" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

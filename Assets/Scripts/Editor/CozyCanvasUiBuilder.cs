@@ -1,9 +1,14 @@
 #if UNITY_EDITOR
+using System.Collections.Generic;
 using IsometricMobile.Kitchen;
 using UnityEditor;
 using UnityEditor.Events;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.UIElements;
+using Button = UnityEngine.UI.Button;
+using Image = UnityEngine.UI.Image;
+using Shadow = UnityEngine.UI.Shadow;
 
 namespace IsometricMobile.Editor
 {
@@ -14,13 +19,17 @@ namespace IsometricMobile.Editor
     public static class CozyCanvasUiBuilder
     {
         private static readonly Color WoodDark = new Color32(82, 49, 27, 255);      // #52311B
+        private static readonly Color WoodWarm = new Color32(107, 66, 38, 255);     // #6B4226
         private static readonly Color WoodText = new Color32(70, 42, 22, 255);      // #462A16
         private static readonly Color WoodSub = new Color32(117, 79, 52, 255);      // #754F34
         private static readonly Color CreamSoft = new Color32(250, 240, 220, 255);  // #FAF0DC
         private static readonly Color CreamLight = new Color32(255, 250, 240, 255); // #FFFAF0
         private static readonly Color MatchaGreen = new Color32(79, 138, 91, 255);  // #4F8A5B
+        private static readonly Color MoneyGreen = new Color32(61, 107, 70, 255);   // #3D6B46
         private static readonly Color Terracotta = new Color32(201, 74, 56, 255);   // #C94A38
         private static readonly Color GoldWarm = new Color32(242, 183, 73, 255);    // #F2B749
+        private static readonly Color EndDayGold = new Color32(227, 155, 59, 255);  // #E39B3B
+        private static readonly Color EndDayText = new Color32(62, 36, 18, 255);    // #3E2412
         private static readonly Color SkySoft = new Color32(91, 155, 213, 255);     // #5B9BD5
         private static readonly Color TealSoft = new Color32(90, 163, 158, 255);    // #5AA39E
         private static readonly Color PurpleSoft = new Color32(158, 107, 181, 255); // #9E6BB5
@@ -78,66 +87,76 @@ namespace IsometricMobile.Editor
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            // Gameplay Controls Root (hidden automatically during Edit Mode)
-            GameObject gameplayRoot = CreatePanelRect(canvasGo.transform, "GameplayControlsRoot");
+            // Gameplay Controls Root (hidden automatically during Edit Mode, inside SafeArea)
+            GameObject safeRoot = new GameObject("SafeAreaRoot", typeof(RectTransform), typeof(HudSafeArea));
+            safeRoot.transform.SetParent(canvasGo.transform, false);
+            Stretch(safeRoot.GetComponent<RectTransform>());
+
+            GameObject gameplayRoot = CreatePanelRect(safeRoot.transform, "GameplayControlsRoot");
             Stretch(gameplayRoot.GetComponent<RectTransform>());
 
-            // 1. TOP-LEFT STATUS & VITALS
+            // 1. TOP-LEFT STATUS & VITALS (Cozy Wood Card)
             Image topLeft = CreateSlicedImage(gameplayRoot.transform, "TopLeftStatusPanel", cardSpr, Color.white);
-            SetRect(topLeft.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -24f), new Vector2(468f, 196f));
+            SetRect(topLeft.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -20f), new Vector2(468f, 152f));
+            AddWoodShadow(topLeft.gameObject);
 
-            Image coinImg = CreateIcon(topLeft.transform, "CoinIcon", CozyUiSpriteGenerator.LoadSprite("Icon_Coin"), new Vector2(18f, -18f), 40f);
-            SetAnchorTopLeft(coinImg.rectTransform, new Vector2(18f, -18f), new Vector2(38f, 38f));
+            // Row 1: Round Gold Rp Coin + Money + Rating Pill
+            Image coinRim = CreateImageObj(topLeft.transform, "CoinRim", circleSpr, WoodWarm, false);
+            SetAnchorTopLeft(coinRim.rectTransform, new Vector2(18f, -16f), new Vector2(36f, 36f));
+            Image coinFill = CreateImageObj(coinRim.transform, "CoinFill", circleSpr, GoldWarm, false);
+            Stretch(coinFill.rectTransform, 3f);
+            Text coinRp = CreateText(coinFill.transform, "RpText", "Rp", font, 14, WoodDark, TextAnchor.MiddleCenter);
+            Stretch(coinRp.rectTransform);
 
-            Text moneyStatsTxt = CreateText(topLeft.transform, "StatsText", "Rp. 0", font, 21, new Color32(55, 105, 65, 255), TextAnchor.MiddleLeft);
-            SetAnchorTopLeft(moneyStatsTxt.rectTransform, new Vector2(64f, -16f), new Vector2(226f, 42f));
+            Text moneyStatsTxt = CreateText(topLeft.transform, "StatsText", "Rp 0", font, 23, MoneyGreen, TextAnchor.MiddleLeft);
+            moneyStatsTxt.resizeTextForBestFit = true;
+            moneyStatsTxt.resizeTextMinSize = 16;
+            moneyStatsTxt.resizeTextMaxSize = 24;
+            SetAnchorTopLeft(moneyStatsTxt.rectTransform, new Vector2(62f, -14f), new Vector2(236f, 40f));
 
-            Image starBadge = CreateSlicedImage(topLeft.transform, "RatingBadge", pillSpr, new Color32(255, 231, 163, 255));
-            SetRect(starBadge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -18f), new Vector2(158f, 38f));
-            Image starIcon = CreateIcon(starBadge.transform, "StarIcon", CozyUiSpriteGenerator.LoadSprite("Icon_Star"), Vector2.zero, 24f);
-            SetRect(starIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(22f, 22f));
-            Text ratingTxt = CreateText(starBadge.transform, "RatingText", "Rating: 0.5/10", font, 16, WoodText, TextAnchor.MiddleCenter);
-            SetRect(ratingTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(14f, 0f), new Vector2(-34f, 0f));
+            Image starBorder = CreateSlicedImage(topLeft.transform, "RatingBadgeBorder", pillSpr, new Color32(194, 135, 43, 255));
+            SetRect(starBorder.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -16f), new Vector2(132f, 36f));
+            Image starBadge = CreateSlicedImage(starBorder.transform, "RatingBadge", pillSpr, new Color32(255, 231, 163, 255));
+            Stretch(starBadge.rectTransform, 2f);
+            Text ratingTxt = CreateText(starBadge.transform, "RatingText", "★ 0.5", font, 17, WoodWarm, TextAnchor.MiddleCenter);
+            Stretch(ratingTxt.rectTransform, 4f);
 
-            Text dayClockTxt = CreateText(topLeft.transform, "DayClockText", "HARI 1  •  Sen, 1 Jan", font, 18, WoodSub, TextAnchor.MiddleLeft);
-            SetAnchorTopLeft(dayClockTxt.rectTransform, new Vector2(20f, -64f), new Vector2(300f, 30f));
+            // Row 2: Hari X · HH:MM + Status Pill
+            Text dayClockTxt = CreateText(topLeft.transform, "DayClockText", "Hari 1 · 08:00", font, 18, WoodSub, TextAnchor.MiddleLeft);
+            SetAnchorTopLeft(dayClockTxt.rectTransform, new Vector2(20f, -58f), new Vector2(300f, 30f));
 
             Image statusPill = CreateSlicedImage(topLeft.transform, "StoreStatusPill", pillSpr, new Color32(248, 215, 210, 255));
-            SetRect(statusPill.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -62f), new Vector2(106f, 30f));
-            Text statusPillTxt = CreateText(statusPill.transform, "StatusText", "TUTUP", font, 16, new Color32(143, 46, 32, 255), TextAnchor.MiddleCenter);
+            SetRect(statusPill.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -57f), new Vector2(106f, 30f));
+            Text statusPillTxt = CreateText(statusPill.transform, "StatusText", "TUTUP", font, 15, new Color32(143, 46, 32, 255), TextAnchor.MiddleCenter);
             Stretch(statusPillTxt.rectTransform);
 
-            // Top-Center Cozy Clock Banner
-            Image clockBanner = CreateSlicedImage(gameplayRoot.transform, "ClockBanner", cardSpr, Color.white);
-            SetRect(clockBanner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(220f, 64f));
-            Text clockBannerTxt = CreateText(clockBanner.transform, "ClockBannerText", "JAM 08:00", font, 24, WoodText, TextAnchor.MiddleCenter);
-            Stretch(clockBannerTxt.rectTransform, 8f);
+            // Divider
+            Image divider = CreateImageObj(topLeft.transform, "Divider", null, new Color32(212, 190, 152, 255), false);
+            SetRect(divider.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(-36f, 2f));
 
-            // Vitals Bars inside TopLeftStatusPanel
+            // Row 3: 1 Full-Width Energi Bar (Tanpa Bar Lapar)
             PlayerVitalsUI vitalsUi = topLeft.gameObject.AddComponent<PlayerVitalsUI>();
-            CreateCozyVitalBar(topLeft.transform, "Energi", -104f, barTrackSpr, barFillSpr, SkySoft, font, out Image energyFill, out Text energyVal);
-            CreateCozyVitalBar(topLeft.transform, "Lapar", -146f, barTrackSpr, barFillSpr, new Color32(230, 138, 62, 255), font, out Image hungerFill, out Text hungerVal);
+            CreateCozyVitalBar(topLeft.transform, "Energi", -106f, barTrackSpr, barFillSpr, SkySoft, font, out Image energyFill, out Text energyVal);
             WireSerialized(vitalsUi, so =>
             {
                 so.FindProperty("energyFill").objectReferenceValue = energyFill;
-                so.FindProperty("hungerFill").objectReferenceValue = hungerFill;
                 so.FindProperty("energyValue").objectReferenceValue = energyVal;
-                so.FindProperty("hungerValue").objectReferenceValue = hungerVal;
             });
 
             // 2. TOP-RIGHT STORE CONTROLS + HP WARUNG FAB
             GameObject topRight = CreatePanelRect(gameplayRoot.transform, "TopRightControls");
-            SetRect(topRight.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-30f, -24f), new Vector2(490f, 100f));
+            SetRect(topRight.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -20f), new Vector2(510f, 100f));
 
             Image storeCard = CreateSlicedImage(topRight.transform, "StoreControlPanel", cardSpr, Color.white);
-            SetRect(storeCard.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(368f, 92f));
+            SetRect(storeCard.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(390f, 92f));
+            AddWoodShadow(storeCard.gameObject);
             StoreControlUI storeUi = storeCard.gameObject.AddComponent<StoreControlUI>();
 
-            Button toggleStoreBtn = CreateCozyButton(storeCard.transform, "ToggleStoreButton", "BUKA", btnSpr, MatchaGreen, font, 20, Color.white, out Text toggleLbl, CozyUiSpriteGenerator.LoadSprite("Icon_Store"));
-            SetRect(toggleStoreBtn.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(162f, 64f));
+            Button toggleStoreBtn = CreateCozyButton(storeCard.transform, "ToggleStoreButton", "BUKA", btnSpr, MatchaGreen, font, 19, Color.white, out Text toggleLbl, CozyUiSpriteGenerator.LoadSprite("Icon_Store"));
+            SetRect(toggleStoreBtn.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(160f, 64f));
 
-            Button endDayBtn = CreateCozyButton(storeCard.transform, "EndDayButton", "AKHIRI", btnSpr, GoldWarm, font, 19, WoodText, out _, CozyUiSpriteGenerator.LoadSprite("Icon_Moon"));
-            SetRect(endDayBtn.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(166f, 64f));
+            Button endDayBtn = CreateCozyButton(storeCard.transform, "EndDayButton", "TUTUP HARI", btnSpr, EndDayGold, font, 17, EndDayText, out _, CozyUiSpriteGenerator.LoadSprite("Icon_Moon"));
+            SetRect(endDayBtn.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(192f, 64f));
 
             GameObject endDayConfirmGo = BuildEndDayConfirmPanel(canvasGo.transform, cardSpr, btnSpr, font, out Button confirmYesBtn, out Button confirmCancelBtn);
 
@@ -185,6 +204,7 @@ namespace IsometricMobile.Editor
             // 4. BOTTOM-CENTER COZY 1-SLOT HOTBAR
             Image hotbarCard = CreateSlicedImage(gameplayRoot.transform, "HotbarPanel", cardSpr, Color.white);
             SetRect(hotbarCard.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(460f, 112f));
+            AddWoodShadow(hotbarCard.gameObject);
             PlayerHotbarUI hotbarUi = hotbarCard.gameObject.AddComponent<PlayerHotbarUI>();
 
             Image slotFrame = CreateSlicedImage(hotbarCard.transform, "SlotFrame", pillSpr, new Color32(255, 231, 184, 255));
@@ -209,36 +229,52 @@ namespace IsometricMobile.Editor
                 so.FindProperty("eatButton").objectReferenceValue = eatBtn;
             });
 
-            // 5. BOTTOM-RIGHT ICON-ONLY INTERACT BUTTON + FLOATING PROMPT PILL (NO DASH)
-            Image promptPill = CreateSlicedImage(gameplayRoot.transform, "InteractPromptPill", pillSpr, CreamLight);
-            SetRect(promptPill.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(-148f, 242f), new Vector2(250f, 52f));
-            promptPill.raycastTarget = false;
-            Text promptPillTxt = CreateText(promptPill.transform, "PromptText", string.Empty, font, 19, WoodText, TextAnchor.MiddleCenter);
+            // 5. BOTTOM-RIGHT ICON-ONLY TACTILE AKSI BUTTON + FLOATING COZY PILL LABEL
+            Image promptPillBorder = CreateSlicedImage(gameplayRoot.transform, "InteractPromptPill", pillSpr, WoodDark);
+            SetRect(promptPillBorder.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(-148f, 240f), new Vector2(276f, 54f));
+            promptPillBorder.raycastTarget = false;
+            Shadow pillShadow = promptPillBorder.gameObject.AddComponent<Shadow>();
+            pillShadow.effectColor = WoodDark;
+            pillShadow.effectDistance = new Vector2(0f, -3f);
+            pillShadow.useGraphicAlpha = true;
+
+            Image promptPillFill = CreateSlicedImage(promptPillBorder.transform, "Fill", pillSpr, new Color32(253, 246, 231, 255));
+            Stretch(promptPillFill.rectTransform, 3f);
+            promptPillFill.raycastTarget = false;
+
+            Text promptPillTxt = CreateText(promptPillFill.transform, "PromptText", string.Empty, font, 18, WoodText, TextAnchor.MiddleCenter);
             promptPillTxt.resizeTextForBestFit = true;
-            promptPillTxt.resizeTextMinSize = 14;
-            promptPillTxt.resizeTextMaxSize = 20;
-            Stretch(promptPillTxt.rectTransform, 16f);
+            promptPillTxt.resizeTextMinSize = 13;
+            promptPillTxt.resizeTextMaxSize = 19;
+            Stretch(promptPillTxt.rectTransform, 14f);
             promptPillTxt.raycastTarget = false;
-            promptPill.gameObject.SetActive(false);
+
+            CanvasGroup promptPillCg = promptPillBorder.gameObject.AddComponent<CanvasGroup>();
+            promptPillCg.alpha = 0f;
+            promptPillCg.blocksRaycasts = false;
+            promptPillCg.interactable = false;
+            promptPillBorder.gameObject.SetActive(false);
 
             Button interactBtn = CreateCircleActionButton(
-                gameplayRoot.transform, "InteractButton", string.Empty, circleSpr, MatchaGreen, CozyUiSpriteGenerator.LoadSprite("Icon_Action"), font, out _, out Image interactIcon);
-            SetRect(interactBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-56f, 44f), new Vector2(184f, 184f));
+                gameplayRoot.transform, "InteractButton", string.Empty, circleSpr, MatchaGreen, CozyUiSpriteGenerator.LoadSprite("Icon_Action"), font, out Text interactLbl, out Image interactIcon);
+            SetRect(interactBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-56f, 42f), new Vector2(184f, 184f));
             CanvasGroup interactCg = interactBtn.gameObject.AddComponent<CanvasGroup>();
-            interactCg.alpha = 0.45f;
+            interactCg.alpha = 0.62f;
+            Shadow interactShadow = AddWoodShadow(interactBtn.gameObject);
+            interactBtn.gameObject.AddComponent<CozyTactileButton>().Configure(interactBtn.GetComponent<RectTransform>(), interactShadow, true);
 
             // 6. EDIT MODE BAR (ATUR DAPUR)
-            KitchenEditModeController editCtrl = BuildEditModeBar(canvasGo.transform, gameplayRoot, cardSpr, btnSpr, font);
+            KitchenEditModeController editCtrl = BuildEditModeBar(safeRoot.transform, gameplayRoot, cardSpr, btnSpr, font);
 
-            // 7. HP WARUNG (SMARTPHONE UI WITH ALL APPS)
-            BuildSmartphoneUi(canvasGo.transform, openPhoneBtn, cardSpr, btnSpr, pillSpr, circleSpr, font);
+            // 7. HP WARUNG (UI TOOLKIT MODAL + FALLBACK CATALOGS)
+            GameObject phoneGo = BuildSmartphoneUi(canvasGo.transform, openPhoneBtn, cardSpr, btnSpr, pillSpr, circleSpr, font);
 
             // 8. ITEM LIST POPUP & DAY SUMMARY PANEL
             ItemListPopupUI popupUi = BuildItemListPopup(canvasGo.transform, cardSpr, btnSpr, font, dayManager);
             BuildDayLoopAndSummary(
                 canvasGo, dayManager, queueManager, interactor,
-                moneyStatsTxt, dayClockTxt, clockBannerTxt, ratingTxt,
-                interactBtn, promptPill.gameObject, promptPillTxt, interactIcon, interactCg,
+                moneyStatsTxt, dayClockTxt, null, ratingTxt,
+                interactBtn, interactLbl, promptPillBorder.gameObject, promptPillTxt, interactIcon, interactCg,
                 cardSpr, btnSpr, font);
 
             // Ensure End-Day Confirm & Summary modals render above HUD and Phone
@@ -273,10 +309,27 @@ namespace IsometricMobile.Editor
                 EditorUtility.SetDirty(r);
             }
 
-            // Save Prefab Template
+            // Save Prefab Templates (MobileControlsCanvas + SmartphoneOverlay for Kota/Toko)
             if (!AssetDatabase.IsValidFolder("Assets/Prefabs")) AssetDatabase.CreateFolder("Assets", "Prefabs");
             if (!AssetDatabase.IsValidFolder("Assets/Prefabs/UI")) AssetDatabase.CreateFolder("Assets/Prefabs", "UI");
+            if (!AssetDatabase.IsValidFolder("Assets/Resources")) AssetDatabase.CreateFolder("Assets", "Resources");
+            if (!AssetDatabase.IsValidFolder("Assets/Resources/UI")) AssetDatabase.CreateFolder("Assets/Resources", "UI");
+
             PrefabUtility.SaveAsPrefabAsset(canvasGo, "Assets/Prefabs/UI/MobileControlsCanvas.prefab");
+            if (phoneGo != null)
+            {
+                // Save standalone SmartphoneOverlay prefab (openPhoneButton cleared so TownHudBootstrap binds its own)
+                GameObject overlayCopy = Object.Instantiate(phoneGo);
+                overlayCopy.name = "SmartphoneOverlay";
+                SmartphoneUI copyPhone = overlayCopy.GetComponent<SmartphoneUI>();
+                if (copyPhone != null)
+                {
+                    WireSerialized(copyPhone, so => so.FindProperty("openPhoneButton").objectReferenceValue = null);
+                }
+                PrefabUtility.SaveAsPrefabAsset(overlayCopy, "Assets/Prefabs/UI/SmartphoneOverlay.prefab");
+                PrefabUtility.SaveAsPrefabAsset(overlayCopy, "Assets/Resources/UI/SmartphoneOverlay.prefab");
+                Object.DestroyImmediate(overlayCopy);
+            }
 
             AssetDatabase.SaveAssets();
             Selection.activeGameObject = canvasGo;
@@ -291,22 +344,23 @@ namespace IsometricMobile.Editor
             KitchenEditModeController ctrl = root.AddComponent<KitchenEditModeController>();
 
             Image bar = CreateSlicedImage(root.transform, "EditBottomBar", cardSpr, Color.white);
-            SetRect(bar.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(680f, 134f));
+            SetRect(bar.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(720f, 128f));
+            AddWoodShadow(bar.gameObject);
 
-            Text statusTxt = CreateText(bar.transform, "EditStatus", "Tap alat dapur yang ingin dipindah", font, 20, WoodText, TextAnchor.MiddleCenter);
-            SetRect(statusTxt.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(-24f, 34f));
+            Text statusTxt = CreateText(bar.transform, "EditStatus", "Atur Dapur: Tap alat yang ingin dipindah", font, 19, WoodWarm, TextAnchor.MiddleCenter);
+            SetRect(statusTxt.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(-24f, 32f));
 
-            Button rotBtn = CreateCozyButton(bar.transform, "BtnRotate", "PUTAR 90°", btnSpr, SkySoft, font, 19, Color.white, out _);
-            SetRect(rotBtn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(18f, 16f), new Vector2(154f, 64f));
+            Button rotBtn = CreateCozyButton(bar.transform, "BtnRotate", "Putar 90°", btnSpr, SkySoft, font, 19, Color.white, out _);
+            SetRect(rotBtn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(18f, 16f), new Vector2(162f, 62f));
 
-            Button confBtn = CreateCozyButton(bar.transform, "BtnConfirm", "PASANG", btnSpr, MatchaGreen, font, 19, Color.white, out _);
-            SetRect(confBtn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(184f, 16f), new Vector2(154f, 64f));
+            Button confBtn = CreateCozyButton(bar.transform, "BtnConfirm", "Pasang", btnSpr, MatchaGreen, font, 19, Color.white, out _);
+            SetRect(confBtn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(192f, 16f), new Vector2(162f, 62f));
 
-            Button cancelBtn = CreateCozyButton(bar.transform, "BtnCancel", "BATAL", btnSpr, GoldWarm, font, 19, WoodText, out _);
-            SetRect(cancelBtn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(350f, 16f), new Vector2(142f, 64f));
+            Button cancelBtn = CreateCozyButton(bar.transform, "BtnCancel", "Batal", btnSpr, EndDayGold, font, 19, EndDayText, out _);
+            SetRect(cancelBtn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(366f, 16f), new Vector2(154f, 62f));
 
-            Button doneBtn = CreateCozyButton(bar.transform, "BtnDone", "SELESAI", btnSpr, Terracotta, font, 19, Color.white, out _);
-            SetRect(doneBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-18f, 16f), new Vector2(150f, 64f));
+            Button doneBtn = CreateCozyButton(bar.transform, "BtnDone", "Selesai", btnSpr, Terracotta, font, 19, Color.white, out _);
+            SetRect(doneBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-18f, 16f), new Vector2(162f, 62f));
 
             Image toast = CreateSlicedImage(root.transform, "SpaceToast", cardSpr, new Color32(248, 215, 210, 255));
             SetRect(toast.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(580f, 70f));
@@ -329,12 +383,18 @@ namespace IsometricMobile.Editor
             return ctrl;
         }
 
-        private static void BuildSmartphoneUi(
+        private static GameObject BuildSmartphoneUi(
             Transform canvas, Button openPhoneBtn, Sprite cardSpr, Sprite btnSpr, Sprite pillSpr, Sprite circleSpr, Font font)
         {
             GameObject root = CreatePanelRect(canvas, "SmartphoneUI");
             Stretch(root.GetComponent<RectTransform>());
             SmartphoneUI phone = root.AddComponent<SmartphoneUI>();
+
+            EnsureToolkitAssets(out PanelSettings panelSettings, out VisualTreeAsset smartphoneUxml);
+            UIDocument uiDoc = root.AddComponent<UIDocument>();
+            uiDoc.panelSettings = panelSettings;
+            uiDoc.visualTreeAsset = smartphoneUxml;
+            uiDoc.sortingOrder = 500;
 
             Image dimmer = CreateImageObj(root.transform, "PhoneOverlay", CozyUiSpriteGenerator.LoadSprite("Cozy_Circle") != null ? null : null, new Color(0.17f, 0.11f, 0.06f, 0.55f), true);
             Stretch(dimmer.rectTransform);
@@ -713,6 +773,13 @@ namespace IsometricMobile.Editor
                 so.FindProperty("bankPage").objectReferenceValue = bankPage;
                 so.FindProperty("noticePage").objectReferenceValue = noticePage;
                 so.FindProperty("noticeText").objectReferenceValue = noticeTxt;
+                so.FindProperty("uiDocument").objectReferenceValue = uiDoc;
+                so.FindProperty("uiDocumentPanelSettings").objectReferenceValue = panelSettings;
+                so.FindProperty("smartphoneUxml").objectReferenceValue = smartphoneUxml;
+
+                AssignAssetArray<RecipeDefinition>(so.FindProperty("fallbackRecipes"), "Assets/Data/Recipes");
+                AssignAssetArray<IngredientDefinition>(so.FindProperty("fallbackIngredients"), "Assets/Data/Ingredients");
+                AssignAssetArray<ShopCatalogDefinition>(so.FindProperty("fallbackShopCatalogs"), "Assets/Data/Shops");
             });
 
             subContainer.SetActive(false);
@@ -724,6 +791,58 @@ namespace IsometricMobile.Editor
             bankPage.SetActive(false);
             noticePage.SetActive(false);
             dimmer.gameObject.SetActive(false);
+            return root;
+        }
+
+        private static void EnsureToolkitAssets(out PanelSettings panelSettings, out VisualTreeAsset uxml)
+        {
+            const string psPath = "Assets/UI/Toolkit/SmartphoneWarungPanelSettings.asset";
+            const string themePath = "Assets/UI/Toolkit/SmartphoneWarungTheme.tss";
+            const string uxmlPath = "Assets/UI/Toolkit/SmartphoneWarung.uxml";
+
+            uxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(uxmlPath);
+            ThemeStyleSheet theme = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(themePath);
+            if (theme != null)
+            {
+                AssetDatabase.ImportAsset(themePath, ImportAssetOptions.ForceUpdate);
+                theme = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(themePath);
+            }
+
+            panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>(psPath);
+            if (panelSettings == null)
+            {
+                panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+                AssetDatabase.CreateAsset(panelSettings, psPath);
+            }
+
+            panelSettings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            panelSettings.referenceResolution = new Vector2Int(1920, 1080);
+            panelSettings.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            panelSettings.match = 0.5f;
+            panelSettings.sortingOrder = 500;
+            if (theme != null)
+            {
+                panelSettings.themeStyleSheet = theme;
+            }
+            EditorUtility.SetDirty(panelSettings);
+        }
+
+        private static void AssignAssetArray<T>(SerializedProperty arrayProp, string folder) where T : Object
+        {
+            if (arrayProp == null) return;
+            string[] guids = AssetDatabase.FindAssets($"t:{typeof(T).Name}", new[] { folder });
+            List<T> list = new List<T>(guids.Length);
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+                T asset = AssetDatabase.LoadAssetAtPath<T>(path);
+                if (asset != null) list.Add(asset);
+            }
+            arrayProp.arraySize = list.Count;
+            for (int i = 0; i < list.Count; i++)
+            {
+                arrayProp.GetArrayElementAtIndex(i).objectReferenceValue = list[i];
+            }
         }
 
         private static GameObject BuildPriceRowTemplate(Transform parent, Sprite cardSpr, Sprite btnSpr, Font font)
@@ -1020,6 +1139,7 @@ namespace IsometricMobile.Editor
             Text clockBannerTxt,
             Text ratingTxt,
             Button interactBtn,
+            Text interactLbl,
             GameObject promptPillRoot,
             Text promptPillTxt,
             Image interactIcon,
@@ -1029,7 +1149,7 @@ namespace IsometricMobile.Editor
             Font font)
         {
             KitchenHudUI hudUi = canvasGo.AddComponent<KitchenHudUI>();
-            hudUi.Configure(queueManager, interactor, statsTxt, null, interactBtn, null);
+            hudUi.Configure(queueManager, interactor, statsTxt, null, interactBtn, interactLbl);
             WireSerialized(hudUi, so =>
             {
                 so.FindProperty("interactPromptRoot").objectReferenceValue = promptPillRoot;
@@ -1154,11 +1274,11 @@ namespace IsometricMobile.Editor
         private static void CreateCozyVitalBar(
             Transform parent, string label, float yPos, Sprite trackSpr, Sprite fillSpr, Color fillColor, Font font, out Image fillImg, out Text valTxt)
         {
-            Text lbl = CreateText(parent, $"{label}Label", label, font, 17, WoodText, TextAnchor.MiddleLeft);
-            SetAnchorTopLeft(lbl.rectTransform, new Vector2(20f, yPos), new Vector2(82f, 28f));
+            Text lbl = CreateText(parent, $"{label}Label", label, font, 17, WoodWarm, TextAnchor.MiddleLeft);
+            SetAnchorTopLeft(lbl.rectTransform, new Vector2(18f, yPos), new Vector2(74f, 28f));
 
             Image bg = CreateSlicedImage(parent, $"{label}Bg", trackSpr, new Color32(230, 213, 184, 255));
-            SetAnchorTopLeft(bg.rectTransform, new Vector2(106f, yPos - 2f), new Vector2(280f, 24f));
+            SetAnchorTopLeft(bg.rectTransform, new Vector2(96f, yPos - 2f), new Vector2(294f, 24f));
             bg.gameObject.AddComponent<RectMask2D>();
 
             fillImg = CreateImageObj(bg.transform, $"{label}Fill", fillSpr, fillColor, false);
@@ -1168,8 +1288,17 @@ namespace IsometricMobile.Editor
             fillImg.fillAmount = 1f;
             Stretch(fillImg.rectTransform, 2f);
 
-            valTxt = CreateText(parent, $"{label}Value", "100%", font, 16, WoodText, TextAnchor.MiddleRight);
-            SetAnchorTopLeft(valTxt.rectTransform, new Vector2(392f, yPos), new Vector2(56f, 28f));
+            valTxt = CreateText(parent, $"{label}Value", "100%", font, 16, WoodWarm, TextAnchor.MiddleRight);
+            SetAnchorTopLeft(valTxt.rectTransform, new Vector2(394f, yPos), new Vector2(56f, 28f));
+        }
+
+        private static Shadow AddWoodShadow(GameObject go)
+        {
+            Shadow sh = go.GetComponent<Shadow>() ?? go.AddComponent<Shadow>();
+            sh.effectColor = WoodDark;
+            sh.effectDistance = new Vector2(0f, -4f);
+            sh.useGraphicAlpha = true;
+            return sh;
         }
 
         private static Button CreateCozyButton(
@@ -1178,6 +1307,7 @@ namespace IsometricMobile.Editor
             Image img = CreateSlicedImage(parent, name, btnSpr, tint);
             Button btn = img.gameObject.AddComponent<Button>();
             btn.targetGraphic = img;
+            img.gameObject.AddComponent<CozyTactileButton>();
 
             if (icon != null)
             {
@@ -1251,10 +1381,13 @@ namespace IsometricMobile.Editor
 
             if (hasText)
             {
-                label = CreateText(inner.transform, "Label", text, font, 28, CreamLight, TextAnchor.MiddleCenter);
+                label = CreateText(inner.transform, "Label", text, font, 23, CreamLight, TextAnchor.MiddleCenter);
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 13;
+                label.resizeTextMaxSize = 24;
                 if (icon != null)
                 {
-                    SetRect(label.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(-20f, 68f));
+                    SetRect(label.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(-24f, 52f));
                 }
                 else
                 {

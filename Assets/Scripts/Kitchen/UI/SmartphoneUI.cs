@@ -4,6 +4,7 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
+using Uitk = UnityEngine.UIElements;
 
 namespace IsometricMobile.Kitchen
 {
@@ -133,6 +134,11 @@ namespace IsometricMobile.Kitchen
 		[SerializeField] private IngredientDefinition[] fallbackIngredients;
 		[SerializeField] private ShopCatalogDefinition[] fallbackShopCatalogs;
 
+		[Header("UI Toolkit (HP Warung)")]
+		[SerializeField] private Uitk.UIDocument uiDocument;
+		[SerializeField] private Uitk.PanelSettings uiDocumentPanelSettings;
+		[SerializeField] private Uitk.VisualTreeAsset smartphoneUxml;
+
 		private MenuProgressionManager _menu;
 		private CustomerQueueManager _queue;
 		private RiceCookerStation _riceCooker;
@@ -167,6 +173,99 @@ namespace IsometricMobile.Kitchen
 		private PhoneAppTab _activeApp = PhoneAppTab.Toko;
 		private TokoSubTab _activeTokoSub = TokoSubTab.Upgrade;
 
+		// UI Toolkit runtime state
+		private bool _usingToolkit;
+		private bool _isToolkitOpen;
+		private int _toolkitAnimToken;
+		private string _activeToolkitStockTab = "chiller";
+		private Rect _lastSafeArea;
+		private Vector2Int _lastScreenSize;
+
+		private Uitk.VisualElement _tkRoot;
+		private Uitk.VisualElement _tkBackdrop;
+		private Uitk.VisualElement _tkFrame;
+		private Uitk.Label _tkMoneyText;
+		private Uitk.Button _tkCloseBtn;
+		private Uitk.VisualElement _tkHomePage;
+		private Uitk.VisualElement _tkSubContainer;
+		private Uitk.Button _tkBackHomeBtn;
+		private Uitk.Label _tkSubTitleText;
+
+		private Uitk.Button _tkAppDapurBtn;
+		private Uitk.Button _tkAppHargaBtn;
+		private Uitk.Button _tkAppUpgradeBtn;
+		private Uitk.Button _tkAppStokBtn;
+		private Uitk.Button _tkAppResepBtn;
+		private Uitk.Button _tkAppStatBtn;
+		private Uitk.Button _tkAppBankBtn;
+
+		private Uitk.Button _tkNavHomeBtn;
+		private Uitk.Button _tkNavHargaBtn;
+		private Uitk.Button _tkNavStokBtn;
+		private Uitk.Button _tkNavUpgradeBtn;
+		private Uitk.Button _tkNavStatBtn;
+
+		private Uitk.VisualElement _tkAturHargaPage;
+		private Uitk.Label _tkPriceHeaderInfo;
+		private Uitk.ScrollView _tkPriceScrollView;
+
+		private Uitk.VisualElement _tkUpgradePage;
+		private Uitk.Label _tkStoveInfoText;
+		private Uitk.Button _tkStoveUpgradeBtn;
+		private Uitk.Label _tkCookerInfoText;
+		private Uitk.Button _tkCookerUpgradeBtn;
+		private Uitk.Label _tkChillerInfoText;
+		private Uitk.Button _tkChillerUpgradeBtn;
+		private Uitk.Label _tkPantryInfoText;
+		private Uitk.Button _tkPantryUpgradeBtn;
+
+		private Uitk.VisualElement _tkStokPage;
+		private Uitk.Button _tkStokTabChillerBtn;
+		private Uitk.Button _tkStokTabPantryBtn;
+		private Uitk.Label _tkStokCapTitle;
+		private Uitk.Label _tkStokCapValue;
+		private Uitk.VisualElement _tkStokCapFill;
+		private Uitk.Label _tkStokBagBanner;
+		private Uitk.ScrollView _tkStokScrollView;
+		private Uitk.Label _tkStokEmptyText;
+
+		private Uitk.VisualElement _tkResepPage;
+		private Uitk.VisualElement _tkResepListView;
+		private Uitk.Label _tkResepUnlockedCount;
+		private Uitk.ScrollView _tkResepScrollView;
+		private Uitk.ScrollView _tkResepDetailView;
+		private Uitk.VisualElement _tkResepDetailIcon;
+		private Uitk.Label _tkResepDetailName;
+		private Uitk.Label _tkResepDetailStatusBadge;
+		private Uitk.Label _tkResepDetailPriceChip;
+		private Uitk.Label _tkResepDetailCookChip;
+		private Uitk.VisualElement _tkComboIng1Icon;
+		private Uitk.Label _tkComboIng1Text;
+		private Uitk.VisualElement _tkComboIng2Icon;
+		private Uitk.Label _tkComboIng2Text;
+		private Uitk.VisualElement _tkComboResultIcon;
+		private Uitk.Label _tkComboResultText;
+		private Uitk.Label _tkResepDetailUnlockText;
+		private Uitk.Button _tkResepSellToggleBtn;
+		private Uitk.Label _tkResepDetailNoticeText;
+		private Uitk.Label _tkResepMarginHpp;
+		private Uitk.Label _tkResepMarginPrice;
+		private Uitk.Label _tkResepMarginProfit;
+		private Uitk.Label _tkResepMarginTips;
+
+		private Uitk.VisualElement _tkStatPage;
+		private Uitk.Label _tkStatDayValue;
+		private Uitk.Label _tkStatRatingValue;
+		private Uitk.Label _tkStatServedValue;
+		private Uitk.Label _tkStatLostValue;
+		private Uitk.Label _tkStatMoneyValue;
+
+		private Uitk.VisualElement _tkBankPage;
+		private Uitk.VisualElement _tkNoticePage;
+		private Uitk.Label _tkNoticeText;
+
+		private bool IsPhoneOpen => _usingToolkit ? _isToolkitOpen : (_phoneOverlay != null && _phoneOverlay.activeSelf);
+
 		private bool IsInsideKios => FindAnyObjectByType<KitchenEditModeController>() != null;
 
 		public void BindOpenPhoneButton(Button btn)
@@ -192,7 +291,7 @@ namespace IsometricMobile.Kitchen
 
 		private void Awake()
 		{
-			if (phoneOverlay != null)
+			if (phoneOverlay != null || smartphoneUxml != null || uiDocument != null)
 			{
 				InitializeManualCanvas();
 			}
@@ -200,9 +299,17 @@ namespace IsometricMobile.Kitchen
 
 		private void Start()
 		{
-			if (phoneOverlay != null && !_isManualCanvas)
+			if ((phoneOverlay != null || smartphoneUxml != null || uiDocument != null) && !_isManualCanvas)
 			{
 				InitializeManualCanvas();
+			}
+		}
+
+		private void LateUpdate()
+		{
+			if (_usingToolkit && _isToolkitOpen)
+			{
+				ApplyToolkitSafeAreaIfNeeded();
 			}
 		}
 
@@ -215,6 +322,7 @@ namespace IsometricMobile.Kitchen
 			_stokSummaryText = stokSummaryText;
 
 			ResolveDependencies();
+			TryInitializeToolkitUi();
 
 			if (stoveBinding != null) _stoveRow = new UpgradeRow { InfoText = stoveBinding.infoText, Button = stoveBinding.button, ButtonLabel = stoveBinding.buttonLabel };
 			if (cookerBinding != null) _cookerRow = new UpgradeRow { InfoText = cookerBinding.infoText, Button = cookerBinding.button, ButtonLabel = cookerBinding.buttonLabel };
@@ -278,6 +386,209 @@ namespace IsometricMobile.Kitchen
 			RefreshKiosOnlyButtonStates();
 		}
 
+		private void TryInitializeToolkitUi()
+		{
+			if (uiDocument == null)
+			{
+				uiDocument = GetComponent<Uitk.UIDocument>();
+			}
+
+			if (uiDocument == null && smartphoneUxml != null && uiDocumentPanelSettings != null)
+			{
+				uiDocument = gameObject.AddComponent<Uitk.UIDocument>();
+			}
+
+			if (uiDocument == null)
+			{
+				return;
+			}
+
+			if (uiDocumentPanelSettings != null)
+			{
+				uiDocument.panelSettings = uiDocumentPanelSettings;
+			}
+			if (smartphoneUxml != null && uiDocument.visualTreeAsset != smartphoneUxml)
+			{
+				uiDocument.visualTreeAsset = smartphoneUxml;
+			}
+
+			Uitk.VisualElement root = uiDocument.rootVisualElement;
+			if (root == null)
+			{
+				return;
+			}
+
+			Uitk.VisualElement backdrop = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "PhoneBackdrop");
+			if (backdrop == null)
+			{
+				return;
+			}
+
+			_usingToolkit = true;
+			_tkRoot = root;
+			_tkBackdrop = backdrop;
+			_tkRoot.pickingMode = Uitk.PickingMode.Ignore;
+
+			// Keep legacy uGUI modal disabled so UI Toolkit renders exclusively without double overlays.
+			if (_phoneOverlay != null)
+			{
+				_phoneOverlay.SetActive(false);
+			}
+
+			_tkFrame = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "PhoneFrame");
+			_tkMoneyText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "MoneyText");
+			_tkCloseBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "CloseBtn");
+			_tkHomePage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "HomePage");
+			_tkSubContainer = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "SubPageContainer");
+			_tkBackHomeBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "BackHomeBtn");
+			_tkSubTitleText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "SubPageTitle");
+
+			_tkAppDapurBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "AppAturDapurBtn");
+			_tkAppHargaBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "AppAturHargaBtn");
+			_tkAppUpgradeBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "AppUpgradeBtn");
+			_tkAppStokBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "AppStokBtn");
+			_tkAppResepBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "AppResepBtn");
+			_tkAppStatBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "AppStatBtn");
+			_tkAppBankBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "AppBankBtn");
+
+			_tkNavHomeBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "NavHomeBtn");
+			_tkNavHargaBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "NavHargaBtn");
+			_tkNavStokBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "NavStokBtn");
+			_tkNavUpgradeBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "NavUpgradeBtn");
+			_tkNavStatBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "NavStatBtn");
+
+			_tkAturHargaPage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "AturHargaPage");
+			_tkPriceHeaderInfo = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "PriceHeaderInfo");
+			_tkPriceScrollView = Uitk.UQueryExtensions.Q<Uitk.ScrollView>(root, "PriceScrollView");
+
+			_tkUpgradePage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "UpgradePage");
+			_tkStoveInfoText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StoveInfoText");
+			_tkStoveUpgradeBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "StoveUpgradeBtn");
+			_tkCookerInfoText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "CookerInfoText");
+			_tkCookerUpgradeBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "CookerUpgradeBtn");
+			_tkChillerInfoText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ChillerInfoText");
+			_tkChillerUpgradeBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "ChillerUpgradeBtn");
+			_tkPantryInfoText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "PantryInfoText");
+			_tkPantryUpgradeBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "PantryUpgradeBtn");
+
+			_tkStokPage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "StokPage");
+			_tkStokTabChillerBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "StokTabChillerBtn");
+			_tkStokTabPantryBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "StokTabPantryBtn");
+			_tkStokCapTitle = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StokCapTitle");
+			_tkStokCapValue = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StokCapValue");
+			_tkStokCapFill = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "StokCapFill");
+			_tkStokBagBanner = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StokBagBanner");
+			_tkStokScrollView = Uitk.UQueryExtensions.Q<Uitk.ScrollView>(root, "StokScrollView");
+			_tkStokEmptyText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StokEmptyText");
+
+			_tkResepPage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "ResepPage");
+			_tkResepListView = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "ResepListView");
+			_tkResepUnlockedCount = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ResepUnlockedCount");
+			_tkResepScrollView = Uitk.UQueryExtensions.Q<Uitk.ScrollView>(root, "ResepScrollView");
+			_tkResepDetailView = Uitk.UQueryExtensions.Q<Uitk.ScrollView>(root, "ResepDetailView");
+			_tkResepDetailIcon = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "ResepDetailIcon");
+			_tkResepDetailName = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ResepDetailName");
+			_tkResepDetailStatusBadge = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ResepDetailStatusBadge");
+			_tkResepDetailPriceChip = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ResepDetailPriceChip");
+			_tkResepDetailCookChip = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ResepDetailCookChip");
+			_tkComboIng1Icon = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "ComboIng1Icon");
+			_tkComboIng1Text = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ComboIng1Text");
+			_tkComboIng2Icon = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "ComboIng2Icon");
+			_tkComboIng2Text = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ComboIng2Text");
+			_tkComboResultIcon = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "ComboResultIcon");
+			_tkComboResultText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ComboResultText");
+			_tkResepDetailUnlockText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ResepDetailUnlockText");
+			_tkResepSellToggleBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "ResepSellToggleBtn");
+			_tkResepDetailNoticeText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ResepDetailNoticeText");
+			_tkResepMarginHpp = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ResepMarginHpp");
+			_tkResepMarginPrice = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ResepMarginPrice");
+			_tkResepMarginProfit = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ResepMarginProfit");
+			_tkResepMarginTips = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "ResepMarginTips");
+
+			if (_tkStokTabChillerBtn != null) _tkStokTabChillerBtn.focusable = false;
+			if (_tkStokTabPantryBtn != null) _tkStokTabPantryBtn.focusable = false;
+			if (_tkNavHomeBtn != null) _tkNavHomeBtn.focusable = false;
+			if (_tkNavHargaBtn != null) _tkNavHargaBtn.focusable = false;
+			if (_tkNavStokBtn != null) _tkNavStokBtn.focusable = false;
+			if (_tkNavUpgradeBtn != null) _tkNavUpgradeBtn.focusable = false;
+			if (_tkNavStatBtn != null) _tkNavStatBtn.focusable = false;
+
+			_tkStatPage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "StatPage");
+			_tkStatDayValue = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StatDayValue");
+			_tkStatRatingValue = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StatRatingValue");
+			_tkStatServedValue = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StatServedValue");
+			_tkStatLostValue = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StatLostValue");
+			_tkStatMoneyValue = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StatMoneyValue");
+
+			_tkBankPage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "BankPage");
+			_tkNoticePage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "NoticePage");
+			_tkNoticeText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "NoticeText");
+
+			ConfigureScrollTouch(_tkPriceScrollView);
+			ConfigureScrollTouch(_tkStokScrollView);
+			ConfigureScrollTouch(_tkResepScrollView);
+			ConfigureScrollTouch(_tkResepDetailView);
+
+			if (_tkCloseBtn != null) _tkCloseBtn.clicked += () =>
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
+				SetPhoneOpen(false);
+			};
+			if (_tkBackHomeBtn != null) _tkBackHomeBtn.clicked += HandleBackButtonClicked;
+
+			if (_tkNavHomeBtn != null) _tkNavHomeBtn.clicked += () => ShowManualPage(PhonePage.Home, "Home");
+			if (_tkNavHargaBtn != null) _tkNavHargaBtn.clicked += () => ShowManualPage(PhonePage.AturHarga, "Atur Harga Menu");
+			if (_tkNavStokBtn != null) _tkNavStokBtn.clicked += () => ShowManualPage(PhonePage.Stok, "Stok Bahan");
+			if (_tkNavUpgradeBtn != null) _tkNavUpgradeBtn.clicked += OpenUpgradeFromPhone;
+			if (_tkNavStatBtn != null) _tkNavStatBtn.clicked += () => ShowManualPage(PhonePage.Stat, "Statistik Warung");
+
+			if (_tkAppDapurBtn != null) _tkAppDapurBtn.clicked += OpenAturDapurFromPhone;
+			if (_tkAppHargaBtn != null) _tkAppHargaBtn.clicked += () => ShowManualPage(PhonePage.AturHarga, "Atur Harga Menu");
+			if (_tkAppUpgradeBtn != null) _tkAppUpgradeBtn.clicked += OpenUpgradeFromPhone;
+			if (_tkAppStokBtn != null) _tkAppStokBtn.clicked += () => ShowManualPage(PhonePage.Stok, "Stok Bahan");
+			if (_tkAppResepBtn != null) _tkAppResepBtn.clicked += () => ShowManualPage(PhonePage.Resep, "Buku Resep");
+			if (_tkAppStatBtn != null) _tkAppStatBtn.clicked += () => ShowManualPage(PhonePage.Stat, "Statistik Warung");
+			if (_tkAppBankBtn != null) _tkAppBankBtn.clicked += () => ShowManualPage(PhonePage.Bank, "Bank & Pinjaman");
+
+			if (_tkStokTabChillerBtn != null) _tkStokTabChillerBtn.clicked += () =>
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
+				_activeToolkitStockTab = "chiller";
+				RefreshToolkitStokPage();
+			};
+			if (_tkStokTabPantryBtn != null) _tkStokTabPantryBtn.clicked += () =>
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
+				_activeToolkitStockTab = "pantry";
+				RefreshToolkitStokPage();
+			};
+
+			if (_tkResepSellToggleBtn != null) _tkResepSellToggleBtn.clicked += HandleToggleSelectedRecipeSell;
+
+			if (_tkStoveUpgradeBtn != null) _tkStoveUpgradeBtn.clicked += () => TryUpgradeWithGridCheck(
+				EquipmentVisualSource.Stove,
+				_menu != null ? _menu.StoveLevel + 1 : 1,
+				() => _menu != null && _menu.TryUpgrade());
+			if (_tkCookerUpgradeBtn != null) _tkCookerUpgradeBtn.clicked += () => TryUpgradeWithGridCheck(
+				EquipmentVisualSource.RiceCooker,
+				_riceCooker != null ? _riceCooker.CookerLevel + 1 : 1,
+				() => _riceCooker != null && _riceCooker.TryUpgrade(_queue));
+			if (_tkChillerUpgradeBtn != null) _tkChillerUpgradeBtn.clicked += () => TryUpgradeWithGridCheck(
+				EquipmentVisualSource.Chiller,
+				_stock != null ? _stock.GetLevel("chiller") + 1 : 1,
+				() => _stock != null && _stock.TryUpgradeContainer("chiller", _queue));
+			if (_tkPantryUpgradeBtn != null) _tkPantryUpgradeBtn.clicked += () => TryUpgradeWithGridCheck(
+				EquipmentVisualSource.Pantry,
+				_stock != null ? _stock.GetLevel("pantry") + 1 : 1,
+				() => _stock != null && _stock.TryUpgradeContainer("pantry", _queue));
+		}
+
+		private static void ConfigureScrollTouch(Uitk.ScrollView sv)
+		{
+			if (sv == null) return;
+			sv.touchScrollBehavior = Uitk.ScrollView.TouchScrollBehavior.Clamped;
+		}
+
 		private static void BindButton(Button btn, UnityAction action)
 		{
 			if (btn == null || action == null) return;
@@ -311,6 +622,56 @@ namespace IsometricMobile.Kitchen
 
 		private void SetPhoneOpen(bool open)
 		{
+			if (_usingToolkit)
+			{
+				_isToolkitOpen = open;
+				_toolkitAnimToken++;
+				int token = _toolkitAnimToken;
+
+				if (_tkBackdrop != null)
+				{
+					if (open)
+					{
+						_tkBackdrop.AddToClassList("phone-backdrop--visible");
+						_tkBackdrop.pickingMode = Uitk.PickingMode.Position;
+						ApplyToolkitSafeAreaIfNeeded(force: true);
+						if (_tkFrame != null)
+						{
+							_tkFrame.RemoveFromClassList("phone-frame--open");
+							_tkFrame.schedule.Execute(() =>
+							{
+								if (_toolkitAnimToken == token && _isToolkitOpen && _tkFrame != null)
+								{
+									_tkFrame.AddToClassList("phone-frame--open");
+								}
+							}).ExecuteLater(16);
+						}
+						ShowManualPage(PhonePage.Home, "Home");
+						Refresh();
+					}
+					else
+					{
+						_tkBackdrop.pickingMode = Uitk.PickingMode.Ignore;
+						if (_tkFrame != null)
+						{
+							_tkFrame.RemoveFromClassList("phone-frame--open");
+							_tkFrame.schedule.Execute(() =>
+							{
+								if (_toolkitAnimToken == token && !_isToolkitOpen && _tkBackdrop != null)
+								{
+									_tkBackdrop.RemoveFromClassList("phone-backdrop--visible");
+								}
+							}).ExecuteLater(145);
+						}
+						else
+						{
+							_tkBackdrop.RemoveFromClassList("phone-backdrop--visible");
+						}
+					}
+				}
+				return;
+			}
+
 			if (_phoneOverlay == null) return;
 			if (open)
 			{
@@ -322,6 +683,33 @@ namespace IsometricMobile.Kitchen
 				ShowManualPage(PhonePage.Home, "Home");
 				Refresh();
 			}
+		}
+
+		private void ApplyToolkitSafeAreaIfNeeded(bool force = false)
+		{
+			if (_tkBackdrop == null || _tkBackdrop.panel == null) return;
+			Rect safe = Screen.safeArea;
+			int w = Screen.width;
+			int h = Screen.height;
+			if (w <= 0 || h <= 0) return;
+			if (!force && safe == _lastSafeArea && w == _lastScreenSize.x && h == _lastScreenSize.y) return;
+
+			_lastSafeArea = safe;
+			_lastScreenSize = new Vector2Int(w, h);
+
+			Rect panelRect = _tkBackdrop.panel.visualTree.layout;
+			float pw = panelRect.width > 0f ? panelRect.width : 1920f;
+			float ph = panelRect.height > 0f ? panelRect.height : 1080f;
+
+			float left = Mathf.Max(0f, (safe.xMin / w) * pw);
+			float right = Mathf.Max(0f, ((w - safe.xMax) / w) * pw);
+			float bottom = Mathf.Max(0f, (safe.yMin / h) * ph);
+			float top = Mathf.Max(0f, ((h - safe.yMax) / h) * ph);
+
+			_tkBackdrop.style.paddingLeft = left;
+			_tkBackdrop.style.paddingRight = right;
+			_tkBackdrop.style.paddingTop = top;
+			_tkBackdrop.style.paddingBottom = bottom;
 		}
 
 		private void OpenAturDapurFromPhone()
@@ -336,10 +724,9 @@ namespace IsometricMobile.Kitchen
 			if (_dayManager != null && _dayManager.IsStoreOpen)
 			{
 				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
-				if (noticeText != null)
-				{
-					noticeText.text = "Tutup warung terlebih dahulu sebelum menata ulang peralatan dapur.";
-				}
+				const string msg = "Tutup warung terlebih dahulu sebelum menata ulang peralatan dapur.";
+				if (noticeText != null) noticeText.text = msg;
+				if (_tkNoticeText != null) _tkNoticeText.text = msg;
 				ShowManualPage(PhonePage.Notice, "Atur Dapur");
 				return;
 			}
@@ -363,9 +750,14 @@ namespace IsometricMobile.Kitchen
 		private void ShowOutsideKiosNotice(string featureTitle)
 		{
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+			const string msg = "Fitur ini hanya bisa digunakan di dalam Kios.";
 			if (noticeText != null)
 			{
-				noticeText.text = "Fitur ini hanya bisa digunakan di dalam Kios.";
+				noticeText.text = msg;
+			}
+			if (_tkNoticeText != null)
+			{
+				_tkNoticeText.text = msg;
 			}
 			ShowManualPage(PhonePage.Notice, featureTitle);
 		}
@@ -376,6 +768,13 @@ namespace IsometricMobile.Kitchen
 			SetDimmedButtonState(appAturDapurButton, insideKios);
 			SetDimmedButtonState(appUpgradeButton, insideKios);
 			SetDimmedButtonState(navUpgradeButton, insideKios);
+
+			if (_usingToolkit)
+			{
+				_tkAppDapurBtn?.EnableInClassList("app-card--dimmed", !insideKios);
+				_tkAppUpgradeBtn?.EnableInClassList("app-card--dimmed", !insideKios);
+				_tkNavUpgradeBtn?.EnableInClassList("nav-tab--dimmed", !insideKios);
+			}
 		}
 
 		private static void SetDimmedButtonState(Button btn, bool active)
@@ -388,12 +787,39 @@ namespace IsometricMobile.Kitchen
 
 		private void ShowManualPage(PhonePage page, string title)
 		{
-			if (_phoneOverlay != null && _phoneOverlay.activeSelf && page != _currentPage)
+			if (IsPhoneOpen && page != _currentPage)
 			{
 				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiPageFlip);
 			}
 			_currentPage = page;
 			bool isHome = page == PhonePage.Home;
+
+			if (_usingToolkit)
+			{
+				SetTkVisible(_tkHomePage, isHome);
+				if (_tkSubContainer != null) _tkSubContainer.EnableInClassList("subpage-container--visible", !isHome);
+				if (_tkSubTitleText != null) _tkSubTitleText.text = title;
+				if (_tkBackHomeBtn != null) _tkBackHomeBtn.text = "← Home";
+
+				SetTkSubPageVisible(_tkAturHargaPage, page == PhonePage.AturHarga);
+				SetTkSubPageVisible(_tkUpgradePage, page == PhonePage.Upgrade);
+				SetTkSubPageVisible(_tkStokPage, page == PhonePage.Stok);
+				SetTkSubPageVisible(_tkResepPage, page == PhonePage.Resep);
+				SetTkSubPageVisible(_tkStatPage, page == PhonePage.Stat);
+				SetTkSubPageVisible(_tkBankPage, page == PhonePage.Bank);
+				SetTkSubPageVisible(_tkNoticePage, page == PhonePage.Notice);
+
+				UpdateToolkitBottomNavHighlight(page);
+
+				if (page == PhonePage.Resep)
+				{
+					_selectedRecipe = null;
+					ResetDetailNoticeToRule();
+				}
+
+				Refresh();
+				return;
+			}
 
 			if (homePage != null) homePage.SetActive(isHome);
 			if (subPageContainer != null) subPageContainer.SetActive(!isHome);
@@ -414,6 +840,27 @@ namespace IsometricMobile.Kitchen
 			}
 
 			Refresh();
+		}
+
+		private static void SetTkVisible(Uitk.VisualElement el, bool visible)
+		{
+			if (el == null) return;
+			el.style.display = visible ? Uitk.DisplayStyle.Flex : Uitk.DisplayStyle.None;
+		}
+
+		private static void SetTkSubPageVisible(Uitk.VisualElement el, bool visible)
+		{
+			if (el == null) return;
+			el.EnableInClassList("sub-page--visible", visible);
+		}
+
+		private void UpdateToolkitBottomNavHighlight(PhonePage page)
+		{
+			_tkNavHomeBtn?.EnableInClassList("nav-tab--active", page == PhonePage.Home);
+			_tkNavHargaBtn?.EnableInClassList("nav-tab--active", page == PhonePage.AturHarga);
+			_tkNavStokBtn?.EnableInClassList("nav-tab--active", page == PhonePage.Stok);
+			_tkNavUpgradeBtn?.EnableInClassList("nav-tab--active", page == PhonePage.Upgrade);
+			_tkNavStatBtn?.EnableInClassList("nav-tab--active", page == PhonePage.Stat);
 		}
 
 		private void Build(MenuProgressionManager menu, CustomerQueueManager queue)
@@ -592,11 +1039,11 @@ namespace IsometricMobile.Kitchen
 
 		public void TogglePhone()
 		{
-			if (_phoneOverlay == null) return;
+			if (!_usingToolkit && _phoneOverlay == null) return;
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
-			bool next = !_phoneOverlay.activeSelf;
+			bool next = !IsPhoneOpen;
 			if (_isManualCanvas) SetPhoneOpen(next);
-			else
+			else if (_phoneOverlay != null)
 			{
 				_phoneOverlay.SetActive(next);
 				if (next) Refresh();
@@ -652,7 +1099,7 @@ namespace IsometricMobile.Kitchen
 
 		private void HandleSessionDataChanged()
 		{
-			if (_suppressSessionRefresh || !_isManualCanvas || _phoneOverlay == null || !_phoneOverlay.activeSelf)
+			if (_suppressSessionRefresh || !_isManualCanvas || !IsPhoneOpen)
 			{
 				return;
 			}
@@ -670,7 +1117,7 @@ namespace IsometricMobile.Kitchen
 			if (grid != null && eq != null && !grid.CanExpandForUpgrade(eq, nextLevel))
 			{
 				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
-				_phoneOverlay.SetActive(false);
+				SetPhoneOpen(false);
 				KitchenEditModeController.Instance?.NotifyInsufficientSpaceAndEdit(eq);
 				return;
 			}
@@ -756,19 +1203,23 @@ namespace IsometricMobile.Kitchen
 			{
 				_moneyText.text = $"Kas: Rp {GetCurrentMoney():N0}";
 			}
+			if (_tkMoneyText != null)
+			{
+				_tkMoneyText.text = $"Kas: Rp {GetCurrentMoney():N0}";
+			}
 
 			if (_menu != null)
 			{
-				ApplyRow(_stoveRow,
-					$"KOMPOR WOK LV {_menu.StoveLevel}\nMenu: {_menu.UnlockedMenuSummary}",
-					_menu.IsMaxLevel, _menu.NextUpgradeCost);
+				string stoveInfo = $"KOMPOR WOK LV {_menu.StoveLevel}\nMenu: {_menu.UnlockedMenuSummary}";
+				ApplyRow(_stoveRow, stoveInfo, _menu.IsMaxLevel, _menu.NextUpgradeCost);
+				ApplyToolkitUpgradeRow(_tkStoveInfoText, _tkStoveUpgradeBtn, stoveInfo, _menu.IsMaxLevel, _menu.NextUpgradeCost);
 			}
 
 			if (_riceCooker != null)
 			{
-				ApplyRow(_cookerRow,
-					$"RICE COOKER LV {_riceCooker.CookerLevel}\nKapasitas: {_riceCooker.MaxCapacityKg} kg ({_riceCooker.MaxCapacityKg * _riceCooker.PortionsPerKg} nasi)",
-					_riceCooker.IsMaxLevel, _riceCooker.NextUpgradeCost);
+				string cookerInfo = $"RICE COOKER LV {_riceCooker.CookerLevel}\nKapasitas: {_riceCooker.MaxCapacityKg} kg ({_riceCooker.MaxCapacityKg * _riceCooker.PortionsPerKg} nasi)";
+				ApplyRow(_cookerRow, cookerInfo, _riceCooker.IsMaxLevel, _riceCooker.NextUpgradeCost);
+				ApplyToolkitUpgradeRow(_tkCookerInfoText, _tkCookerUpgradeBtn, cookerInfo, _riceCooker.IsMaxLevel, _riceCooker.NextUpgradeCost);
 			}
 
 			if (_stock != null)
@@ -777,17 +1228,17 @@ namespace IsometricMobile.Kitchen
 				if (chiller != null)
 				{
 					int slowPct = Mathf.RoundToInt((1f - chiller.CurrentFreshnessMultiplier) * 100f);
-					ApplyRow(_chillerRow,
-						$"CHILLER LV {chiller.level}\nSlot: {_stock.GetUsedSlots("chiller")}/{chiller.capacitySlots} | Awet +{slowPct}%",
-						chiller.IsMaxLevel, chiller.NextUpgradeCost);
+					string chInfo = $"CHILLER LV {chiller.level}\nSlot: {_stock.GetUsedSlots("chiller")}/{chiller.capacitySlots} | Awet +{slowPct}%";
+					ApplyRow(_chillerRow, chInfo, chiller.IsMaxLevel, chiller.NextUpgradeCost);
+					ApplyToolkitUpgradeRow(_tkChillerInfoText, _tkChillerUpgradeBtn, chInfo, chiller.IsMaxLevel, chiller.NextUpgradeCost);
 				}
 
 				var pantry = _stock.GetContainer("pantry");
 				if (pantry != null)
 				{
-					ApplyRow(_pantryRow,
-						$"PANTRY LV {pantry.level}\nSlot Bahan Kering: {_stock.GetUsedSlots("pantry")}/{pantry.capacitySlots}",
-						pantry.IsMaxLevel, pantry.NextUpgradeCost);
+					string paInfo = $"PANTRY LV {pantry.level}\nSlot Bahan Kering: {_stock.GetUsedSlots("pantry")}/{pantry.capacitySlots}";
+					ApplyRow(_pantryRow, paInfo, pantry.IsMaxLevel, pantry.NextUpgradeCost);
+					ApplyToolkitUpgradeRow(_tkPantryInfoText, _tkPantryUpgradeBtn, paInfo, pantry.IsMaxLevel, pantry.NextUpgradeCost);
 				}
 
 				RefreshStockText();
@@ -797,13 +1248,39 @@ namespace IsometricMobile.Kitchen
 				RefreshStockText();
 			}
 
-			if (_isManualCanvas)
+			if (_usingToolkit)
+			{
+				if (_currentPage == PhonePage.AturHarga) RefreshToolkitPriceRows();
+				if (_currentPage == PhonePage.Stok) RefreshToolkitStokPage();
+				if (_currentPage == PhonePage.Resep) RefreshToolkitResepPage();
+				if (_currentPage == PhonePage.Stat) RefreshToolkitStatText();
+			}
+			else if (_isManualCanvas)
 			{
 				if (_currentPage == PhonePage.AturHarga) RefreshPriceRows();
 				if (_currentPage == PhonePage.Stok) RefreshStockRows();
 				if (_currentPage == PhonePage.Resep) RefreshResepPage();
 				if (_currentPage == PhonePage.Stat) RefreshStatText();
 			}
+		}
+
+		private void ApplyToolkitUpgradeRow(Uitk.Label infoLbl, Uitk.Button btn, string info, bool isMax, int cost)
+		{
+			if (infoLbl != null) infoLbl.text = info;
+			if (btn == null) return;
+
+			if (isMax)
+			{
+				btn.SetEnabled(false);
+				btn.AddToClassList("btn-disabled");
+				btn.text = "MAX\nLEVEL";
+				return;
+			}
+
+			bool affordable = GetCurrentMoney() >= cost;
+			btn.SetEnabled(affordable);
+			btn.EnableInClassList("btn-disabled", !affordable);
+			btn.text = $"UPGRADE\nRp {cost:N0}";
 		}
 
 		private void RefreshPriceRows()
@@ -972,7 +1449,8 @@ namespace IsometricMobile.Kitchen
 				CookingQualitySystem.Instance.SetMenuPrice(recipe.RecipeId, next);
 			}
 
-			RefreshPriceRows();
+			if (_usingToolkit) RefreshToolkitPriceRows();
+			else RefreshPriceRows();
 		}
 
 		private int CalculateRecipeHppForGrade(RecipeDefinition recipe, int grade)
@@ -1545,6 +2023,17 @@ namespace IsometricMobile.Kitchen
 
 		private void HandleBackButtonClicked()
 		{
+			if (_usingToolkit)
+			{
+				if (_currentPage == PhonePage.Resep && _selectedRecipe != null)
+				{
+					ShowResepList();
+					return;
+				}
+				ShowManualPage(PhonePage.Home, "Home");
+				return;
+			}
+
 			if (_currentPage == PhonePage.Resep && resepDetailView != null && resepDetailView.activeSelf)
 			{
 				ShowResepList();
@@ -1559,7 +2048,8 @@ namespace IsometricMobile.Kitchen
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiPageFlip);
 			_selectedRecipe = null;
 			ResetDetailNoticeToRule();
-			RefreshResepPage();
+			if (_usingToolkit) RefreshToolkitResepPage();
+			else RefreshResepPage();
 		}
 
 		private void OpenResepDetail(RecipeDefinition recipe)
@@ -1567,11 +2057,18 @@ namespace IsometricMobile.Kitchen
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiPageFlip);
 			_selectedRecipe = recipe;
 			ResetDetailNoticeToRule();
-			RefreshResepPage();
+			if (_usingToolkit) RefreshToolkitResepPage();
+			else RefreshResepPage();
 		}
 
 		private void ResetDetailNoticeToRule()
 		{
+			if (_tkResepDetailNoticeText != null)
+			{
+				_tkResepDetailNoticeText.text = "Minimal 1 menu terbuka wajib tetap ON";
+				_tkResepDetailNoticeText.style.color = (Color)new Color32(117, 79, 52, 255);
+				_tkResepDetailNoticeText.style.display = Uitk.DisplayStyle.Flex;
+			}
 			if (resepDetailNoticeText == null) return;
 			resepDetailNoticeText.text = "Minimal 1 menu terbuka wajib tetap ON";
 			resepDetailNoticeText.color = new Color32(117, 79, 52, 255);
@@ -1636,12 +2133,19 @@ namespace IsometricMobile.Kitchen
 
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
 			ResetDetailNoticeToRule();
-			RefreshResepPage();
+			if (_usingToolkit) RefreshToolkitResepPage();
+			else RefreshResepPage();
 		}
 
 		private void ShowResepToggleError(string err)
 		{
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+			if (_tkResepDetailNoticeText != null)
+			{
+				_tkResepDetailNoticeText.text = err;
+				_tkResepDetailNoticeText.style.color = (Color)new Color32(201, 74, 56, 255);
+				_tkResepDetailNoticeText.style.display = Uitk.DisplayStyle.Flex;
+			}
 			if (resepDetailNoticeText != null)
 			{
 				resepDetailNoticeText.text = err;
@@ -1657,6 +2161,7 @@ namespace IsometricMobile.Kitchen
 			if (resepListView != null) resepListView.SetActive(!showDetail);
 			if (resepDetailView != null) resepDetailView.SetActive(showDetail);
 
+			if (_tkResepDetailView != null) _tkResepDetailView.scrollOffset = Vector2.zero;
 			if (showDetail)
 			{
 				RefreshResepDetail();
@@ -1764,9 +2269,7 @@ namespace IsometricMobile.Kitchen
 				Text subTxt = row.transform.Find("SubText")?.GetComponent<Text>();
 				if (subTxt != null)
 				{
-					int displayPrice = CookingQualitySystem.Instance != null
-						? CookingQualitySystem.Instance.GetMenuPrice(recipe.RecipeId, recipe.SellPrice)
-						: recipe.SellPrice;
+					int displayPrice = GetEffectiveMenuPrice(recipe);
 					subTxt.text = unlocked
 						? $"{BuildIngredientsComboText(recipe)} • Rp{displayPrice:N0}"
 						: MenuProgressionManager.GetUnlockRequirementText(recipe);
@@ -1965,6 +2468,657 @@ namespace IsometricMobile.Kitchen
 			}
 
 			return sb.Length > 0 ? sb.ToString() : "-";
+		}
+
+		// =====================================================================
+		// UI Toolkit Renderers (Cosmetic Cozy Warung Modal + 100% Live Logic)
+		// =====================================================================
+
+		private void RefreshToolkitPriceRows()
+		{
+			ResolveDependencies();
+			if (_tkPriceScrollView == null) return;
+			_tkPriceScrollView.scrollOffset = Vector2.zero;
+			_tkPriceScrollView.Clear();
+
+			var qSys = CookingQualitySystem.Instance;
+			int skillLv = qSys != null
+				? qSys.SkillLevel
+				: (GameSessionManager.Instance != null ? Mathf.Max(1, GameSessionManager.Instance.CurrentData.cookingSkillLevel) : 1);
+
+			if (_tkPriceHeaderInfo != null)
+			{
+				if (qSys != null)
+				{
+					string expTxt = qSys.IsMaxLevel ? "MAX" : $"EXP {qSys.CurrentExp}/{qSys.ExpNeeded}";
+					_tkPriceHeaderInfo.text = $"Skill Masak Lv.{qSys.SkillLevel} ({expTxt})";
+				}
+				else
+				{
+					_tkPriceHeaderInfo.text = $"Skill Masak Lv.{skillLv} • Atur harga & pantau HPP";
+				}
+			}
+
+			RecipeDefinition[] allRecipes = GetAllRecipes();
+			if (allRecipes == null) return;
+
+			for (int i = 0; i < allRecipes.Length; i++)
+			{
+				RecipeDefinition recipe = allRecipes[i];
+				if (recipe == null || !IsRecipeUnlockedSafe(recipe)) continue;
+
+				int currentPrice = GetEffectiveMenuPrice(recipe);
+				bool hasStockGrade = CookingQualitySystem.TryGetAverageStockStarForRecipe(recipe, _stock, out float avgStockStar);
+				float demandStar = hasStockGrade ? avgStockStar : 1f;
+				float demandChance = CookingQualitySystem.EvaluatePriceDemandChance(
+					currentPrice, recipe, skillLv, demandStar, out _, out float ratio);
+				string statusTxt = CookingQualitySystem.FormatPriceStatusLabel(ratio, demandChance, out Color statusCol);
+
+				int referenceHpp;
+				string hppPrefix;
+				if (hasStockGrade)
+				{
+					int stockGrade = CookingQualitySystem.RoundDishGrade(avgStockStar);
+					referenceHpp = CalculateRecipeHppForGrade(recipe, stockGrade);
+					hppPrefix = $"HPP: Rp{referenceHpp:N0} (★{stockGrade})";
+				}
+				else
+				{
+					GetRecipeHppRange(recipe, out int minHpp, out int maxHpp, out int star1Hpp);
+					referenceHpp = star1Hpp;
+					hppPrefix = minHpp == maxHpp
+						? $"HPP: Rp{minHpp:N0}"
+						: $"HPP: Rp{minHpp:N0}–{maxHpp:N0} (★1–★3)";
+				}
+
+				int profit = currentPrice - referenceHpp;
+				string profitPart = profit >= 0
+					? $"<color=#2E7D32>Untung: +Rp{profit:N0}</color>"
+					: $"<color=#C62828>RUGI: -Rp{Mathf.Abs(profit):N0}</color>";
+
+				var card = new Uitk.VisualElement();
+				card.AddToClassList("price-row-card");
+
+				var topRow = new Uitk.VisualElement();
+				topRow.AddToClassList("price-row-top");
+
+				var iconBox = new Uitk.VisualElement();
+				iconBox.AddToClassList("item-icon-box");
+				var iconImg = new Uitk.VisualElement();
+				iconImg.AddToClassList("item-icon-img");
+				ApplySpriteOrColor(iconImg, recipe.Icon, recipe.DishColor);
+				iconBox.Add(iconImg);
+				topRow.Add(iconBox);
+
+				var infoCol = new Uitk.VisualElement();
+				infoCol.AddToClassList("item-info");
+				var titleLbl = new Uitk.Label(recipe.DisplayName);
+				titleLbl.AddToClassList("item-name");
+				var hppLbl = new Uitk.Label($"{hppPrefix} | {profitPart}");
+				hppLbl.enableRichText = true;
+				hppLbl.AddToClassList("item-sub");
+				infoCol.Add(titleLbl);
+				infoCol.Add(hppLbl);
+				topRow.Add(infoCol);
+				card.Add(topRow);
+
+				var bottomRow = new Uitk.VisualElement();
+				bottomRow.AddToClassList("price-row-bottom");
+
+				var statusLbl = new Uitk.Label(statusTxt);
+				statusLbl.AddToClassList("price-demand-lbl");
+				statusLbl.style.color = statusCol;
+				bottomRow.Add(statusLbl);
+
+				var ctrlRow = new Uitk.VisualElement();
+				ctrlRow.AddToClassList("price-controls");
+
+				RecipeDefinition captured = recipe;
+				var minusBtn = new Uitk.Button(() => AdjustPrice(captured, -PriceStep)) { text = "-" };
+				minusBtn.AddToClassList("tactile-btn-sm");
+				minusBtn.AddToClassList("btn-cream");
+				minusBtn.AddToClassList("price-step-btn");
+
+				var priceLbl = new Uitk.Label($"Rp {currentPrice:N0}");
+				priceLbl.AddToClassList("price-value-lbl");
+
+				var plusBtn = new Uitk.Button(() => AdjustPrice(captured, +PriceStep)) { text = "+" };
+				plusBtn.AddToClassList("tactile-btn-sm");
+				plusBtn.AddToClassList("btn-matcha");
+				plusBtn.AddToClassList("price-step-btn");
+
+				ctrlRow.Add(minusBtn);
+				ctrlRow.Add(priceLbl);
+				ctrlRow.Add(plusBtn);
+				bottomRow.Add(ctrlRow);
+				card.Add(bottomRow);
+
+				_tkPriceScrollView.Add(card);
+			}
+		}
+
+		private void RefreshToolkitStokPage()
+		{
+			ResolveDependencies();
+			if (_tkStokScrollView == null) return;
+			_tkStokScrollView.scrollOffset = Vector2.zero;
+			_tkStokScrollView.Clear();
+
+			GameSessionManager session = GameSessionManager.Instance;
+			if (_stock == null && session == null) return;
+
+			bool isChiller = _activeToolkitStockTab != "pantry";
+			int chUsed, chCap, paUsed, paCap, chLv = 1, paLv = 1;
+			if (_stock != null)
+			{
+				chUsed = _stock.GetUsedSlots("chiller");
+				chCap = Mathf.Max(1, _stock.GetCapacity("chiller"));
+				paUsed = _stock.GetUsedSlots("pantry");
+				paCap = Mathf.Max(1, _stock.GetCapacity("pantry"));
+				chLv = _stock.GetLevel("chiller");
+				paLv = _stock.GetLevel("pantry");
+			}
+			else
+			{
+				var data = session.CurrentData;
+				chLv = Mathf.Max(1, data.chillerLevel);
+				paLv = Mathf.Max(1, data.pantryLevel);
+				chUsed = CountClassifiedSlots(data.chillerStock, data.pantryStock, "chiller");
+				chCap = Mathf.Max(1, 4 + (chLv - 1) * 2);
+				paUsed = CountClassifiedSlots(data.pantryStock, data.chillerStock, "pantry");
+				paCap = Mathf.Max(1, 4 + (paLv - 1) * 2);
+			}
+
+			if (_tkStokTabChillerBtn != null)
+			{
+				_tkStokTabChillerBtn.text = $"Chiller ({chUsed}/{chCap})";
+				_tkStokTabChillerBtn.EnableInClassList("stok-tab--chiller-active", isChiller);
+			}
+			if (_tkStokTabPantryBtn != null)
+			{
+				_tkStokTabPantryBtn.text = $"Pantry ({paUsed}/{paCap})";
+				_tkStokTabPantryBtn.EnableInClassList("stok-tab--pantry-active", !isChiller);
+			}
+
+			int activeUsed = isChiller ? chUsed : paUsed;
+			int activeCap = isChiller ? chCap : paCap;
+			int activeLv = isChiller ? chLv : paLv;
+
+			if (_tkStokCapTitle != null)
+			{
+				_tkStokCapTitle.text = isChiller
+					? $"Kapasitas Chiller Lv.{activeLv}"
+					: $"Kapasitas Pantry Lv.{activeLv}";
+			}
+			if (_tkStokCapValue != null)
+			{
+				_tkStokCapValue.text = $"{activeUsed} / {activeCap} slot";
+			}
+			if (_tkStokCapFill != null)
+			{
+				float pct = Mathf.Clamp01((float)activeUsed / Mathf.Max(1, activeCap)) * 100f;
+				_tkStokCapFill.style.width = Uitk.Length.Percent(pct);
+				_tkStokCapFill.EnableInClassList("bar-fill--pantry", !isChiller);
+			}
+
+			if (_tkStokBagBanner != null)
+			{
+				string bagText = BuildShoppingBagBannerText(session);
+				bool showBag = !string.IsNullOrEmpty(bagText);
+				_tkStokBagBanner.style.display = showBag ? Uitk.DisplayStyle.Flex : Uitk.DisplayStyle.None;
+				if (showBag) _tkStokBagBanner.text = bagText;
+			}
+
+			string targetContainer = isChiller ? "chiller" : "pantry";
+			string categorySub = isChiller ? "Bahan Segar / Chiller" : "Bahan Kering / Pantry";
+			bool any = false;
+
+			if (_stock != null)
+			{
+				var map = _stock.GetRawStockMap(targetContainer);
+				if (map != null)
+				{
+					foreach (KeyValuePair<string, int> kv in map)
+					{
+						if (kv.Value <= 0) continue;
+						IngredientDefinition def = ResolveIngredient(kv.Key);
+						if (def != null && !string.Equals(def.PreferredContainerId, targetContainer, StringComparison.OrdinalIgnoreCase))
+						{
+							continue;
+						}
+						any = true;
+						_stock.GetStarCounts(targetContainer, kv.Key, kv.Value, out int g1, out int g2, out int g3);
+						string gradeSummary = FormatGradeSummary(g1, g2, g3, out _);
+						AddToolkitStockRow(kv.Key, kv.Value, $"{categorySub} • {gradeSummary}");
+					}
+				}
+			}
+			else if (session != null)
+			{
+				var data = session.CurrentData;
+				var primary = isChiller ? data.chillerStock : data.pantryStock;
+				var other = isChiller ? data.pantryStock : data.chillerStock;
+				var totals = new Dictionary<string, int>();
+				AccumulateClassified(primary, primary, targetContainer, totals);
+				AccumulateClassified(other, primary, targetContainer, totals);
+				foreach (var kv in totals)
+				{
+					if (kv.Value <= 0) continue;
+					any = true;
+					AddToolkitStockRow(kv.Key, kv.Value, categorySub);
+				}
+			}
+
+			if (_tkStokEmptyText != null)
+			{
+				_tkStokEmptyText.style.display = any ? Uitk.DisplayStyle.None : Uitk.DisplayStyle.Flex;
+				if (!any)
+				{
+					_tkStokEmptyText.text = isChiller ? "Chiller masih kosong" : "Pantry masih kosong";
+				}
+			}
+		}
+
+		private int CountClassifiedSlots(List<StockItemData> primary, List<StockItemData> other, string targetContainer)
+		{
+			var totals = new Dictionary<string, int>();
+			AccumulateClassified(primary, primary, targetContainer, totals);
+			AccumulateClassified(other, primary, targetContainer, totals);
+			return totals.Count;
+		}
+
+		private void AccumulateClassified(
+			List<StockItemData> list,
+			List<StockItemData> primaryList,
+			string targetContainerId,
+			Dictionary<string, int> totals)
+		{
+			if (list == null) return;
+			for (int i = 0; i < list.Count; i++)
+			{
+				StockItemData entry = list[i];
+				if (entry == null || entry.quantity <= 0 || string.IsNullOrEmpty(entry.ingredientId)) continue;
+				IngredientDefinition def = ResolveIngredient(entry.ingredientId);
+				if (def != null && !string.Equals(def.PreferredContainerId, targetContainerId, StringComparison.OrdinalIgnoreCase))
+				{
+					continue;
+				}
+				if (def == null && list != primaryList)
+				{
+					continue;
+				}
+				totals.TryGetValue(entry.ingredientId, out int cur);
+				totals[entry.ingredientId] = cur + entry.quantity;
+			}
+		}
+
+		private string BuildShoppingBagBannerText(GameSessionManager session)
+		{
+			if (session == null || session.CurrentData.shoppingBag == null || session.CurrentData.shoppingBag.Count == 0)
+			{
+				return string.Empty;
+			}
+
+			List<string> parts = new List<string>();
+			var bag = session.CurrentData.shoppingBag;
+			for (int i = 0; i < bag.Count; i++)
+			{
+				if (bag[i] == null || bag[i].quantity <= 0) continue;
+				IngredientDefinition def = ResolveIngredient(bag[i].ingredientId);
+				string name = def != null ? def.DisplayName : bag[i].ingredientId;
+				parts.Add($"{name} ×{bag[i].quantity}");
+			}
+			return parts.Count > 0 ? $"Di Tas Belanja: {string.Join(", ", parts)}" : string.Empty;
+		}
+
+		private void AddToolkitStockRow(string ingredientId, int quantity, string subLabel)
+		{
+			IngredientDefinition def = ResolveIngredient(ingredientId);
+			string displayName = def != null ? def.DisplayName : ingredientId;
+			Sprite iconSpr = def != null ? def.Icon : null;
+			Color fallbackCol = def != null ? def.VisualColor : new Color32(214, 165, 110, 255);
+			string unit = ingredientId.Contains("beras") ? "kg" : "pcs";
+
+			var row = new Uitk.VisualElement();
+			row.AddToClassList("stok-row-card");
+
+			var iconBox = new Uitk.VisualElement();
+			iconBox.AddToClassList("item-icon-box");
+			var iconImg = new Uitk.VisualElement();
+			iconImg.AddToClassList("item-icon-img");
+			ApplySpriteOrColor(iconImg, iconSpr, fallbackCol);
+			iconBox.Add(iconImg);
+			row.Add(iconBox);
+
+			var info = new Uitk.VisualElement();
+			info.AddToClassList("item-info");
+			var nameLbl = new Uitk.Label(displayName);
+			nameLbl.AddToClassList("item-name");
+			var subLbl = new Uitk.Label(subLabel);
+			subLbl.AddToClassList("item-sub");
+			info.Add(nameLbl);
+			info.Add(subLbl);
+			row.Add(info);
+
+			var qtyPill = new Uitk.VisualElement();
+			qtyPill.AddToClassList("qty-pill");
+			if (quantity <= 2) qtyPill.AddToClassList("qty-pill--low");
+			var qtyLbl = new Uitk.Label($"{quantity} {unit}");
+			qtyLbl.AddToClassList("qty-pill-text");
+			qtyPill.Add(qtyLbl);
+			row.Add(qtyPill);
+
+			_tkStokScrollView.Add(row);
+		}
+
+		private void RefreshToolkitResepPage()
+		{
+			ResolveDependencies();
+			bool showDetail = _selectedRecipe != null;
+			SetTkVisible(_tkResepListView, !showDetail);
+			SetTkVisible(_tkResepDetailView, showDetail);
+
+			if (_tkBackHomeBtn != null)
+			{
+				_tkBackHomeBtn.text = showDetail ? "← Kembali" : "← Home";
+			}
+
+			if (_tkResepDetailView != null) _tkResepDetailView.scrollOffset = Vector2.zero;
+			if (showDetail)
+			{
+				RefreshToolkitResepDetail();
+			}
+			else
+			{
+				RefreshToolkitResepList();
+			}
+		}
+
+		private void RefreshToolkitResepList()
+		{
+			if (_tkResepScrollView == null) return;
+			_tkResepScrollView.scrollOffset = Vector2.zero;
+			_tkResepScrollView.Clear();
+
+			RecipeDefinition[] all = GetAllRecipes();
+			if (all == null) return;
+
+			List<RecipeDefinition> sorted = new List<RecipeDefinition>(all.Length);
+			int unlockedTotal = 0;
+			for (int i = 0; i < all.Length; i++)
+			{
+				if (all[i] == null) continue;
+				sorted.Add(all[i]);
+				if (IsRecipeUnlockedSafe(all[i])) unlockedTotal++;
+			}
+
+			if (_tkResepUnlockedCount != null)
+			{
+				_tkResepUnlockedCount.text = $"{unlockedTotal} / {sorted.Count}";
+			}
+
+			sorted.Sort((a, b) =>
+			{
+				int tierA = GetRecipeSortTier(a);
+				int tierB = GetRecipeSortTier(b);
+				if (tierA != tierB) return tierA.CompareTo(tierB);
+
+				MenuProgressionManager.GetUnlockRequirement(a, out int stA, out int skA);
+				MenuProgressionManager.GetUnlockRequirement(b, out int stB, out int skB);
+				int reqA = stA * 100 + skA;
+				int reqB = stB * 100 + skB;
+				if (reqA != reqB) return reqA.CompareTo(reqB);
+
+				return string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase);
+			});
+
+			bool addedUnlockedHeader = false;
+			bool addedLockedHeader = false;
+
+			for (int i = 0; i < sorted.Count; i++)
+			{
+				RecipeDefinition recipe = sorted[i];
+				bool unlocked = IsRecipeUnlockedSafe(recipe);
+				bool selling = unlocked && IsRecipeSellingSafe(recipe);
+
+				if (unlocked && !addedUnlockedHeader)
+				{
+					var h = new Uitk.Label("MENU TERBUKA");
+					h.AddToClassList("resep-section-lbl");
+					_tkResepScrollView.Add(h);
+					addedUnlockedHeader = true;
+				}
+				else if (!unlocked && !addedLockedHeader)
+				{
+					var h = new Uitk.Label("MENU TERKUNCI");
+					h.AddToClassList("resep-section-lbl");
+					_tkResepScrollView.Add(h);
+					addedLockedHeader = true;
+				}
+
+				RecipeDefinition captured = recipe;
+				var btn = new Uitk.Button(() => OpenResepDetail(captured));
+				btn.focusable = false;
+				btn.AddToClassList("resep-row-card");
+				if (!unlocked) btn.AddToClassList("resep-row-card--locked");
+
+				var iconBox = new Uitk.VisualElement();
+				iconBox.AddToClassList("resep-icon-box");
+				iconBox.pickingMode = Uitk.PickingMode.Ignore;
+				var iconImg = new Uitk.VisualElement();
+				iconImg.AddToClassList("resep-icon-img");
+				iconImg.pickingMode = Uitk.PickingMode.Ignore;
+				ApplySpriteOrColor(iconImg, recipe.Icon, recipe.DishColor);
+				iconBox.Add(iconImg);
+				btn.Add(iconBox);
+
+				var info = new Uitk.VisualElement();
+				info.AddToClassList("item-info");
+				info.pickingMode = Uitk.PickingMode.Ignore;
+				var nameLbl = new Uitk.Label(recipe.DisplayName);
+				nameLbl.AddToClassList("item-name");
+				nameLbl.pickingMode = Uitk.PickingMode.Ignore;
+
+				int displayPrice = GetEffectiveMenuPrice(recipe);
+				string subStr = unlocked
+					? $"{BuildIngredientsComboText(recipe)} • Rp{displayPrice:N0}"
+					: MenuProgressionManager.GetUnlockRequirementText(recipe);
+				var subLbl = new Uitk.Label(subStr);
+				subLbl.AddToClassList("item-sub");
+				subLbl.pickingMode = Uitk.PickingMode.Ignore;
+				info.Add(nameLbl);
+				info.Add(subLbl);
+				btn.Add(info);
+
+				string badgeText = !unlocked ? "TERKUNCI" : (selling ? "DIJUAL" : "OFF");
+				string badgeClass = !unlocked ? "status-badge--locked" : (selling ? "status-badge--open" : "status-badge--off");
+				var badge = new Uitk.Label(badgeText);
+				badge.AddToClassList("status-badge");
+				badge.AddToClassList(badgeClass);
+				badge.pickingMode = Uitk.PickingMode.Ignore;
+				btn.Add(badge);
+
+				var arrow = new Uitk.Label(">");
+				arrow.AddToClassList("resep-arrow");
+				arrow.pickingMode = Uitk.PickingMode.Ignore;
+				btn.Add(arrow);
+
+				_tkResepScrollView.Add(btn);
+			}
+		}
+
+		private void RefreshToolkitResepDetail()
+		{
+			if (_selectedRecipe == null) return;
+			bool unlocked = IsRecipeUnlockedSafe(_selectedRecipe);
+			bool selling = unlocked && IsRecipeSellingSafe(_selectedRecipe);
+
+			if (_tkResepDetailIcon != null)
+			{
+				ApplySpriteOrColor(_tkResepDetailIcon, _selectedRecipe.Icon, _selectedRecipe.DishColor);
+			}
+			if (_tkResepDetailName != null) _tkResepDetailName.text = _selectedRecipe.DisplayName;
+
+			if (_tkResepDetailStatusBadge != null)
+			{
+				_tkResepDetailStatusBadge.RemoveFromClassList("status-badge--open");
+				_tkResepDetailStatusBadge.RemoveFromClassList("status-badge--off");
+				_tkResepDetailStatusBadge.RemoveFromClassList("status-badge--locked");
+
+				if (!unlocked)
+				{
+					_tkResepDetailStatusBadge.AddToClassList("status-badge--locked");
+					_tkResepDetailStatusBadge.text = "TERKUNCI";
+				}
+				else if (selling)
+				{
+					_tkResepDetailStatusBadge.AddToClassList("status-badge--open");
+					_tkResepDetailStatusBadge.text = "TERBUKA • DIJUAL";
+				}
+				else
+				{
+					_tkResepDetailStatusBadge.AddToClassList("status-badge--off");
+					_tkResepDetailStatusBadge.text = "TERBUKA • OFF";
+				}
+			}
+
+			if (_tkResepDetailPriceChip != null)
+			{
+				_tkResepDetailPriceChip.text = $"Rp {GetEffectiveMenuPrice(_selectedRecipe):N0}";
+			}
+			if (_tkResepDetailCookChip != null)
+			{
+				_tkResepDetailCookChip.text = $"{_selectedRecipe.CookDuration:0.0}s • Gosong +{_selectedRecipe.BurnGraceDuration:0.0}s";
+			}
+
+			IngredientDefinition ing1 = null;
+			IngredientDefinition ing2 = null;
+			var reqs = _selectedRecipe.RequiredIngredients;
+			if (reqs != null && reqs.Count > 0)
+			{
+				for (int i = 0; i < reqs.Count; i++)
+				{
+					if (reqs[i]?.Ingredient == null) continue;
+					if (ing1 == null) ing1 = reqs[i].Ingredient;
+					else if (ing2 == null) { ing2 = reqs[i].Ingredient; break; }
+				}
+			}
+			if (ing1 == null) ing1 = _selectedRecipe.RequiredIngredient;
+
+			SetTkComboSlot(_tkComboIng1Icon, _tkComboIng1Text, ing1 != null ? ing1.Icon : null, ing1 != null ? ing1.VisualColor : new Color32(214, 165, 110, 255), ing1 != null ? ing1.DisplayName : "-");
+			SetTkComboSlot(_tkComboIng2Icon, _tkComboIng2Text, ing2 != null ? ing2.Icon : null, ing2 != null ? ing2.VisualColor : new Color32(214, 165, 110, 255), ing2 != null ? ing2.DisplayName : "-");
+			SetTkComboSlot(_tkComboResultIcon, _tkComboResultText, _selectedRecipe.Icon, _selectedRecipe.DishColor, _selectedRecipe.DisplayName);
+
+			if (_tkResepDetailUnlockText != null)
+			{
+				_tkResepDetailUnlockText.text = MenuProgressionManager.GetUnlockRequirementText(_selectedRecipe);
+			}
+
+			if (_tkResepSellToggleBtn != null)
+			{
+				SetTkVisible(_tkResepSellToggleBtn, unlocked);
+				_tkResepSellToggleBtn.EnableInClassList("btn-matcha", selling);
+				_tkResepSellToggleBtn.EnableInClassList("btn-terracotta", !selling);
+				_tkResepSellToggleBtn.text = selling ? "JUAL MENU INI : ON" : "JUAL MENU INI : OFF";
+			}
+			if (_tkResepDetailNoticeText != null)
+			{
+				SetTkVisible(_tkResepDetailNoticeText, unlocked);
+			}
+
+			int effectivePrice = GetEffectiveMenuPrice(_selectedRecipe);
+			bool hasStockGrade = CookingQualitySystem.TryGetAverageStockStarForRecipe(_selectedRecipe, _stock, out float avgStockStar);
+			int hppRef;
+			string hppText;
+			if (hasStockGrade)
+			{
+				int stockGrade = CookingQualitySystem.RoundDishGrade(avgStockStar);
+				hppRef = CalculateRecipeHppForGrade(_selectedRecipe, stockGrade);
+				hppText = $"Rp {hppRef:N0} (★{stockGrade})";
+			}
+			else
+			{
+				GetRecipeHppRange(_selectedRecipe, out int minHpp, out int maxHpp, out int star1Hpp);
+				hppRef = star1Hpp;
+				hppText = minHpp == maxHpp
+					? $"Rp {minHpp:N0}"
+					: $"Rp {minHpp:N0}–{maxHpp:N0}";
+			}
+
+			int profit = effectivePrice - hppRef;
+			if (_tkResepMarginHpp != null) _tkResepMarginHpp.text = hppText;
+			if (_tkResepMarginPrice != null) _tkResepMarginPrice.text = $"Rp {effectivePrice:N0}";
+			if (_tkResepMarginProfit != null)
+			{
+				_tkResepMarginProfit.text = profit >= 0
+					? $"+Rp {profit:N0}"
+					: $"-Rp {Mathf.Abs(profit):N0}";
+				_tkResepMarginProfit.style.color = (Color)(profit >= 0
+					? new Color32(79, 138, 91, 255)
+					: new Color32(201, 74, 56, 255));
+			}
+
+			if (_tkResepMarginTips != null)
+			{
+				bool needsRice = (ing1 != null && string.Equals(ing1.IngredientId, "nasi_raw", StringComparison.OrdinalIgnoreCase))
+					|| (ing2 != null && string.Equals(ing2.IngredientId, "nasi_raw", StringComparison.OrdinalIgnoreCase));
+				string stepRice = needsRice ? "1. Masak Beras di Rice Cooker jadi Nasi.\n" : string.Empty;
+				string stepPrep = needsRice
+					? "2. Gabung bahan di Prep Station.\n"
+					: "1. Gabung 2 bahan di Prep Station.\n";
+				string stepWok = needsRice
+					? $"3. Masak di Kompor Wok ({_selectedRecipe.CookDuration:0.0} dtk, gosong +{_selectedRecipe.BurnGraceDuration:0.0} dtk)."
+					: $"2. Masak di Kompor Wok ({_selectedRecipe.CookDuration:0.0} dtk, gosong +{_selectedRecipe.BurnGraceDuration:0.0} dtk).";
+				_tkResepMarginTips.text = stepRice + stepPrep + stepWok;
+			}
+		}
+
+		private void RefreshToolkitStatText()
+		{
+			GameSessionManager session = GameSessionManager.Instance;
+			float ratingVal = _rating != null ? _rating.Rating : (session != null ? session.CurrentData.rating : 0f);
+			string ratingStr = ratingVal > 0f ? $"{ratingVal:F1} / 10" : "-";
+			int served = _queue != null ? _queue.ServedCount : 0;
+			int lost = _queue != null ? _queue.LostCount : 0;
+			int money = GetCurrentMoney();
+			int day = _dayManager != null ? _dayManager.DayNumber : (session != null ? session.DayNumber : 1);
+
+			if (_tkStatDayValue != null) _tkStatDayValue.text = $"Hari ke-{day}";
+			if (_tkStatRatingValue != null) _tkStatRatingValue.text = ratingStr;
+			if (_tkStatServedValue != null) _tkStatServedValue.text = $"{served} orang";
+			if (_tkStatLostValue != null) _tkStatLostValue.text = $"{lost} orang";
+			if (_tkStatMoneyValue != null) _tkStatMoneyValue.text = $"Rp {money:N0}";
+		}
+
+		private static void SetTkComboSlot(Uitk.VisualElement iconEl, Uitk.Label lbl, Sprite spr, Color fallbackCol, string text)
+		{
+			if (iconEl != null) ApplySpriteOrColor(iconEl, spr, fallbackCol);
+			if (lbl != null) lbl.text = text;
+		}
+
+		private static void ApplySpriteOrColor(Uitk.VisualElement el, Sprite spr, Color fallbackCol)
+		{
+			if (el == null) return;
+			if (spr != null)
+			{
+				el.style.backgroundImage = new Uitk.StyleBackground(spr);
+				el.style.backgroundColor = Color.clear;
+				SetAllBorderRadius(el, 0f);
+			}
+			else
+			{
+				el.style.backgroundImage = Uitk.StyleKeyword.None;
+				el.style.backgroundColor = fallbackCol;
+				SetAllBorderRadius(el, 6f);
+			}
+		}
+
+		private static void SetAllBorderRadius(Uitk.VisualElement el, float r)
+		{
+			el.style.borderTopLeftRadius = r;
+			el.style.borderTopRightRadius = r;
+			el.style.borderBottomLeftRadius = r;
+			el.style.borderBottomRightRadius = r;
 		}
 	}
 }

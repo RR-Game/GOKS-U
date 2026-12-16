@@ -119,6 +119,11 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
+			if (GameSessionManager.Instance.IsTransitioning)
+			{
+				return;
+			}
+
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.doorTransition);
 			GameSessionManager.Instance.TransitionToScene(targetSceneName, targetSpawnPointId);
 		}
