@@ -6,6 +6,21 @@ using UnityEngine.SceneManagement;
 
 namespace IsometricMobile.Kitchen
 {
+	[Serializable]
+	public struct DailyReportSnapshot
+	{
+		public int DayNumber;
+		public int PortionsSold;
+		public int Revenue;
+		public int EstimatedHpp;
+		public int NetProfit;
+		public int CustomersSatisfied;
+		public int CustomersLost;
+		public float RatingStart;
+		public float RatingEnd;
+		public float RatingDelta;
+	}
+
 	/// <summary>
 	/// Persistent session manager (DontDestroyOnLoad) yang menjaga seluruh data pemain
 	/// tetap utuh saat berpindah scene (Kios <-> Kota <-> Warung/Minimarket/Kopdes),
@@ -35,6 +50,9 @@ namespace IsometricMobile.Kitchen
 
 		public event Action OnSessionDataChanged;
 		public event Action<float> OnEnergyChanged;
+		public event Action<int> OnPrologStepChanged;
+
+		public bool IsNewGameSession { get; private set; }
 
 		private GameDayManager _hookedDayManager;
 		private readonly Dictionary<string, float> _cachedIngredientAvgStars =
@@ -99,7 +117,12 @@ namespace IsometricMobile.Kitchen
 			{
 				CurrentData = loaded;
 				HasActiveSession = true;
-				Debug.Log($"[GameSessionManager] Save dimuat: Hari {CurrentData.dayNumber}, Uang Rp{CurrentData.money:N0}");
+				IsNewGameSession = false;
+				Debug.Log($"[GameSessionManager] Save dimuat: Hari {CurrentData.dayNumber}, Uang Rp{CurrentData.money:N0}, Prolog={CurrentData.prologStep}");
+			}
+			else
+			{
+				InitializeFreshPrologSession();
 			}
 
 			SceneManager.sceneLoaded += OnSceneLoaded;
@@ -239,11 +262,36 @@ namespace IsometricMobile.Kitchen
 		public void ResetSaveAndStartFresh()
 		{
 			SaveLoadManager.DeleteSave();
-			CurrentData = new GameSaveData();
-			HasActiveSession = false;
 			PendingSpawnPointId = string.Empty;
+			InitializeFreshPrologSession();
 			OnEnergyChanged?.Invoke(PlayerEnergy01);
 			OnSessionDataChanged?.Invoke();
+			OnPrologStepChanged?.Invoke(CurrentData.prologStep);
+		}
+
+		private void InitializeFreshPrologSession()
+		{
+			CurrentData = new GameSaveData
+			{
+				version = 4,
+				money = GameSaveData.DefaultStartingCash,
+				dayNumber = 1,
+				currentTimeMinutes = 6f * 60f,
+				isStoreOpen = false,
+				rating = 0.5f,
+				dailyRatingStart = 0.5f,
+				dailyStatsInitialized = true,
+				playerEnergy = 100f,
+				playerSatiety = 100f,
+				prologStep = 0,
+				debtRemaining = GameSaveData.DefaultInitialDebt,
+				debtTotal = GameSaveData.DefaultInitialDebt,
+				nextRentDueDay = 7,
+				weeklyRentAmount = GameSaveData.DefaultWeeklyRent,
+				prologInitialized = true
+			};
+			HasActiveSession = true;
+			IsNewGameSession = true;
 		}
 
 		/// <summary>
@@ -342,6 +390,12 @@ namespace IsometricMobile.Kitchen
 				{
 					CurrentData.playerEnergy = Mathf.Clamp(vitals.Energy, 0f, 100f);
 				}
+			}
+
+			if (!CurrentData.dailyStatsInitialized)
+			{
+				CurrentData.dailyRatingStart = CurrentData.rating;
+				CurrentData.dailyStatsInitialized = true;
 			}
 
 			HasActiveSession = true;
@@ -715,6 +769,193 @@ namespace IsometricMobile.Kitchen
 		// Helper Ekonomi, Tas Belanja, & Kuota Kopdes (siap dipakai di Scene Kota/Toko)
 		// =====================================================================
 
+		public bool TryPayDebt(int requestedAmount, out int paidAmount)
+		{
+			paidAmount = 0;
+			if (CurrentData.debtRemaining <= 0 || requestedAmount <= 0)
+			{
+				return false;
+			}
+
+			int toPay = Mathf.Min(requestedAmount, CurrentData.debtRemaining);
+			if (!TrySpendMoney(toPay))
+			{
+				return false;
+			}
+
+			paidAmount = toPay;
+			CurrentData.debtRemaining = Mathf.Max(0, CurrentData.debtRemaining - toPay);
+			SaveLoadManager.Save(CurrentData);
+			OnSessionDataChanged?.Invoke();
+			return true;
+		}
+
+		public bool TryPayWeeklyRent(out int paidAmount)
+		{
+			paidAmount = 0;
+			int rent = Mathf.Max(0, CurrentData.weeklyRentAmount);
+			if (rent <= 0) return false;
+
+			if (!TrySpendMoney(rent))
+			{
+				return false;
+			}
+
+			paidAmount = rent;
+			if (CurrentData.nextRentDueDay <= 0)
+			{
+				CurrentData.nextRentDueDay = Mathf.Max(1, CurrentData.dayNumber) + 7;
+			}
+			else
+			{
+				CurrentData.nextRentDueDay += 7;
+			}
+			SaveLoadManager.Save(CurrentData);
+			OnSessionDataChanged?.Invoke();
+			return true;
+		}
+
+		public void AdvancePrologStep(int expectedCurrentStep)
+		{
+			if (CurrentData.prologStep != expectedCurrentStep)
+			{
+				return;
+			}
+
+			CurrentData.prologStep = Mathf.Clamp(expectedCurrentStep + 1, 0, 6);
+			CurrentData.prologInitialized = true;
+			SaveLoadManager.Save(CurrentData);
+			OnPrologStepChanged?.Invoke(CurrentData.prologStep);
+			OnSessionDataChanged?.Invoke();
+		}
+
+		// =====================================================================
+		// Helper Merchant Ojol (Unlock, Counter Pickup, Harga & Toggle Menu)
+		// =====================================================================
+
+		public bool IsOjolUnlocked => CurrentData != null && CurrentData.isOjolUnlocked;
+		public bool HasOjolCounter => CurrentData != null && CurrentData.hasOjolCounter;
+
+		public int GetOjolMenuPrice(string recipeId, int defaultDineInPrice)
+		{
+			int suggested = Mathf.Max(5000, Mathf.RoundToInt((defaultDineInPrice * 1.25f) / 1000f) * 1000);
+			if (string.IsNullOrEmpty(recipeId) || CurrentData == null || CurrentData.ojolMenuSettings == null)
+			{
+				return suggested;
+			}
+
+			for (int i = 0; i < CurrentData.ojolMenuSettings.Count; i++)
+			{
+				OjolMenuSettingData s = CurrentData.ojolMenuSettings[i];
+				if (s != null && string.Equals(s.recipeId, recipeId, StringComparison.OrdinalIgnoreCase))
+				{
+					return s.price > 0 ? s.price : suggested;
+				}
+			}
+			return suggested;
+		}
+
+		public void SetOjolMenuPrice(string recipeId, int newPrice)
+		{
+			if (string.IsNullOrEmpty(recipeId) || CurrentData == null) return;
+			CurrentData.ojolMenuSettings ??= new List<OjolMenuSettingData>();
+			int clamped = Mathf.Clamp(newPrice, 5000, 150000);
+
+			for (int i = 0; i < CurrentData.ojolMenuSettings.Count; i++)
+			{
+				OjolMenuSettingData s = CurrentData.ojolMenuSettings[i];
+				if (s != null && string.Equals(s.recipeId, recipeId, StringComparison.OrdinalIgnoreCase))
+				{
+					s.price = clamped;
+					OnSessionDataChanged?.Invoke();
+					return;
+				}
+			}
+
+			CurrentData.ojolMenuSettings.Add(new OjolMenuSettingData(recipeId, true, clamped));
+			OnSessionDataChanged?.Invoke();
+		}
+
+		public bool IsOjolMenuEnabled(string recipeId)
+		{
+			if (string.IsNullOrEmpty(recipeId) || CurrentData == null || CurrentData.ojolMenuSettings == null)
+			{
+				return true;
+			}
+
+			for (int i = 0; i < CurrentData.ojolMenuSettings.Count; i++)
+			{
+				OjolMenuSettingData s = CurrentData.ojolMenuSettings[i];
+				if (s != null && string.Equals(s.recipeId, recipeId, StringComparison.OrdinalIgnoreCase))
+				{
+					return s.enabled;
+				}
+			}
+			return true;
+		}
+
+		public void SetOjolMenuEnabled(string recipeId, bool enabled, int defaultDineInPrice)
+		{
+			if (string.IsNullOrEmpty(recipeId) || CurrentData == null) return;
+			CurrentData.ojolMenuSettings ??= new List<OjolMenuSettingData>();
+
+			for (int i = 0; i < CurrentData.ojolMenuSettings.Count; i++)
+			{
+				OjolMenuSettingData s = CurrentData.ojolMenuSettings[i];
+				if (s != null && string.Equals(s.recipeId, recipeId, StringComparison.OrdinalIgnoreCase))
+				{
+					s.enabled = enabled;
+					if (s.price <= 0)
+					{
+						s.price = Mathf.Max(5000, Mathf.RoundToInt((defaultDineInPrice * 1.25f) / 1000f) * 1000);
+					}
+					OnSessionDataChanged?.Invoke();
+					return;
+				}
+			}
+
+			int suggested = Mathf.Max(5000, Mathf.RoundToInt((defaultDineInPrice * 1.25f) / 1000f) * 1000);
+			CurrentData.ojolMenuSettings.Add(new OjolMenuSettingData(recipeId, enabled, suggested));
+			OnSessionDataChanged?.Invoke();
+		}
+
+		public bool TryPurchaseOjolCounter(int cost = GameSaveData.DefaultOjolCounterCost)
+		{
+			if (CurrentData == null || CurrentData.hasOjolCounter) return false;
+			if (!TrySpendMoney(Mathf.Max(0, cost))) return false;
+
+			CurrentData.hasOjolCounter = true;
+			CurrentData.isOjolUnlocked = true;
+			SaveLoadManager.Save(CurrentData);
+			OnSessionDataChanged?.Invoke();
+
+			OjolPickupCounterStation counter = FindAnyObjectByType<OjolPickupCounterStation>(FindObjectsInactive.Include);
+			counter?.SyncVisibilityFromSession();
+			return true;
+		}
+
+		public void SetOjolUnlocked(bool unlocked, bool markIntroPlayed = false)
+		{
+			if (CurrentData == null) return;
+			CurrentData.isOjolUnlocked = unlocked;
+			if (markIntroPlayed) CurrentData.ojolIntroPlayed = true;
+			SaveLoadManager.Save(CurrentData);
+			OnSessionDataChanged?.Invoke();
+		}
+
+		public void DebugUnlockOjol(bool includeCounter = true)
+		{
+			if (CurrentData == null) return;
+			CurrentData.isOjolUnlocked = true;
+			CurrentData.ojolIntroPlayed = true;
+			if (includeCounter) CurrentData.hasOjolCounter = true;
+			SaveLoadManager.Save(CurrentData);
+
+			OjolPickupCounterStation counter = FindAnyObjectByType<OjolPickupCounterStation>(FindObjectsInactive.Include);
+			counter?.SyncVisibilityFromSession();
+			OnSessionDataChanged?.Invoke();
+		}
+
 		public bool TrySpendMoney(int amount)
 		{
 			if (amount < 0) return false;
@@ -788,6 +1029,104 @@ namespace IsometricMobile.Kitchen
 			}
 
 			return 0;
+		}
+
+		public void RecordDishSold(int revenue, int estimatedHpp)
+		{
+			if (!CurrentData.dailyStatsInitialized)
+			{
+				CurrentData.dailyRatingStart = CurrentData.rating;
+				CurrentData.dailyStatsInitialized = true;
+			}
+
+			CurrentData.dailyPortionsSold = Mathf.Max(0, CurrentData.dailyPortionsSold + 1);
+			CurrentData.dailyRevenue += Mathf.Max(0, revenue);
+			CurrentData.dailyEstimatedHpp += Mathf.Max(0, estimatedHpp);
+		}
+
+		public void RecordCustomerSatisfied()
+		{
+			if (!CurrentData.dailyStatsInitialized)
+			{
+				CurrentData.dailyRatingStart = CurrentData.rating;
+				CurrentData.dailyStatsInitialized = true;
+			}
+
+			CurrentData.dailyCustomersSatisfied = Mathf.Max(0, CurrentData.dailyCustomersSatisfied + 1);
+		}
+
+		public void RecordCustomerLost()
+		{
+			if (!CurrentData.dailyStatsInitialized)
+			{
+				CurrentData.dailyRatingStart = CurrentData.rating;
+				CurrentData.dailyStatsInitialized = true;
+			}
+
+			CurrentData.dailyCustomersLost = Mathf.Max(0, CurrentData.dailyCustomersLost + 1);
+		}
+
+		public void ResetDailyReportCounters()
+		{
+			CurrentData.dailyPortionsSold = 0;
+			CurrentData.dailyRevenue = 0;
+			CurrentData.dailyEstimatedHpp = 0;
+			CurrentData.dailyCustomersSatisfied = 0;
+			CurrentData.dailyCustomersLost = 0;
+			CurrentData.dailyRatingStart = CurrentData.rating;
+			CurrentData.dailyStatsInitialized = true;
+		}
+
+		public int EstimateRecipeHpp(RecipeDefinition recipe, int dishGrade = 1)
+		{
+			if (recipe == null)
+			{
+				return 0;
+			}
+
+			float fallbackRatio = dishGrade >= 3 ? 0.62f : (dishGrade == 2 ? 0.52f : 0.45f);
+			return Mathf.Max(0, Mathf.RoundToInt(recipe.SellPrice * fallbackRatio));
+		}
+
+		public DailyReportSnapshot BuildCurrentDayReport()
+		{
+			float ratingStart = CurrentData.dailyStatsInitialized ? CurrentData.dailyRatingStart : CurrentData.rating;
+			float ratingEnd = CurrentData.rating;
+			return new DailyReportSnapshot
+			{
+				DayNumber = Mathf.Max(1, CurrentData.dayNumber),
+				PortionsSold = Mathf.Max(0, CurrentData.dailyPortionsSold),
+				Revenue = Mathf.Max(0, CurrentData.dailyRevenue),
+				EstimatedHpp = Mathf.Max(0, CurrentData.dailyEstimatedHpp),
+				NetProfit = CurrentData.dailyRevenue - CurrentData.dailyEstimatedHpp,
+				CustomersSatisfied = Mathf.Max(0, CurrentData.dailyCustomersSatisfied),
+				CustomersLost = Mathf.Max(0, CurrentData.dailyCustomersLost),
+				RatingStart = ratingStart,
+				RatingEnd = ratingEnd,
+				RatingDelta = ratingEnd - ratingStart
+			};
+		}
+
+		/// <summary>
+		/// Sleep transition used by KosanBedStation: captures current stats, builds the daily report,
+		/// resets daily counters for the new day, advances day + sets clock to wakeHour:00, restores 100% energy, and auto-saves.
+		/// </summary>
+		public DailyReportSnapshot SleepToNextMorning(int wakeHour = 6)
+		{
+			CaptureFromActiveScene();
+			DailyReportSnapshot report = BuildCurrentDayReport();
+
+			CurrentData.dayNumber = Mathf.Max(1, CurrentData.dayNumber + 1);
+			CurrentData.currentTimeMinutes = Mathf.Clamp(wakeHour, 0, 23) * 60f;
+			CurrentData.isStoreOpen = false;
+			CurrentData.playerEnergy = 100f;
+			ResetDailyReportCounters();
+
+			SaveLoadManager.Save(CurrentData);
+			OnEnergyChanged?.Invoke(PlayerEnergy01);
+			OnSessionDataChanged?.Invoke();
+			Debug.Log($"[GameSessionManager] Tidur selesai -> Hari {CurrentData.dayNumber} jam {wakeHour:00}:00 • Energi 100% • Tersimpan.");
+			return report;
 		}
 
 		public void RecordKopdesPurchase(string ingredientId, int amount)

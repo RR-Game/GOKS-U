@@ -1,0 +1,109 @@
+/* Cozy Pastel-Wood Dialogue Overlay (UI Toolkit, Unity 6000.3+) */
+
+.dlg-backdrop {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(44, 27, 16, 0.28);
+    justify-content: flex-end;
+    align-items: center;
+    padding: 0 28px 26px 28px;
+    display: none;
+}
+
+.dlg-backdrop--visible {
+    display: flex;
+}
+
+.dlg-container {
+    position: relative;
+    width: 100%;
+    max-width: 980px;
+    padding-top: 22px;
+    flex-direction: column;
+    align-items: flex-start;
+    translate: 0 24px;
+    opacity: 0;
+    transition-property: translate, opacity;
+    transition-duration: 0.16s;
+    transition-timing-function: ease-out;
+}
+
+.dlg-container--open {
+    translate: 0 0;
+    opacity: 1;
+}
+
+.dlg-speaker-pill {
+    position: absolute;
+    left: 20px;
+    top: 0;
+    background-color: #c94a38;
+    border-width: 3px;
+    border-bottom-width: 5px;
+    border-color: #52311b;
+    border-radius: 12px;
+    padding: 5px 18px;
+}
+
+.dlg-speaker-pill--matcha {
+    background-color: #4f8a5b;
+}
+
+.dlg-speaker-text {
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: #fff8eb;
+    margin: 0;
+    padding: 0;
+}
+
+.dlg-box {
+    width: 100%;
+    min-height: 128px;
+    background-color: #fdf6e7;
+    border-width: 4px;
+    border-bottom-width: 8px;
+    border-color: #52311b;
+    border-radius: 20px;
+    padding: 24px 26px 14px 26px;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.dlg-body-text {
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: #462a16;
+    white-space: normal;
+    margin: 0;
+    padding: 0;
+    min-height: 58px;
+}
+
+.dlg-footer {
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    margin-top: 8px;
+}
+
+.dlg-continue-hint {
+    font-size: 14px;
+    -unity-font-style: bold;
+    color: #c94a38;
+    background-color: #ffe7a3;
+    border-width: 2px;
+    border-color: #52311b;
+    border-radius: 10px;
+    padding: 3px 12px;
+    opacity: 0;
+    transition-property: opacity, scale;
+    transition-duration: 0.14s;
+}
+
+.dlg-continue-hint--ready {
+    opacity: 1;
+}

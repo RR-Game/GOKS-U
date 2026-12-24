@@ -215,6 +215,10 @@ namespace IsometricMobile.Kitchen
 			}
 
 			_isEditing = active;
+			if (active)
+			{
+				PrologObjectiveManager.Instance?.NotifyEditModeUsed();
+			}
 			if (_editBarRoot != null) _editBarRoot.SetActive(active);
 			if (_enterEditButton != null) _enterEditButton.gameObject.SetActive(!active);
 			if (gameplayControlsRoot != null) gameplayControlsRoot.SetActive(!active);

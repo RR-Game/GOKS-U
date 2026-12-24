@@ -1,0 +1,38 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="DailyReportModal.uss" />
+    <ui:VisualElement name="ReportBackdrop" class="report-backdrop">
+        <ui:VisualElement name="ReportCard" class="report-card">
+            <ui:VisualElement class="report-header">
+                <ui:VisualElement class="report-header-left">
+                    <ui:Label text="LAPORAN WARUNG" class="report-title" />
+                    <ui:Label name="ReportSubtitle" text="Hari 1 • Selesai" class="report-subtitle" />
+                </ui:VisualElement>
+                <ui:Label name="ReportWakeBadge" text="BESOK 06:00" class="report-badge" />
+            </ui:VisualElement>
+            <ui:VisualElement class="report-body">
+                <ui:VisualElement class="report-row">
+                    <ui:Label text="Total Porsi Terjual" class="report-label" />
+                    <ui:Label name="ValuePortions" text="0 porsi" class="report-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="report-row">
+                    <ui:Label text="Omzet Kotor" class="report-label" />
+                    <ui:Label name="ValueRevenue" text="Rp 0" class="report-value report-value--money" />
+                </ui:VisualElement>
+                <ui:VisualElement class="report-row report-row--highlight">
+                    <ui:Label text="Estimasi Profit Bersih" class="report-label" />
+                    <ui:Label name="ValueProfit" text="+Rp 0" class="report-value report-value--money" />
+                </ui:VisualElement>
+                <ui:VisualElement class="report-row">
+                    <ui:Label text="Pelanggan (Puas / Kabur)" class="report-label" />
+                    <ui:Label name="ValueCustomers" text="0 Puas • 0 Kabur" class="report-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="report-row">
+                    <ui:Label text="Perubahan Rating" class="report-label" />
+                    <ui:Label name="ValueRating" text="★ 0.5 / 10 (stabil)" class="report-value report-value--rating" />
+                </ui:VisualElement>
+                <ui:Label text="Energi pulih 100% • Selamat pagi!" class="report-energy-banner" />
+                <ui:Button name="StartNewDayBtn" text="Mulai Hari Baru" class="report-btn" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

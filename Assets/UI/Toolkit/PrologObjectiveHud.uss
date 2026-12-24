@@ -1,0 +1,121 @@
+/* Cozy Collapsible Objective Pill (UI Toolkit, Unity 6000.3+) */
+
+.obj-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-top: 98px;
+    padding-right: 18px;
+}
+
+.obj-card {
+    max-width: 310px;
+    min-width: 170px;
+    background-color: #fdf6e7;
+    border-width: 2.5px;
+    border-bottom-width: 5px;
+    border-color: #52311b;
+    border-radius: 14px;
+    padding: 0;
+    overflow: hidden;
+    display: none;
+}
+
+.obj-card--visible {
+    display: flex;
+}
+
+.obj-header-btn,
+.obj-header-btn:focus {
+    background-image: none;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 10px;
+    margin: 0;
+}
+
+.obj-header-btn:hover {
+    background-color: rgba(255, 244, 214, 0.7);
+}
+
+.obj-badge {
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #fff8eb;
+    background-color: #c94a38;
+    border-width: 1.5px;
+    border-color: #52311b;
+    border-radius: 8px;
+    padding: 2px 7px;
+    margin-right: 7px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.obj-title {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: #462a16;
+    flex-grow: 1;
+    flex-shrink: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-right: 6px;
+}
+
+.obj-chevron {
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #754f34;
+    flex-shrink: 0;
+}
+
+.obj-desc {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: #6b4226;
+    background-color: #fffaf0;
+    border-top-width: 1.5px;
+    border-top-color: #d4be98;
+    padding: 6px 11px 8px 11px;
+    white-space: normal;
+}
+
+.obj-card--collapsed .obj-desc {
+    display: none;
+}
+
+.prolog-toast {
+    position: absolute;
+    top: 88px;
+    left: 50%;
+    translate: -50% 0;
+    background-color: #4f8a5b;
+    border-width: 3px;
+    border-bottom-width: 5px;
+    border-color: #52311b;
+    border-radius: 14px;
+    padding: 8px 18px;
+    opacity: 0;
+    transition-property: opacity, translate;
+    transition-duration: 0.2s;
+}
+
+.prolog-toast--visible {
+    opacity: 1;
+}
+
+.prolog-toast-text {
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: #fffaf0;
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+}

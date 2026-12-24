@@ -96,6 +96,93 @@ namespace IsometricMobile.Kitchen
 			_activeRoutine = StartCoroutine(TransitionRoutine(targetSceneName, label, beforeSceneLoad, afterFadeIn));
 		}
 
+		/// <summary>Menjalankan fade gelap hangat tanpa pindah scene (mis. tidur di kasur kosan).</summary>
+		public void PlayFadeSequence(
+			string displayLabel,
+			Action duringBlack,
+			Action afterFadeIn = null,
+			float holdBlackSeconds = 0.35f)
+		{
+			EnsureBuilt();
+			if (_activeRoutine != null)
+			{
+				return;
+			}
+
+			string label = string.IsNullOrWhiteSpace(displayLabel) ? "Istirahat..." : displayLabel;
+			_activeRoutine = StartCoroutine(FadeOnlyRoutine(label, duringBlack, afterFadeIn, holdBlackSeconds));
+		}
+
+		private IEnumerator FadeOnlyRoutine(
+			string label,
+			Action duringBlack,
+			Action afterFadeIn,
+			float holdBlackSeconds)
+		{
+			if (_labelText != null)
+			{
+				_labelText.text = label;
+			}
+
+			gameObject.SetActive(true);
+			_canvasGroup.blocksRaycasts = true;
+			_canvasGroup.interactable = true;
+
+			float timer = 0f;
+			const float outDur = 0.30f;
+			while (timer < outDur)
+			{
+				timer += Time.unscaledDeltaTime;
+				float t = Mathf.Clamp01(timer / outDur);
+				float eased = CubicEaseInOut(t);
+				_canvasGroup.alpha = eased;
+				if (_pillTransform != null)
+				{
+					float scale = t < 0.72f
+						? Mathf.Lerp(0.90f, 1.04f, CubicEaseInOut(t / 0.72f))
+						: Mathf.Lerp(1.04f, 1.00f, (t - 0.72f) / 0.28f);
+					_pillTransform.localScale = Vector3.one * scale;
+				}
+				yield return null;
+			}
+
+			_canvasGroup.alpha = 1f;
+			if (_pillTransform != null) _pillTransform.localScale = Vector3.one;
+
+			duringBlack?.Invoke();
+
+			float hold = Mathf.Max(0.1f, holdBlackSeconds);
+			float holdTimer = 0f;
+			while (holdTimer < hold)
+			{
+				holdTimer += Time.unscaledDeltaTime;
+				yield return null;
+			}
+
+			timer = 0f;
+			const float inDur = 0.35f;
+			while (timer < inDur)
+			{
+				timer += Time.unscaledDeltaTime;
+				float t = Mathf.Clamp01(timer / inDur);
+				float eased = CubicEaseInOut(t);
+				_canvasGroup.alpha = 1f - eased;
+				if (_pillTransform != null)
+				{
+					_pillTransform.localScale = Vector3.one * Mathf.Lerp(1.0f, 0.94f, eased);
+				}
+				yield return null;
+			}
+
+			_canvasGroup.alpha = 0f;
+			_canvasGroup.blocksRaycasts = false;
+			_canvasGroup.interactable = false;
+			if (_pillTransform != null) _pillTransform.localScale = Vector3.one;
+
+			_activeRoutine = null;
+			afterFadeIn?.Invoke();
+		}
+
 		private IEnumerator TransitionRoutine(
 			string targetSceneName,
 			string label,

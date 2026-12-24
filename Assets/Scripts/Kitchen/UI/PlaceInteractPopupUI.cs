@@ -30,6 +30,8 @@ namespace IsometricMobile.Kitchen
 		[SerializeField] private GameObject dualButtonRow;
 		[SerializeField] private Button cancelButton;
 		[SerializeField] private Button enterButton;
+		[SerializeField] private Text cancelLabel;
+		[SerializeField] private Text enterLabel;
 
 		private static readonly Color WoodDark = new Color32(82, 49, 27, 255);
 		private static readonly Color WoodText = new Color32(70, 42, 22, 255);
@@ -193,6 +195,30 @@ namespace IsometricMobile.Kitchen
 
 			if (singleOkButton != null) singleOkButton.gameObject.SetActive(false);
 			if (dualButtonRow != null) dualButtonRow.SetActive(true);
+			if (cancelLabel != null) cancelLabel.text = "Batal";
+			if (enterLabel != null) enterLabel.text = "Masuk";
+
+			OpenWithPopIn();
+		}
+
+		public void ShowConfirm(string title, string message, string badgeText, string confirmLabel, string cancelText, Action onConfirm)
+		{
+			EnsureBuilt();
+			_onConfirmEnter = onConfirm;
+
+			if (titleText != null) titleText.text = string.IsNullOrWhiteSpace(title) ? "Konfirmasi" : title;
+			if (statusBadgeImage != null) statusBadgeImage.color = MatchaGreen;
+			if (statusBadgeText != null)
+			{
+				statusBadgeText.text = string.IsNullOrWhiteSpace(badgeText) ? "ISTIRAHAT" : badgeText;
+				statusBadgeText.color = CreamWarm;
+			}
+			if (bodyText != null) bodyText.text = message ?? string.Empty;
+
+			if (singleOkButton != null) singleOkButton.gameObject.SetActive(false);
+			if (dualButtonRow != null) dualButtonRow.SetActive(true);
+			if (cancelLabel != null) cancelLabel.text = string.IsNullOrWhiteSpace(cancelText) ? "Batal" : cancelText;
+			if (enterLabel != null) enterLabel.text = string.IsNullOrWhiteSpace(confirmLabel) ? "Ya" : confirmLabel;
 
 			OpenWithPopIn();
 		}
@@ -217,6 +243,7 @@ namespace IsometricMobile.Kitchen
 
 		private void OpenWithPopIn()
 		{
+			EnsureSortingAboveFloatingLabels();
 			transform.SetAsLastSibling();
 			if (backdropRoot != null)
 			{
@@ -227,6 +254,33 @@ namespace IsometricMobile.Kitchen
 			{
 				cardTransform.localScale = Vector3.one * 0.86f;
 				_popTimer = 0f;
+			}
+		}
+
+		private void EnsureSortingAboveFloatingLabels()
+		{
+			Canvas rootCanvas = GetComponent<Canvas>();
+			if (rootCanvas != null)
+			{
+				rootCanvas.overrideSorting = true;
+				rootCanvas.sortingOrder = Mathf.Max(rootCanvas.sortingOrder, 220);
+				if (GetComponent<GraphicRaycaster>() == null)
+				{
+					gameObject.AddComponent<GraphicRaycaster>();
+				}
+				return;
+			}
+
+			Canvas parentCanvas = GetComponentInParent<Canvas>();
+			if (parentCanvas != null && parentCanvas.sortingOrder < 220)
+			{
+				Canvas nested = gameObject.AddComponent<Canvas>();
+				nested.overrideSorting = true;
+				nested.sortingOrder = 220;
+				if (GetComponent<GraphicRaycaster>() == null)
+				{
+					gameObject.AddComponent<GraphicRaycaster>();
+				}
 			}
 		}
 
@@ -329,8 +383,8 @@ namespace IsometricMobile.Kitchen
 			hlg.childForceExpandWidth = true;
 			hlg.childForceExpandHeight = true;
 
-			cancelButton = CreateCozyButton(rowGo.transform, "CancelButton", "Batal", TanSecondary, WoodText, out _);
-			enterButton = CreateCozyButton(rowGo.transform, "EnterButton", "Masuk", MatchaGreen, CreamWarm, out _);
+			cancelButton = CreateCozyButton(rowGo.transform, "CancelButton", "Batal", TanSecondary, WoodText, out cancelLabel);
+			enterButton = CreateCozyButton(rowGo.transform, "EnterButton", "Masuk", MatchaGreen, CreamWarm, out enterLabel);
 
 			BindButtons();
 		}

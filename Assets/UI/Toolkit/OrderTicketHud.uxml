@@ -1,0 +1,35 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="OrderTicketHud.uss" />
+    <ui:VisualElement name="OrderHudRoot" class="order-hud-root" picking-mode="Ignore">
+        <!-- Top-Center Wooden Rail & Hanging Paper Order Tickets -->
+        <ui:VisualElement name="TicketRailWrap" class="ticket-rail-wrap" picking-mode="Ignore">
+            <ui:VisualElement class="wood-rail-bar" picking-mode="Ignore" />
+            <ui:VisualElement name="TicketListContainer" class="ticket-list" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- Right-Side Slide-In Incoming Ojol Receipt Card (Below HP button, clears AKSI) -->
+        <ui:VisualElement name="OjolNotifCard" class="ojol-notif-card" picking-mode="Position">
+            <ui:VisualElement class="ojol-notif-strip" picking-mode="Ignore" />
+            <ui:VisualElement class="ojol-notif-head" picking-mode="Ignore">
+                <ui:Label text="ORDER OJOL MASUK" class="ojol-notif-kicker" picking-mode="Ignore" />
+                <ui:Label name="NotifOrderCode" text="#OJ-1" class="ojol-notif-stamp" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="ojol-notif-body" picking-mode="Ignore">
+                <ui:VisualElement class="ojol-notif-icon-box" picking-mode="Ignore">
+                    <ui:VisualElement name="NotifDishIcon" class="ojol-notif-icon" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="ojol-notif-textcol" picking-mode="Ignore">
+                    <ui:Label name="NotifDishName" text="Nasi Goreng" class="ojol-notif-dish" picking-mode="Ignore" />
+                    <ui:Label name="NotifNetPay" text="Terima Bersih: Rp 0" class="ojol-notif-net" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="ojol-notif-timer-track" picking-mode="Ignore">
+                <ui:VisualElement name="NotifTimerFill" class="ojol-notif-timer-fill" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="ojol-notif-actions">
+                <ui:Button name="NotifAcceptBtn" text="TERIMA" class="notif-btn notif-btn--accept" />
+                <ui:Button name="NotifRejectBtn" text="TOLAK" class="notif-btn notif-btn--reject" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

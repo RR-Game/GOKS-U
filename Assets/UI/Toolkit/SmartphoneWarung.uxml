@@ -9,13 +9,25 @@
                     <ui:Label name="HeaderTitle" text="HP WARUNG" class="phone-title" />
                     <ui:Label name="MoneyText" text="Kas: Rp 0" class="phone-kas" />
                 </ui:VisualElement>
-                <ui:Button name="CloseBtn" text="✕" class="tactile-btn close-btn" />
+                <ui:VisualElement class="phone-header-actions">
+                    <ui:Button name="SettingsBtn" class="tactile-btn settings-btn">
+                        <ui:VisualElement name="IconSettings" class="settings-icon-sprite" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="CloseBtn" text="✕" class="tactile-btn close-btn" />
+                </ui:VisualElement>
             </ui:VisualElement>
 
             <!-- Screen Body -->
             <ui:VisualElement class="phone-screen">
                 <!-- Home App Grid -->
                 <ui:ScrollView name="HomePage" class="home-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
+                    <ui:VisualElement name="HomeEventBanner" class="event-banner-card">
+                        <ui:VisualElement class="event-banner-top">
+                            <ui:Label name="HomeEventTitle" text="Hari Biasa" class="event-banner-title" />
+                            <ui:Label name="HomeEventBadge" text="NORMAL" class="event-banner-badge" />
+                        </ui:VisualElement>
+                        <ui:Label name="HomeEventTip" text="Cek stok Chiller &amp; Pantry sebelum buka kios." class="event-banner-tip" />
+                    </ui:VisualElement>
                     <ui:VisualElement class="app-grid">
                         <ui:Button name="AppAturDapurBtn" class="app-card">
                             <ui:VisualElement class="app-icon-box app-icon-box--dapur" picking-mode="Ignore">
@@ -65,6 +77,14 @@
                             </ui:VisualElement>
                             <ui:Label text="Bank" class="app-label" picking-mode="Ignore" />
                         </ui:Button>
+
+                        <ui:Button name="AppOjolBtn" class="app-card">
+                            <ui:VisualElement class="app-icon-box app-icon-box--ojol" picking-mode="Ignore">
+                                <ui:Label text="OJ" class="ojol-app-glyph" picking-mode="Ignore" />
+                                <ui:Label name="AppOjolBadge" text="1" class="ojol-app-badge" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:Label text="Ojol" class="app-label" picking-mode="Ignore" />
+                        </ui:Button>
                     </ui:VisualElement>
                 </ui:ScrollView>
 
@@ -100,6 +120,10 @@
                                 <ui:VisualElement class="upgrade-card">
                                     <ui:Label name="PantryInfoText" text="PANTRY LV 1" class="upgrade-info" />
                                     <ui:Button name="PantryUpgradeBtn" text="UPGRADE" class="tactile-btn-sm btn-pantry upgrade-btn" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="upgrade-card upgrade-card--ojol">
+                                    <ui:Label name="OjolCounterInfoText" text="COUNTER PICKUP OJOL" class="upgrade-info" />
+                                    <ui:Button name="OjolCounterUpgradeBtn" text="BELI" class="tactile-btn-sm btn-matcha upgrade-btn" />
                                 </ui:VisualElement>
                             </ui:ScrollView>
                         </ui:VisualElement>
@@ -201,6 +225,13 @@
                         <!-- Statistik Page -->
                         <ui:VisualElement name="StatPage" class="sub-page">
                             <ui:ScrollView class="cozy-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
+                                <ui:VisualElement name="StatEventBanner" class="event-banner-card event-banner-card--stat">
+                                    <ui:VisualElement class="event-banner-top">
+                                        <ui:Label name="StatEventTitle" text="Hari Biasa" class="event-banner-title" />
+                                        <ui:Label name="StatEventBadge" text="NORMAL" class="event-banner-badge" />
+                                    </ui:VisualElement>
+                                    <ui:Label name="StatEventTip" text="Cek stok Chiller &amp; Pantry sebelum buka kios." class="event-banner-tip" />
+                                </ui:VisualElement>
                                 <ui:VisualElement class="stat-row-card">
                                     <ui:Label text="Hari Operasional" class="stat-row-label" />
                                     <ui:Label name="StatDayValue" text="Hari ke-1" class="stat-row-value" />
@@ -224,12 +255,69 @@
                             </ui:ScrollView>
                         </ui:VisualElement>
 
+                        <!-- Ojol Online Delivery Page -->
+                        <ui:VisualElement name="OjolPage" class="sub-page">
+                            <ui:Label name="OjolHeaderInfo" text="Orderan Ojol Online • 0 / 2" class="price-header-pill" />
+                            <ui:ScrollView name="OjolScrollView" class="cozy-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" />
+                            <ui:Label name="OjolEmptyText" text="Belum ada orderan ojol masuk. Buka warung dulu!" class="empty-state-label" />
+                        </ui:VisualElement>
+
                         <!-- Bank Page -->
                         <ui:VisualElement name="BankPage" class="sub-page">
-                            <ui:VisualElement class="bank-card">
-                                <ui:Label text="BANK &amp; PINJAMAN" style="font-size: 16px; -unity-font-style: bold; color: #462a16; margin-bottom: 6px;" />
-                                <ui:Label text="KUR, Koperasi, dan Pinjol akan tersedia di tahap berikutnya." style="font-size: 13px; color: #754f34; -unity-text-align: middle-center; white-space: normal;" />
+                            <ui:ScrollView class="cozy-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
+                                <ui:VisualElement class="bank-section-card">
+                                    <ui:VisualElement class="bank-top-row">
+                                        <ui:Label text="Hutang Modal Pak Budi" class="bank-section-title" />
+                                        <ui:Label name="BankDebtBadge" text="CICILAN" class="bank-badge bank-badge--debt" />
+                                    </ui:VisualElement>
+                                    <ui:Label name="BankDebtRemainingText" text="Rp 2.000.000" class="bank-big-amount" />
+                                    <ui:Label name="BankDebtProgressText" text="Terbayar: Rp 0 / Rp 2.000.000 (0%)" class="bank-sub-text" />
+                                    <ui:VisualElement class="bar-track bank-track">
+                                        <ui:VisualElement name="BankDebtProgressFill" class="bar-fill bank-fill" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="bank-btn-row">
+                                        <ui:Button name="BankPay50Btn" text="Bayar&#10;Rp 50.000" class="tactile-btn-sm btn-matcha bank-pay-btn" />
+                                        <ui:Button name="BankPay100Btn" text="Bayar&#10;Rp 100.000" class="tactile-btn-sm btn-matcha bank-pay-btn" />
+                                        <ui:Button name="BankPayAllBtn" text="Lunasi&#10;Semua" class="tactile-btn-sm btn-gold bank-pay-btn bank-pay-btn--last" />
+                                    </ui:VisualElement>
+                                    <ui:Label name="BankFeedbackText" text="" class="bank-feedback-text" />
+                                </ui:VisualElement>
+
+                                <ui:VisualElement class="bank-section-card bank-section-card--rent">
+                                    <ui:VisualElement class="bank-top-row">
+                                        <ui:Label text="Sewa Kios &amp; Kos" class="bank-section-title" />
+                                        <ui:Label name="BankRentBadge" text="AMAN" class="bank-badge bank-badge--safe" />
+                                    </ui:VisualElement>
+                                    <ui:Label name="BankRentDueText" text="Jatuh tempo: Hari ke-7 (6 hari lagi)" class="bank-sub-text" />
+                                    <ui:Label name="BankRentAmountText" text="Tagihan Mingguan: Rp 150.000" class="bank-rent-amount" />
+                                    <ui:Button name="BankPayRentBtn" text="Bayar Sewa Minggu Ini" class="tactile-btn-sm btn-sky bank-rent-btn" />
+                                    <ui:Label text="Pengingat otomatis muncul setiap siklus 7 hari." class="bank-hint-text" />
+                                </ui:VisualElement>
+                            </ui:ScrollView>
+                        </ui:VisualElement>
+
+                        <!-- Audio Settings Page -->
+                        <ui:VisualElement name="SettingsPage" class="sub-page">
+                            <ui:VisualElement class="settings-card">
+                                <ui:VisualElement class="settings-top-row">
+                                    <ui:Label text="Suara Efek (SFX)" class="settings-title" />
+                                    <ui:Label name="SfxVolumeValue" text="100%" class="settings-value-pill" />
+                                </ui:VisualElement>
+                                <ui:Label text="Suara kompor, kasir, klik tombol, dan lonceng pelanggan." class="settings-sub" />
+                                <ui:Slider name="SfxVolumeSlider" low-value="0" high-value="1" value="1" class="settings-slider" />
                             </ui:VisualElement>
+
+                            <ui:VisualElement class="settings-card">
+                                <ui:VisualElement class="settings-top-row">
+                                    <ui:Label text="Musik Latar (BGM)" class="settings-title" />
+                                    <ui:Label name="BgmVolumeValue" text="100%" class="settings-value-pill settings-value-pill--bgm" />
+                                </ui:VisualElement>
+                                <ui:Label text="Musik akustik santai yang berubah otomatis siang &amp; malam." class="settings-sub" />
+                                <ui:Slider name="BgmVolumeSlider" low-value="0" high-value="1" value="1" class="settings-slider settings-slider--bgm" />
+                            </ui:VisualElement>
+
+                            <ui:Button name="AudioResetBtn" text="Reset Volume Default (100%)" class="tactile-btn-sm btn-gold settings-reset-btn" />
+                            <ui:Label text="Pengaturan audio otomatis tersimpan di perangkat." class="settings-hint" />
                         </ui:VisualElement>
 
                         <!-- Notice Page -->

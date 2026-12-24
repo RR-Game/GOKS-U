@@ -71,6 +71,26 @@ namespace IsometricMobile.Kitchen
 		private int _dotCount = 1;
 		private bool _hasPlacedOrder;
 		private bool _isFrontOfQueue;
+		private bool _shownImpatientChatter;
+		private string _impatientChatterLine = string.Empty;
+		private float _happyBubbleTimer;
+
+		private static readonly string[] HappyChatterLines =
+		{
+			"Mantap, pas di lidah!",
+			"Wuih enak banget bang, makasih!",
+			"Juara! Besok mampir lagi ah.",
+			"Mantul! Cepet banget nyajinya.",
+			"Sedap! Worth it banget nih."
+		};
+
+		private static readonly string[] ImpatientChatterLines =
+		{
+			"Lama amat bang, keburu telat!",
+			"Mas, udah mau hangus nih perutku...",
+			"Waduh, antreannya panjang bener.",
+			"Buru-buru nih bang, tolong ya!"
+		};
 
 		public RecipeDefinition RequestedRecipe { get; private set; }
 		public int RequestedQuantity { get; private set; } = 1;
@@ -209,7 +229,17 @@ namespace IsometricMobile.Kitchen
 
 			if (overheadCanvas != null)
 			{
-				overheadCanvas.gameObject.SetActive(false);
+				_happyBubbleTimer = 2.2f;
+				if (requestText != null)
+				{
+					requestText.text = HappyChatterLines[UnityEngine.Random.Range(0, HappyChatterLines.Length)];
+				}
+				if (patienceFill != null)
+				{
+					patienceFill.fillAmount = 1f;
+					patienceFill.color = new Color32(79, 138, 91, 255);
+				}
+				overheadCanvas.gameObject.SetActive(true);
 			}
 
 			if (_reservedSeat != null)
@@ -276,6 +306,7 @@ namespace IsometricMobile.Kitchen
 			case CustomerState.WalkingToSeat:
 				ApplyStandingGroundOffset();
 				UpdateCarriedDishTransform();
+				UpdateHappyBubbleTimer(dt);
 				if (MoveTowardsTarget(dt))
 				{
 					_eatTimer = eatDuration;
@@ -290,6 +321,7 @@ namespace IsometricMobile.Kitchen
 
 			case CustomerState.Eating:
 				ApplySeatAlignment();
+				UpdateHappyBubbleTimer(dt);
 
 				_eatTimer -= dt;
 				if (_eatTimer <= 0f)
@@ -694,14 +726,12 @@ namespace IsometricMobile.Kitchen
 
 			if (requestText != null)
 			{
-				if (RequestedQuantity > 1 && DeliveredQuantity > 0)
-				{
-					requestText.text = $"{OrderDialogText} ({DeliveredQuantity}/{RequestedQuantity})";
-				}
-				else
-				{
-					requestText.text = OrderDialogText;
-				}
+				string baseOrder = (RequestedQuantity > 1 && DeliveredQuantity > 0)
+					? $"{OrderDialogText} ({DeliveredQuantity}/{RequestedQuantity})"
+					: OrderDialogText;
+				requestText.text = (_shownImpatientChatter && !string.IsNullOrEmpty(_impatientChatterLine))
+					? $"{baseOrder}\n<size=14><color=#c94a38><i>\"{_impatientChatterLine}\"</i></color></size>"
+					: baseOrder;
 			}
 
 			if (requestBadge != null)
@@ -713,6 +743,16 @@ namespace IsometricMobile.Kitchen
 			}
 
 			UpdatePatienceBar();
+		}
+
+		private void UpdateHappyBubbleTimer(float dt)
+		{
+			if (_happyBubbleTimer <= 0f) return;
+			_happyBubbleTimer -= dt;
+			if (_happyBubbleTimer <= 0f && overheadCanvas != null)
+			{
+				overheadCanvas.gameObject.SetActive(false);
+			}
 		}
 
 		private void UpdatePatienceBar()
@@ -727,6 +767,13 @@ namespace IsometricMobile.Kitchen
 			patienceFill.color = ratio > 0.4f
 				? new Color32(79, 138, 91, 255)
 				: new Color32(201, 74, 56, 255);
+
+			if (!_shownImpatientChatter && ratio <= 0.35f && _hasPlacedOrder && State == CustomerState.WaitingInQueue)
+			{
+				_shownImpatientChatter = true;
+				_impatientChatterLine = ImpatientChatterLines[UnityEngine.Random.Range(0, ImpatientChatterLines.Length)];
+				RefreshOverheadUI();
+			}
 		}
 	}
 }

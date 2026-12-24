@@ -1,0 +1,17 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="PrologObjectiveHud.uss" />
+    <ui:VisualElement name="ObjectiveRoot" class="obj-root" picking-mode="Ignore">
+        <ui:VisualElement name="ObjectiveCard" class="obj-card" picking-mode="Position">
+            <ui:Button name="ObjectiveToggleBtn" class="obj-header-btn">
+                <ui:Label name="ObjectiveBadge" text="MISI 1/5" class="obj-badge" picking-mode="Ignore" />
+                <ui:Label name="ObjectiveTitle" text="Masuk ke Kios" class="obj-title" picking-mode="Ignore" />
+                <ui:Label name="ObjectiveChevron" text="▲" class="obj-chevron" picking-mode="Ignore" />
+            </ui:Button>
+            <ui:Label name="ObjectiveDesc" text="Keluar ke Kota lalu masuk lewat pintu Kios." class="obj-desc" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="PrologToast" class="prolog-toast" picking-mode="Ignore">
+            <ui:Label name="PrologToastText" text="" class="prolog-toast-text" picking-mode="Ignore" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

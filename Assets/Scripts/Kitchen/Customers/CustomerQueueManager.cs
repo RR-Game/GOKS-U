@@ -48,12 +48,20 @@ namespace IsometricMobile.Kitchen
 		[SerializeField] private Color menuHighlightColor = new Color32(201, 74, 56, 255); // Terracotta hangat
 		[SerializeField] private string[] orderDialogTemplates =
 		{
-			"{menu} {qty}, Mas!",
-			"Pesan {menu} {qty}, Kang!",
-			"{menu} {qty} ya, A!",
-			"Mas, {menu} {qty} dong!",
-			"{menu} {qty} porsi, Bang!",
-			"Mau {menu} {qty} nih, Mas"
+			"Bang, {menu}nya {qty} ya, jangan pedes!",
+			"Mas, {menu} {qty} porsi, telurnya setengah mateng!",
+			"Pesen {menu} {qty} bungkus, sambalnya dipisah ya!",
+			"{menu} {qty} ya bang, lagi laper banget nih!",
+			"Mas, {menu} {qty} dong, porsi kenyang!",
+			"{menu} {qty}, Kang! Cepet ya."
+		};
+
+		[SerializeField] private string[] priceyChatterLines =
+		{
+			"Waduh, naik harga lagi nih...",
+			"Mahal amat bang, skip dulu deh!",
+			"Aduh, dompet nangis liat harganya.",
+			"Belum gajian bang, cari yang murah aja!"
 		};
 
 		[Header("Overhead UI Settings")]
@@ -66,6 +74,8 @@ namespace IsometricMobile.Kitchen
 		[SerializeField] private Sprite overheadTrackSprite;
 		[SerializeField] private Sprite overheadFillSprite;
 
+		public static CustomerQueueManager ActiveInstance { get; private set; }
+
 		private readonly List<CustomerAgent> _queue = new List<CustomerAgent>();
 		private static Sprite _cachedWhiteSprite;
 		private float _spawnTimer = 0.2f;
@@ -74,9 +84,13 @@ namespace IsometricMobile.Kitchen
 		private bool _spawningEnabled = true;
 		private int _serveComboCount;
 		private float _lastServeTime = -99f;
+		private float _lastPriceyToastTime = -99f;
 		private int _lastNpcSkinIndex = -1;
 		[SerializeField] private StoreRatingManager ratingManager;
 		[SerializeField] private MenuProgressionManager menuProgression;
+		[SerializeField] private CustomerFlowEventManager eventManager;
+
+		public int ServiceCombo { get; private set; }
 
 		public int Money { get; private set; }
 		public bool SpawningEnabled
@@ -87,6 +101,7 @@ namespace IsometricMobile.Kitchen
 		public int ServedCount { get; private set; }
 		public int LostCount { get; private set; }
 		public int QueueCount => _queue.Count;
+		public IReadOnlyList<CustomerAgent> ActiveQueue => _queue;
 		public RecipeDefinition[] MenuRecipes => menuRecipes;
 
 		public string FrontOrderName
@@ -107,7 +122,17 @@ namespace IsometricMobile.Kitchen
 
 		private void Awake()
 		{
+			ActiveInstance = this;
 			_spawnInterval = spawnInterval;
+			if (eventManager == null) eventManager = FindAnyObjectByType<CustomerFlowEventManager>();
+		}
+
+		private void OnDestroy()
+		{
+			if (ActiveInstance == this)
+			{
+				ActiveInstance = null;
+			}
 		}
 
 		private void Update()
@@ -215,18 +240,53 @@ namespace IsometricMobile.Kitchen
 					: dish.Recipe.SellPrice);
 
 			int dishGrade = CookingQualitySystem.RoundDishGrade(dish.EffectiveStar);
+			float preServePatience = front.PatienceRatio;
+			bool isFastService = preServePatience > 0.50f && dish.State != KitchenItemState.Burned;
+
+			// Update ServiceCombo streak (fast serve >50% patience increments; burned or slow serve resets)
+			if (dish.State == KitchenItemState.Burned)
+			{
+				ServiceCombo = 0;
+				_serveComboCount = 0;
+			}
+			else if (isFastService)
+			{
+				ServiceCombo++;
+				_serveComboCount = ServiceCombo;
+				_lastServeTime = Time.time;
+			}
+			else
+			{
+				ServiceCombo = 0;
+				_serveComboCount = 0;
+			}
+
+			float comboTipRate = ServiceCombo >= 2 ? Mathf.Min(0.30f, ServiceCombo * 0.05f) : 0f;
+			float eventTipBonus = eventManager != null ? eventManager.CurrentTipBonusMultiplier : 0f;
+
 			int tip = 0;
 			if (dish.State != KitchenItemState.Burned)
 			{
-				float tipChance = dishGrade >= 3 ? 0.20f : (dishGrade == 2 ? 0.10f : 0f);
-				if (tipChance > 0f && UnityEngine.Random.value <= tipChance)
+				float tipRate = comboTipRate + eventTipBonus;
+				float gradeTipChance = dishGrade >= 3 ? 0.20f : (dishGrade == 2 ? 0.10f : 0f);
+				if (gradeTipChance > 0f && UnityEngine.Random.value <= gradeTipChance)
 				{
-					float tipRate = dishGrade >= 3 ? 0.15f : 0.10f;
+					tipRate += dishGrade >= 3 ? 0.15f : 0.10f;
+				}
+				if (tipRate > 0f)
+				{
 					tip = Mathf.Max(1000, Mathf.RoundToInt((sellPrice * tipRate) / 500f) * 500);
 				}
 			}
 
 			Money += sellPrice + tip;
+			AudioManager.Instance?.PlayComboSfx(AudioManager.Instance.cashRegister, ServiceCombo);
+
+			if (GameSessionManager.Instance != null)
+			{
+				int estHpp = GameSessionManager.Instance.EstimateRecipeHpp(dish.Recipe, dishGrade);
+				GameSessionManager.Instance.RecordDishSold(sellPrice + tip, estHpp);
+			}
 
 			DishTasteTier tier = dish.QualityData.Tier;
 			string floatMsg;
@@ -251,7 +311,17 @@ namespace IsometricMobile.Kitchen
 				floatSize = 1.14f;
 			}
 			WorldFloatingText.Spawn(front.transform.position + Vector3.up * 1.9f, floatMsg, floatColor, 1.1f, floatSize);
-			if (tip > 0)
+			if (ServiceCombo >= 2)
+			{
+				int pct = Mathf.RoundToInt(comboTipRate * 100f);
+				WorldFloatingText.Spawn(
+					front.transform.position + Vector3.up * 2.85f,
+					$"COMBO x{ServiceCombo}! +Tip {pct}%",
+					new Color(1f, 0.84f, 0.14f),
+					1.35f,
+					1.24f);
+			}
+			else if (tip > 0)
 			{
 				WorldFloatingText.Spawn(front.transform.position + Vector3.up * 2.45f, $"+Rp{tip:N0} Tip!", new Color(1f, 0.86f, 0.16f), 1.25f, 1.18f);
 			}
@@ -267,6 +337,8 @@ namespace IsometricMobile.Kitchen
 			float patienceRatio = front.PatienceRatio;
 			_queue.RemoveAt(0);
 			ServedCount++;
+			GameSessionManager.Instance?.RecordCustomerSatisfied();
+			PrologObjectiveManager.Instance?.NotifyCustomerServed();
 
 			if (ratingManager != null)
 			{
@@ -286,25 +358,25 @@ namespace IsometricMobile.Kitchen
 
 		public int AdvanceServeCombo()
 		{
-			if (Time.time - _lastServeTime <= 12f)
-			{
-				_serveComboCount++;
-			}
-			else
-			{
-				_serveComboCount = 0;
-			}
+			return ServiceCombo;
+		}
 
-			_lastServeTime = Time.time;
-			return _serveComboCount;
+		public void ResetServiceCombo()
+		{
+			if (ServiceCombo == 0 && _serveComboCount == 0) return;
+			ServiceCombo = 0;
+			_serveComboCount = 0;
+			OnStatsChanged?.Invoke();
 		}
 
 		public void NotifyCustomerTimedOut(CustomerAgent agent)
 		{
 			if (_queue.Remove(agent))
 			{
+				ServiceCombo = 0;
 				_serveComboCount = 0;
 				LostCount++;
+				GameSessionManager.Instance?.RecordCustomerLost();
 				ratingManager?.RecordWalkout();
 				ShiftQueueForward();
 				OnStatsChanged?.Invoke();
@@ -320,14 +392,26 @@ namespace IsometricMobile.Kitchen
 
 			if (availableRecipes == null || availableRecipes.Length == 0) return;
 
-			RecipeDefinition recipe = availableRecipes[UnityEngine.Random.Range(0, availableRecipes.Length)];
-			// Cek minat pelanggan terhadap harga menu; jika kemahalan, calon pelanggan batal masuk!
+			RecipeDefinition recipe = PickRecipeForCurrentEvent(availableRecipes);
+			// Cek minat pelanggan terhadap harga menu; jika kemahalan (atau Tanggal Tua sensitif harga), calon pelanggan batal masuk!
 			var qSys = CookingQualitySystem.Instance;
 			if (qSys != null)
 			{
 				float demandChance = qSys.GetPriceDemandChance(recipe);
+				float sensitivity = eventManager != null ? eventManager.CurrentPriceSensitivityMultiplier : 1f;
+				if (sensitivity > 1.01f && demandChance < 0.99f)
+				{
+					demandChance = Mathf.Pow(Mathf.Clamp01(demandChance), sensitivity);
+				}
+
 				if (UnityEngine.Random.value > demandChance)
 				{
+					if (spawnPoint != null && Time.time - _lastPriceyToastTime >= 6f && priceyChatterLines != null && priceyChatterLines.Length > 0)
+					{
+						_lastPriceyToastTime = Time.time;
+						string complaint = priceyChatterLines[UnityEngine.Random.Range(0, priceyChatterLines.Length)];
+						WorldFloatingText.Spawn(spawnPoint.position + Vector3.up * 2.1f, complaint, new Color(0.95f, 0.45f, 0.35f), 1.4f, 0.92f);
+					}
 					return;
 				}
 			}
@@ -416,8 +500,71 @@ namespace IsometricMobile.Kitchen
 			OnStatsChanged?.Invoke();
 		}
 
+		private RecipeDefinition PickRecipeForCurrentEvent(RecipeDefinition[] availableRecipes)
+		{
+			if (availableRecipes == null || availableRecipes.Length == 0) return null;
+			if (eventManager == null) eventManager = FindAnyObjectByType<CustomerFlowEventManager>();
+
+			bool boostWarm = eventManager != null && eventManager.BoostWarmDishes;
+			bool preferCheap = eventManager != null && eventManager.CurrentPriceSensitivityMultiplier > 1.2f;
+
+			if (!boostWarm && !preferCheap)
+			{
+				return availableRecipes[UnityEngine.Random.Range(0, availableRecipes.Length)];
+			}
+
+			// Weighted pick favoring warm/soupy dishes during Hujan Deras or affordable dishes during Tanggal Tua
+			float totalWeight = 0f;
+			for (int i = 0; i < availableRecipes.Length; i++)
+			{
+				totalWeight += GetRecipeEventWeight(availableRecipes[i], boostWarm, preferCheap);
+			}
+
+			float roll = UnityEngine.Random.value * Mathf.Max(0.01f, totalWeight);
+			for (int i = 0; i < availableRecipes.Length; i++)
+			{
+				roll -= GetRecipeEventWeight(availableRecipes[i], boostWarm, preferCheap);
+				if (roll <= 0f) return availableRecipes[i];
+			}
+
+			return availableRecipes[0];
+		}
+
+		private static float GetRecipeEventWeight(RecipeDefinition recipe, bool boostWarm, bool preferCheap)
+		{
+			if (recipe == null) return 0f;
+			float w = 1f;
+			string id = recipe.RecipeId ?? string.Empty;
+
+			if (boostWarm && (id.Contains("mie") || id.Contains("bakso") || id.Contains("kwetiau") || id.Contains("capcay") || id.Contains("sayur") || id.Contains("sapi")))
+			{
+				w *= 2.4f;
+			}
+
+			if (preferCheap && recipe.SellPrice <= 22000)
+			{
+				w *= 2.0f;
+			}
+
+			return w;
+		}
+
 		private int RollOrderQuantity()
 		{
+			bool bulkMorning = false;
+			if (eventManager != null && eventManager.BulkMorningOrders)
+			{
+				float hour = GameSessionManager.Instance != null ? GameSessionManager.Instance.CurrentData.currentTimeMinutes / 60f : 8f;
+				bulkMorning = hour >= 5.5f && hour <= 11f;
+			}
+
+			if (bulkMorning)
+			{
+				float bulkRoll = UnityEngine.Random.value;
+				if (bulkRoll <= 0.65f) return UnityEngine.Random.Range(2, 4);
+				return 1;
+			}
+
 			if (!enableDoubleOrder || maxOrderQuantity <= 1) return 1;
 			if (UnityEngine.Random.value <= doubleOrderChance)
 			{

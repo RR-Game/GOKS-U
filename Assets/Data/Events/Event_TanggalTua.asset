@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc74190b6015486419ac3f6f9b52ad80, type: 3}
+  m_Name: Event_TanggalTua
+  m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.BusinessEventDefinition
+  displayName: Tanggal Tua
+  description: Akhir bulan dompet tipis! Pelanggan sensitif harga & cari menu murah.
+  badgeText: HEMAT
+  strategyTip: Turunkan harga sedikit & fokus menu ekonomis (Nasgor/Mie).
+  accentColor: {r: 0.72156864, g: 0.47843137, b: 0.101960786, a: 1}
+  eventKind: 4
+  moneyDelta: 0
+  spawnIntervalMultiplier: 1.25
+  patienceMultiplier: 1.05
+  tipBonusMultiplier: 0
+  priceSensitivityMultiplier: 1.45
+  boostWarmDishes: 0
+  bulkMorningOrders: 0
+  hasPeakHourWindow: 0
+  peakStartHour: 11.5
+  peakEndHour: 13.5
+  peakSpawnIntervalMultiplier: 0.6
+  weight: 1

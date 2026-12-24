@@ -1,0 +1,327 @@
+/* Opsi 1: "Nota Dapur & Papan Kayu" — Order Ticket Rail & Ojol Slide-In Notification */
+
+.order-hud-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/* === Top-Center Wooden Rail === */
+.ticket-rail-wrap {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    translate: -50% 0;
+    flex-direction: column;
+    align-items: center;
+    max-width: 680px;
+    display: none;
+}
+
+.ticket-rail-wrap--visible {
+    display: flex;
+}
+
+.wood-rail-bar {
+    position: absolute;
+    top: 2px;
+    left: -14px;
+    right: -14px;
+    height: 11px;
+    background-color: #7e4f2c;
+    border-width: 2.5px;
+    border-color: #52311b;
+    border-radius: 5px;
+}
+
+.ticket-list {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 8px;
+}
+
+.nota-ticket {
+    width: 112px;
+    background-color: #fff8eb;
+    border-width: 2px;
+    border-bottom-width: 4px;
+    border-color: #52311b;
+    border-radius: 3px 3px 7px 7px;
+    padding: 9px 7px 7px 7px;
+    margin: 0 5px;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+}
+
+.nota-ticket--tilt-l {
+    rotate: -1.6deg;
+}
+
+.nota-ticket--tilt-r {
+    rotate: 1.4deg;
+}
+
+.nota-ticket--ojol {
+    background-color: #f3faf4;
+    border-color: #28613b;
+}
+
+.nota-pin {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    translate: -50% 0;
+    width: 16px;
+    height: 9px;
+    background-color: #e8a838;
+    border-width: 2px;
+    border-color: #52311b;
+    border-radius: 3px;
+}
+
+.nota-tag {
+    width: 100%;
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #52311b;
+    -unity-text-align: middle-center;
+    border-bottom-width: 1.5px;
+    border-bottom-color: rgba(82, 49, 27, 0.28);
+    padding-bottom: 2px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+}
+
+.nota-tag--ojol {
+    background-color: #3b8a55;
+    color: #fff9ee;
+    border-radius: 4px;
+    border-bottom-width: 0;
+    padding: 2px 4px;
+}
+
+.nota-icon {
+    width: 34px;
+    height: 34px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    margin-bottom: 2px;
+}
+
+.nota-dish {
+    width: 100%;
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #3e2312;
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.nota-status {
+    font-size: 9px;
+    -unity-font-style: bold;
+    color: #28613b;
+    background-color: #dff1e4;
+    border-radius: 4px;
+    padding: 1px 5px;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+
+.nota-bar-track {
+    width: 100%;
+    height: 6px;
+    background-color: #e5d6bc;
+    border-width: 1px;
+    border-color: rgba(82, 49, 27, 0.45);
+    border-radius: 3px;
+    margin-top: 5px;
+    overflow: hidden;
+}
+
+.nota-bar-fill {
+    height: 100%;
+    width: 100%;
+    background-color: #3b8a55;
+}
+
+.nota-bar-fill--warn {
+    background-color: #e8a838;
+}
+
+.nota-bar-fill--low {
+    background-color: #c84b31;
+}
+
+/* === Right-Side Slide-In Ojol Notification === */
+.ojol-notif-card {
+    position: absolute;
+    top: 108px;
+    right: 22px;
+    width: 316px;
+    background-color: #f4faf5;
+    border-width: 3px;
+    border-bottom-width: 6px;
+    border-color: #28613b;
+    border-radius: 8px 8px 14px 14px;
+    padding: 0 12px 11px 12px;
+    overflow: hidden;
+    translate: 360px 0;
+    opacity: 0;
+    display: none;
+    transition-property: translate, opacity;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+}
+
+.ojol-notif-card--visible {
+    display: flex;
+}
+
+.ojol-notif-card--open {
+    translate: 0 0;
+    opacity: 1;
+}
+
+.ojol-notif-strip {
+    height: 10px;
+    background-color: #3b8a55;
+    margin: 0 -12px 8px -12px;
+}
+
+.ojol-notif-head {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom-width: 1.5px;
+    border-bottom-color: rgba(40, 97, 59, 0.28);
+    padding-bottom: 5px;
+    margin-bottom: 7px;
+}
+
+.ojol-notif-kicker {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: #28613b;
+}
+
+.ojol-notif-stamp {
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #c84b31;
+    border-width: 2px;
+    border-color: #c84b31;
+    border-radius: 4px;
+    padding: 1px 6px;
+    rotate: -4deg;
+    white-space: nowrap;
+}
+
+.ojol-notif-body {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 7px;
+}
+
+.ojol-notif-icon-box {
+    width: 48px;
+    height: 48px;
+    background-color: #fbecc8;
+    border-width: 2px;
+    border-color: #52311b;
+    border-radius: 9px;
+    padding: 4px;
+    margin-right: 10px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.ojol-notif-icon {
+    width: 38px;
+    height: 38px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.ojol-notif-textcol {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.ojol-notif-dish {
+    font-size: 16px;
+    -unity-font-style: bold;
+    color: #3e2312;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ojol-notif-net {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: #28613b;
+    margin-top: 2px;
+}
+
+.ojol-notif-timer-track {
+    width: 100%;
+    height: 7px;
+    background-color: rgba(40, 97, 59, 0.18);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 9px;
+}
+
+.ojol-notif-timer-fill {
+    height: 100%;
+    width: 100%;
+    background-color: #e8a838;
+}
+
+.ojol-notif-actions {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.notif-btn {
+    background-image: none;
+    border-width: 2.5px;
+    border-bottom-width: 5px;
+    border-color: #52311b;
+    border-radius: 10px;
+    height: 38px;
+    font-size: 13px;
+    -unity-font-style: bold;
+    padding: 0 8px;
+    margin: 0;
+    transition-property: translate, border-bottom-width;
+    transition-duration: 0.08s;
+}
+
+.notif-btn:active {
+    translate: 0 2px;
+    border-bottom-width: 2.5px;
+}
+
+.notif-btn--accept {
+    flex-grow: 1.3;
+    background-color: #3b8a55;
+    color: #fff9ee;
+    margin-right: 7px;
+}
+
+.notif-btn--reject {
+    flex-grow: 0.9;
+    background-color: #f5ddd4;
+    color: #b8342a;
+}

@@ -94,6 +94,13 @@ namespace IsometricMobile.Editor
             AssignClip(so, "editPlace", "SFX_Edit_Place");
             AssignClip(so, "doorTransition", "SFX_Door_Transition");
 
+            AudioClip bgmDay = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Data/Asset/BGM/BGM_Cozy_Day.wav");
+            AudioClip bgmNight = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Data/Asset/BGM/BGM_Cozy_Night.wav");
+            SerializedProperty bgmDayProp = so.FindProperty("bgmDay");
+            SerializedProperty bgmNightProp = so.FindProperty("bgmNight");
+            if (bgmDayProp != null && bgmDay != null) bgmDayProp.objectReferenceValue = bgmDay;
+            if (bgmNightProp != null && bgmNight != null) bgmNightProp.objectReferenceValue = bgmNight;
+
             SerializedProperty wokVolProp = so.FindProperty("wokLoopVolume");
             if (wokVolProp != null) wokVolProp.floatValue = 0.32f;
 
@@ -112,6 +119,7 @@ namespace IsometricMobile.Editor
                 {
                     AudioMixerGroup[] sfxGroups = mixer.FindMatchingGroups("SFX");
                     AudioMixerGroup[] wokGroups = mixer.FindMatchingGroups("Wok");
+                    AudioMixerGroup[] bgmGroups = mixer.FindMatchingGroups("BGM");
                     if (sfxGroups != null && sfxGroups.Length > 0)
                     {
                         so.FindProperty("sfxMixerGroup").objectReferenceValue = sfxGroups[0];
@@ -119,6 +127,10 @@ namespace IsometricMobile.Editor
                     if (wokGroups != null && wokGroups.Length > 0)
                     {
                         so.FindProperty("wokMixerGroup").objectReferenceValue = wokGroups[0];
+                    }
+                    if (bgmGroups != null && bgmGroups.Length > 0 && so.FindProperty("bgmMixerGroup") != null)
+                    {
+                        so.FindProperty("bgmMixerGroup").objectReferenceValue = bgmGroups[0];
                     }
                 }
             }

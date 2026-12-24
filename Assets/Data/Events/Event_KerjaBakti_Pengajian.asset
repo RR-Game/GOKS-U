@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc74190b6015486419ac3f6f9b52ad80, type: 3}
+  m_Name: Event_KerjaBakti_Pengajian
+  m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.BusinessEventDefinition
+  displayName: Kerja Bakti / Pengajian Kampung
+  description: Acara warga pagi! Banyak pesanan borongan porsi ganda.
+  badgeText: BORONGAN
+  strategyTip: Upgrade Rice Cooker & masak nasi pagi-pagi!
+  accentColor: {r: 0.8901961, g: 0.60784316, b: 0.23137255, a: 1}
+  eventKind: 10
+  moneyDelta: 0
+  spawnIntervalMultiplier: 0.82
+  patienceMultiplier: 1.08
+  tipBonusMultiplier: 0
+  priceSensitivityMultiplier: 1
+  boostWarmDishes: 0
+  bulkMorningOrders: 1
+  hasPeakHourWindow: 1
+  peakStartHour: 6
+  peakEndHour: 10.5
+  peakSpawnIntervalMultiplier: 0.65
+  weight: 1

@@ -1,0 +1,106 @@
+# Exported from Sculta Yamaha RX-King v2 (Y-up, meters, Unity-ready)
+
+newmtl rx_frame_dark
+Kd 0.1500 0.1500 0.1700
+Ka 0.0300 0.0300 0.0340
+Ks 0.5320 0.5320 0.5320
+Ns 75
+d 1.0000
+illum 2
+
+newmtl rx_silver_rim
+Kd 0.7600 0.7900 0.8300
+Ka 0.1520 0.1580 0.1660
+Ks 0.7640 0.7640 0.7640
+Ns 118
+d 1.0000
+illum 2
+
+newmtl rx_chrome
+Kd 0.8600 0.8800 0.9100
+Ka 0.1720 0.1760 0.1820
+Ks 0.8720 0.8720 0.8720
+Ns 149
+d 1.0000
+illum 2
+
+newmtl rx_black_gloss
+Kd 0.0900 0.0900 0.1100
+Ka 0.0180 0.0180 0.0220
+Ks 0.6040 0.6040 0.6040
+Ns 130
+d 1.0000
+illum 2
+
+newmtl rx_decal_silver
+Kd 0.7600 0.7800 0.8000
+Ka 0.1520 0.1560 0.1600
+Ks 0.5880 0.5880 0.5880
+Ns 100
+d 1.0000
+illum 2
+
+newmtl rx_red_stripe
+Kd 0.8600 0.1500 0.1300
+Ka 0.1720 0.0300 0.0260
+Ks 0.5040 0.5040 0.5040
+Ns 112
+d 1.0000
+illum 2
+
+newmtl rx_seat_matte
+Kd 0.1700 0.1700 0.1900
+Ka 0.0340 0.0340 0.0380
+Ks 0.0720 0.0720 0.0720
+Ns 11
+d 1.0000
+illum 2
+
+newmtl rx_tail_red
+Kd 0.8800 0.1200 0.1200
+Ka 0.1760 0.0240 0.0240
+Ks 0.4880 0.4880 0.4880
+Ns 124
+d 1.0000
+illum 2
+
+newmtl rx_amber_turn
+Kd 0.9500 0.5400 0.1100
+Ka 0.1900 0.1080 0.0220
+Ks 0.4680 0.4680 0.4680
+Ns 118
+d 1.0000
+illum 2
+
+newmtl rx_engine_alu
+Kd 0.5500 0.5800 0.6100
+Ka 0.1100 0.1160 0.1220
+Ks 0.6440 0.6440 0.6440
+Ns 85
+d 1.0000
+illum 2
+
+newmtl rx_tire_rubber
+Kd 0.1200 0.1200 0.1300
+Ka 0.0240 0.0240 0.0260
+Ks 0.0600 0.0600 0.0600
+Ns 10
+d 1.0000
+illum 2
+
+newmtl rx_headlight
+Kd 0.9400 0.9500 0.9200
+Ka 0.1880 0.1900 0.1840
+Ks 0.5480 0.5480 0.5480
+Ke 0.8500 0.8800 0.8400
+Ns 156
+d 1.0000
+illum 2
+
+newmtl rx_speedo_dial
+Kd 0.1000 0.1300 0.1500
+Ka 0.0200 0.0260 0.0300
+Ks 0.4600 0.4600 0.4600
+Ns 106
+d 1.0000
+illum 2

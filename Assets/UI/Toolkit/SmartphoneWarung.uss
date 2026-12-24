@@ -1,5 +1,187 @@
 /* Cozy Warung UI Toolkit Stylesheet (Unity 6000.3+) */
 
+.event-banner-card {
+    background-color: #fff4d6;
+    border-width: 2px;
+    border-bottom-width: 4px;
+    border-color: #c2872b;
+    border-radius: 12px;
+    padding: 8px 12px;
+    margin: 2px 2px 10px 2px;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.event-banner-card--stat {
+    margin: 0 0 8px 0;
+}
+
+.event-banner-top {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.event-banner-title {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: #462a16;
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-right: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.event-banner-badge {
+    font-size: 10px;
+    -unity-font-style: bold;
+    color: #fffaf0;
+    background-color: #e39b3b;
+    border-width: 1.5px;
+    border-color: #52311b;
+    border-radius: 8px;
+    padding: 2px 8px;
+    flex-shrink: 0;
+    align-self: center;
+    white-space: nowrap;
+}
+
+.event-banner-tip {
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #754f34;
+    margin-top: 3px;
+    white-space: normal;
+}
+
+/* Ojol Online Delivery App & Cards */
+.app-icon-box--ojol {
+    background-color: #2e9e5b;
+    position: relative;
+}
+
+.ojol-app-glyph {
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: #fffaf0;
+    -unity-text-align: middle-center;
+}
+
+.ojol-app-badge {
+    position: absolute;
+    right: -6px;
+    top: -6px;
+    min-width: 22px;
+    height: 22px;
+    background-color: #d84336;
+    border-width: 2px;
+    border-color: #fffaf0;
+    border-radius: 11px;
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #ffffff;
+    -unity-text-align: middle-center;
+    padding: 0 4px;
+    display: none;
+}
+
+.ojol-card {
+    background-color: #fffaf0;
+    border-width: 2px;
+    border-bottom-width: 4px;
+    border-color: #6b4226;
+    border-radius: 14px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.ojol-card-top {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.ojol-card-title {
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: #462a16;
+    flex-grow: 1;
+    margin-right: 6px;
+}
+
+.ojol-status-pill {
+    font-size: 10px;
+    -unity-font-style: bold;
+    color: #fffaf0;
+    background-color: #2e9e5b;
+    border-width: 1.5px;
+    border-color: #52311b;
+    border-radius: 8px;
+    padding: 2px 8px;
+    flex-shrink: 0;
+}
+
+.ojol-status-pill--accepted {
+    background-color: #e39b3b;
+    color: #3e2412;
+}
+
+.ojol-meta {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: #3d6b46;
+    margin-bottom: 3px;
+}
+
+.ojol-timer-text {
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #754f34;
+    margin-bottom: 6px;
+}
+
+.ojol-btn-row {
+    flex-direction: row;
+    justify-content: space-between;
+    margin-top: 4px;
+}
+
+.ojol-btn-accept {
+    flex-grow: 1;
+    height: 36px;
+    background-color: #4f8a5b;
+    color: #fffaf0;
+    font-size: 13px;
+    margin-right: 6px;
+}
+
+.ojol-btn-reject {
+    flex-grow: 1;
+    height: 36px;
+    background-color: #c94a38;
+    color: #fffaf0;
+    font-size: 13px;
+    margin-left: 6px;
+}
+
+.ojol-waiting-strip {
+    background-color: #fff4d6;
+    border-width: 1.5px;
+    border-color: #c2872b;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #52311b;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
 .phone-backdrop {
     position: absolute;
     left: 0;
@@ -1164,6 +1346,553 @@
     background-color: #fffaf0;
     color: #c94a38;
 }
+
+.phone-header-actions {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.settings-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 21px;
+    background-color: #ffe7a3;
+    padding: 0;
+    margin-right: 8px;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.settings-btn:hover {
+    background-color: #fff2c6;
+}
+
+.settings-btn:active {
+    background-color: #f0d07a;
+}
+
+.settings-icon-sprite {
+    width: 24px;
+    height: 24px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+#IconSettings { background-image: url("project://database/Assets/Art/UI/CozyIcons/Icon_Settings.png"); }
+
+.settings-card {
+    background-color: #fffaf0;
+    border-width: 2px;
+    border-bottom-width: 5px;
+    border-color: #6b4226;
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.settings-top-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+.settings-title {
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: #462a16;
+}
+
+.settings-value-pill {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: #fffaf0;
+    background-color: #4f8a5b;
+    border-width: 1.5px;
+    border-color: #52311b;
+    border-radius: 8px;
+    padding: 2px 10px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.settings-value-pill--bgm {
+    background-color: #5b9bd5;
+}
+
+.settings-sub {
+    font-size: 11px;
+    color: #754f34;
+    white-space: normal;
+    margin-bottom: 10px;
+}
+
+.settings-slider {
+    margin: 2px 0 0 0;
+    height: 28px;
+}
+
+.settings-slider .unity-base-slider__tracker {
+    height: 12px;
+    border-radius: 6px;
+    background-color: #e6d5b8;
+    border-width: 2px;
+    border-color: #52311b;
+    margin-top: -6px;
+}
+
+.settings-slider .unity-base-slider__dragger {
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background-color: #4f8a5b;
+    border-width: 2.5px;
+    border-color: #52311b;
+    margin-top: -12px;
+}
+
+.settings-slider--bgm .unity-base-slider__dragger {
+    background-color: #5b9bd5;
+}
+
+.settings-reset-btn {
+    width: 100%;
+    height: 40px;
+    font-size: 13px;
+    margin-top: 2px;
+}
+
+.settings-hint {
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #754f34;
+    -unity-text-align: middle-center;
+    white-space: normal;
+    margin-top: 8px;
+}
+
+.bank-section-card {
+    background-color: #fffaf0;
+    border-width: 2.5px;
+    border-bottom-width: 5px;
+    border-color: #6b4226;
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.bank-section-card--rent {
+    background-color: #fff6e6;
+    border-color: #8f5c2d;
+}
+
+.bank-top-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+.bank-section-title {
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: #462a16;
+    flex-grow: 1;
+    margin-right: 6px;
+}
+
+.bank-badge {
+    font-size: 10px;
+    -unity-font-style: bold;
+    border-width: 1.5px;
+    border-color: #52311b;
+    border-radius: 8px;
+    padding: 2px 9px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.bank-badge--debt {
+    background-color: #f8d7d2;
+    color: #8f2e20;
+}
+
+.bank-badge--paid,
+.bank-badge--safe {
+    background-color: #d6f0db;
+    color: #2b5934;
+}
+
+.bank-badge--warn {
+    background-color: #ffe7a3;
+    color: #6b4226;
+}
+
+.bank-big-amount {
+    font-size: 26px;
+    -unity-font-style: bold;
+    color: #c94a38;
+    margin: 2px 0;
+}
+
+.bank-big-amount--paid {
+    color: #3d6b46;
+}
+
+.bank-sub-text {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: #754f34;
+    margin-bottom: 6px;
+    white-space: normal;
+}
+
+.bank-track {
+    height: 14px;
+    margin-bottom: 12px;
+}
+
+.bank-fill {
+    background-color: #4f8a5b;
+    width: 0%;
+}
+
+.bank-btn-row {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.bank-pay-btn {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 46px;
+    font-size: 11px;
+    margin-right: 6px;
+    padding: 4px 4px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.bank-pay-btn--last {
+    margin-right: 0;
+}
+
+.bank-feedback-text {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: #3d6b46;
+    -unity-text-align: middle-center;
+    white-space: normal;
+    margin-top: 8px;
+    display: none;
+}
+
+.bank-feedback-text--visible {
+    display: flex;
+}
+
+.bank-feedback-text--error {
+    color: #c94a38;
+}
+
+.bank-rent-amount {
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: #462a16;
+    margin-bottom: 10px;
+}
+
+.bank-rent-btn {
+    width: 100%;
+    height: 42px;
+    font-size: 13px;
+}
+
+.bank-hint-text {
+    font-size: 11px;
+    color: #754f34;
+    -unity-text-align: middle-center;
+    white-space: normal;
+    margin-top: 6px;
+}
+
+.upgrade-card--ojol {
+    border-color: #28613b;
+    background-color: #f3faf4;
+}
+
+/* Opsi 1 Merchant Ojol — Nota Dapur & Papan Kayu */
+.merchant-fee-banner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    background-color: #fff8e6;
+    border-width: 2px;
+    border-color: #7e4f2c;
+    border-radius: 8px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.merchant-fee-txt {
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #52311b;
+}
+
+.merchant-section-lbl {
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #7e4f2c;
+    margin: 4px 0 5px 2px;
+}
+
+.merchant-lock-card {
+    background-color: #fff8ec;
+    border-width: 2.5px;
+    border-bottom-width: 5px;
+    border-color: #52311b;
+    border-radius: 10px;
+    padding: 14px 12px;
+    margin-top: 2px;
+    flex-direction: column;
+}
+
+.merchant-lock-stamp {
+    align-self: flex-start;
+    font-size: 10px;
+    -unity-font-style: bold;
+    color: #c84b31;
+    background-color: #f7d8ce;
+    border-width: 2px;
+    border-color: #c84b31;
+    border-radius: 6px;
+    padding: 2px 8px;
+    rotate: -2deg;
+    margin-bottom: 6px;
+    white-space: nowrap;
+}
+
+.merchant-lock-title {
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: #3e2312;
+    margin-bottom: 4px;
+}
+
+.merchant-lock-desc {
+    font-size: 12px;
+    color: #765842;
+    white-space: normal;
+    margin-bottom: 10px;
+}
+
+.merchant-req-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    background-color: #f4e9d2;
+    border-width: 1.5px;
+    border-color: #d7c2a0;
+    border-radius: 8px;
+    padding: 7px 10px;
+    margin-bottom: 6px;
+}
+
+.merchant-req-row--ok {
+    background-color: #dff1e4;
+    border-color: #3b8a55;
+}
+
+.merchant-req-name {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: #3e2312;
+    flex-grow: 1;
+}
+
+.merchant-req-pill {
+    font-size: 10px;
+    -unity-font-style: bold;
+    color: #52311b;
+    background-color: #fff9ee;
+    border-width: 1.5px;
+    border-color: #52311b;
+    border-radius: 8px;
+    padding: 2px 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.merchant-req-pill--ok {
+    color: #28613b;
+    border-color: #28613b;
+}
+
+.merchant-dish-card {
+    background-color: #fff9ee;
+    border-width: 2px;
+    border-bottom-width: 4px;
+    border-color: #52311b;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 9px;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.merchant-dish-card--off {
+    opacity: 0.65;
+}
+
+.merchant-dish-top {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.merchant-dish-left {
+    flex-direction: row;
+    align-items: center;
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-right: 6px;
+}
+
+.merchant-dish-iconbox {
+    width: 38px;
+    height: 38px;
+    background-color: #fbecc8;
+    border-width: 2px;
+    border-color: #52311b;
+    border-radius: 8px;
+    padding: 3px;
+    margin-right: 8px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.merchant-dish-icon {
+    width: 30px;
+    height: 30px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.merchant-dish-name {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: #3e2312;
+}
+
+.merchant-dish-hpp {
+    font-size: 10px;
+    -unity-font-style: bold;
+    color: #765842;
+}
+
+.merchant-toggle-btn {
+    background-image: none;
+    height: 26px;
+    min-width: 54px;
+    border-width: 2px;
+    border-color: #52311b;
+    border-radius: 8px;
+    font-size: 10px;
+    -unity-font-style: bold;
+    background-color: #3b8a55;
+    color: #fff9ee;
+    padding: 0 8px;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.merchant-toggle-btn--off {
+    background-color: #e3d6c1;
+    color: #765842;
+}
+
+.merchant-price-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.merchant-stepper {
+    flex-direction: row;
+    align-items: center;
+    background-color: #f4e9d2;
+    border-width: 2px;
+    border-color: #52311b;
+    border-radius: 8px;
+    padding: 2px;
+}
+
+.merchant-step-btn {
+    background-image: none;
+    width: 28px;
+    height: 24px;
+    background-color: #fff9ee;
+    border-width: 1.5px;
+    border-color: #52311b;
+    border-radius: 6px;
+    color: #3e2312;
+    font-size: 15px;
+    -unity-font-style: bold;
+    padding: 0;
+    margin: 0;
+    -unity-text-align: middle-center;
+}
+
+.merchant-step-val {
+    min-width: 78px;
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: #3e2312;
+    -unity-text-align: middle-center;
+}
+
+.merchant-ledger {
+    flex-direction: row;
+    justify-content: space-between;
+    background-color: rgba(232, 218, 192, 0.58);
+    border-radius: 6px;
+    padding: 5px 7px;
+}
+
+.merchant-ledger-col {
+    flex-grow: 1;
+    flex-basis: 0;
+    flex-direction: column;
+}
+
+.merchant-ledger-lbl {
+    font-size: 9px;
+    -unity-font-style: bold;
+    color: #765842;
+}
+
+.merchant-ledger-val {
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: #3e2312;
+}
+
+.merchant-ledger-val--fee { color: #c84b31; }
+.merchant-ledger-val--profit { color: #28613b; }
+.merchant-ledger-val--loss { color: #b8342a; }
 
 .nav-tab--dimmed {
     opacity: 0.45;

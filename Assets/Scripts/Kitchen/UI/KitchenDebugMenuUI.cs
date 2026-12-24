@@ -150,6 +150,8 @@ namespace IsometricMobile.Kitchen
 			AddGridBtn("Rating -0.5", new Color(0.72f, 0.30f, 0.24f), () => ChangeRating(-0.5f));
 			AddGridBtn("Skill Masak +1 Lv", new Color(0.86f, 0.52f, 0.18f), UpgradeCookingSkill);
 			_kopdesBtnLabel = AddGridBtn("Kartu Kopdes: OFF", new Color(0.74f, 0.24f, 0.28f), ToggleKopdesCard);
+			AddGridBtn("Unlock Ojol + Ctr", new Color(0.23f, 0.54f, 0.33f), UnlockOjolDebug);
+			AddGridBtn("Spawn Order Ojol", new Color(0.18f, 0.48f, 0.29f), SpawnOjolOrderDebug);
 
 			// --- Stok & Player ---
 			AddGridBtn("Restock +5", new Color(0.22f, 0.60f, 0.64f), RestockAllIngredients);
@@ -465,6 +467,32 @@ namespace IsometricMobile.Kitchen
 				GameSessionManager.Instance.SaveNow();
 			}
 			LogStatus("Energi penuh (100%)!");
+		}
+
+		private void UnlockOjolDebug()
+		{
+			GameSessionManager session = GameSessionManager.Instance;
+			if (session != null)
+			{
+				session.DebugUnlockOjol(includeCounter: true);
+				LogStatus("Ojol Merchant & Counter Pickup aktif!");
+			}
+			else
+			{
+				LogStatus("GameSessionManager tidak ditemukan.");
+			}
+		}
+
+		private void SpawnOjolOrderDebug()
+		{
+			OjolOrderManager mgr = OjolOrderManager.Instance ?? FindAnyObjectByType<OjolOrderManager>();
+			if (mgr == null)
+			{
+				LogStatus("OjolOrderManager hanya ada di Kios.");
+				return;
+			}
+			bool ok = mgr.DebugSpawnIncomingOrder();
+			LogStatus(ok ? "Order Ojol masuk dikirim!" : "Gagal spawn (cek menu aktif).");
 		}
 
 		private void SaveNowDebug()

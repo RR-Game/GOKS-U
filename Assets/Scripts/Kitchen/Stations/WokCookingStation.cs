@@ -126,6 +126,7 @@ namespace IsometricMobile.Kitchen
 					TriggerVisualPunch();
 					string gradeText = cookedGrade >= 2 ? $" • Grade {new string('★', cookedGrade)}" : string.Empty;
 					WorldFloatingText.Spawn(GetFloatingTextOrigin(), $"Matang!{gradeText}", new Color(1f, 0.88f, 0.25f));
+					PrologObjectiveManager.Instance?.NotifyDishCooked(_activeRecipe != null ? _activeRecipe.RecipeId : string.Empty);
 				}
 
 				UpdateProgressBar();
@@ -151,6 +152,7 @@ namespace IsometricMobile.Kitchen
 				if (_burnTimer >= _activeRecipe.BurnGraceDuration)
 				{
 					_currentItem.State = KitchenItemState.Burned;
+					CustomerQueueManager.ActiveInstance?.ResetServiceCombo();
 					StopWokAudioIfNeeded();
 					AudioManager.Instance?.PlaySfx(AudioManager.Instance.dishBurned);
 					if (CookingQualitySystem.Instance != null && _activeRecipe != null)

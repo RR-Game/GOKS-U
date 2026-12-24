@@ -216,6 +216,11 @@ namespace IsometricMobile
 
 		private Vector2 ReadCombinedInput()
 		{
+			if (IsometricMobile.Kitchen.CozyDialogueUI.IsDialogueOpen)
+			{
+				return Vector2.zero;
+			}
+
 			Vector2 input = virtualJoystick != null ? virtualJoystick.InputVector : Vector2.zero;
 
 #if ENABLE_INPUT_SYSTEM

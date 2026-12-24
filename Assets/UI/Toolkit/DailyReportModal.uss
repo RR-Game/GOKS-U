@@ -1,0 +1,177 @@
+/* Cozy Warung Daily Report Modal (UI Toolkit - Unity 6000.3+) */
+
+.report-backdrop {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(44, 27, 16, 0.62);
+    justify-content: center;
+    align-items: center;
+    display: none;
+}
+
+.report-backdrop--visible {
+    display: flex;
+}
+
+.report-card {
+    width: 560px;
+    max-width: 92%;
+    background-color: #fdf6e7;
+    border-radius: 24px;
+    border-width: 4px;
+    border-bottom-width: 9px;
+    border-color: #52311b;
+    overflow: hidden;
+    flex-direction: column;
+    scale: 0.90 0.90;
+    opacity: 0;
+    transition-property: scale, opacity;
+    transition-duration: 0.16s;
+    transition-timing-function: ease-out;
+}
+
+.report-card--open {
+    scale: 1 1;
+    opacity: 1;
+}
+
+.report-header {
+    background-color: #c94a38;
+    border-bottom-width: 3px;
+    border-bottom-color: #52311b;
+    padding: 16px 22px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.report-header-left {
+    flex-direction: column;
+    flex-grow: 1;
+}
+
+.report-title {
+    font-size: 23px;
+    -unity-font-style: bold;
+    color: #fff8eb;
+    margin: 0;
+    padding: 0;
+}
+
+.report-subtitle {
+    font-size: 14px;
+    -unity-font-style: bold;
+    color: #ffe7a3;
+    margin-top: 2px;
+    padding: 0;
+}
+
+.report-badge {
+    background-color: #ffe7a3;
+    border-width: 2px;
+    border-color: #c2872b;
+    border-radius: 10px;
+    padding: 4px 12px;
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: #52311b;
+    flex-shrink: 0;
+}
+
+.report-body {
+    padding: 18px 20px 14px 20px;
+    flex-direction: column;
+}
+
+.report-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    background-color: #fffaf0;
+    border-width: 2px;
+    border-color: #d4be98;
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+}
+
+.report-row--highlight {
+    background-color: #fff4d6;
+    border-color: #c2872b;
+    border-bottom-width: 4px;
+}
+
+.report-label {
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: #6b4226;
+    margin: 0;
+    padding: 0;
+}
+
+.report-value {
+    font-size: 16px;
+    -unity-font-style: bold;
+    color: #462a16;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-right;
+}
+
+.report-value--money {
+    color: #3d6b46;
+}
+
+.report-value--loss {
+    color: #c94a38;
+}
+
+.report-value--rating {
+    color: #b87a1a;
+}
+
+.report-energy-banner {
+    background-color: #d6f0db;
+    border-width: 2px;
+    border-color: #35633e;
+    border-radius: 12px;
+    padding: 8px 14px;
+    margin-top: 4px;
+    margin-bottom: 14px;
+    font-size: 14px;
+    -unity-font-style: bold;
+    color: #2b5934;
+    -unity-text-align: middle-center;
+}
+
+.report-btn {
+    background-image: none;
+    background-color: #4f8a5b;
+    border-width: 3px;
+    border-bottom-width: 7px;
+    border-color: #52311b;
+    border-radius: 14px;
+    height: 52px;
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: #fffaf0;
+    margin: 0;
+    padding: 0 16px;
+    transition-property: translate, scale, border-bottom-width;
+    transition-duration: 0.08s;
+    transition-timing-function: ease-out;
+}
+
+.report-btn:hover {
+    translate: 0 -1px;
+    scale: 1.01 1.01;
+}
+
+.report-btn:active {
+    translate: 0 3px;
+    scale: 0.98 0.98;
+    border-bottom-width: 3px;
+}

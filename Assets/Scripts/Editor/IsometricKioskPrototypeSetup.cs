@@ -1471,62 +1471,13 @@ namespace IsometricMobile.Editor
         {
             return new[]
             {
-                new BusinessEventDefinition
-                {
-                    displayName = "Hari Biasa",
-                    description = "Pelanggan datang seperti biasa.",
-                    spawnIntervalMultiplier = 1f,
-                    patienceMultiplier = 1f,
-                    weight = 2.5f
-                },
-                new BusinessEventDefinition
-                {
-                    displayName = "Jam Makan Siang",
-                    description = "Karyawan kantor berdatangan. Antrean lebih ramai.",
-                    spawnIntervalMultiplier = 0.72f,
-                    patienceMultiplier = 0.90f,
-                    weight = 2f
-                },
-                new BusinessEventDefinition
-                {
-                    displayName = "Hujan Deras",
-                    description = "Jalanan sepi, pelanggan malas keluar.",
-                    spawnIntervalMultiplier = 1.45f,
-                    patienceMultiplier = 1.15f,
-                    weight = 2f
-                },
-                new BusinessEventDefinition
-                {
-                    displayName = "Promo Medsos",
-                    description = "Postingan promosi viral! Pelanggan membludak.",
-                    spawnIntervalMultiplier = 0.60f,
-                    patienceMultiplier = 0.85f,
-                    weight = 1.5f
-                },
-                new BusinessEventDefinition
-                {
-                    displayName = "Tanggal Tua",
-                    description = "Uang pelanggan menipis, kios cenderung sepi.",
-                    spawnIntervalMultiplier = 1.35f,
-                    patienceMultiplier = 1.05f,
-                    weight = 2f
-                },
-                new BusinessEventDefinition
-                {
-                    displayName = "Acara Sekolah",
-                    description = "Rombongan siswa datang setelah jam pulang.",
-                    spawnIntervalMultiplier = 0.70f,
-                    patienceMultiplier = 0.95f,
-                    weight = 1.5f
-                },
-                new BusinessEventDefinition
-                {
-                    displayName = "Libur Panjang",
-                    description = "Keluarga jalan-jalan dan mampir makan.",
-                    spawnIntervalMultiplier = 0.65f,
-                    patienceMultiplier = 1f,
-                    weight = 1.5f
-                }
+                BusinessEventDefinition.CreateRuntime("Hari Biasa", "Pelanggan datang seperti biasa.", CalendarEventKind.Normal, 1f, 1f, 0, "NORMAL"),
+                BusinessEventDefinition.CreateRuntime("Jam Makan Siang Kantoran", "Rush hour karyawan kantor jam 11:30–13:30!", CalendarEventKind.LunchRush, 0.95f, 0.88f, 0, "RUSH HOUR", "", 0f, 1f, false, false, true, 11.5f, 13.5f, 0.52f),
+                BusinessEventDefinition.CreateRuntime("Hujan Deras", "Jalanan sepi, tapi pesanan menu hangat/berkuah naik.", CalendarEventKind.Rain, 1.28f, 1.12f, 0, "HUJAN", "", 0f, 1f, true),
+                BusinessEventDefinition.CreateRuntime("Tanggal Muda / Gajian", "Pelanggan +30%, tip +25%!", CalendarEventKind.Payday, 0.77f, 1f, 0, "GAJIAN", "", 0.25f),
+                BusinessEventDefinition.CreateRuntime("Tanggal Tua", "Pelanggan sensitif harga & cari menu murah.", CalendarEventKind.EndOfMonth, 1.25f, 1.05f, 0, "HEMAT", "", 0f, 1.45f),
+                BusinessEventDefinition.CreateRuntime("Malam Minggu", "Ramai di jam 18:00–22:00!", CalendarEventKind.Weekend, 0.90f, 0.95f, 0, "MALMING", "", 0f, 1f, false, false, true, 18f, 22f, 0.58f),
+                BusinessEventDefinition.CreateRuntime("Kerja Bakti / Pengajian Kampung", "Pesanan borongan pagi!", CalendarEventKind.CommunityWork, 0.82f, 1.08f, 0, "BORONGAN", "", 0f, 1f, false, true, true, 6f, 10.5f, 0.65f)
             };
         }
 

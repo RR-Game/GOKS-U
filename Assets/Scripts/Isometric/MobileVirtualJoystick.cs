@@ -72,6 +72,12 @@ namespace IsometricMobile
 
         public void OnPointerDown(PointerEventData eventData)
         {
+            if (IsInputBlocked())
+            {
+                ResetJoystick();
+                return;
+            }
+
             if (_activePointerId != int.MinValue)
             {
                 return;
@@ -99,6 +105,12 @@ namespace IsometricMobile
 
         public void OnDrag(PointerEventData eventData)
         {
+            if (IsInputBlocked())
+            {
+                ResetJoystick();
+                return;
+            }
+
             if (eventData.pointerId != _activePointerId || background == null)
             {
                 return;
@@ -144,6 +156,11 @@ namespace IsometricMobile
 
             float rescaled = Mathf.InverseLerp(deadZone, 1f, magnitude);
             return raw.normalized * rescaled;
+        }
+
+        private static bool IsInputBlocked()
+        {
+            return IsometricMobile.Kitchen.CozyDialogueUI.IsDialogueOpen;
         }
 
         private void ResetJoystick()

@@ -4,17 +4,17 @@ using UnityEngine;
 namespace IsometricMobile.Kitchen
 {
     /// <summary>
-    /// Picks one business event for each day and applies its customer-flow multipliers.
-    /// Store rating is applied on top of the event, so a popular kiosk stays busy even
-    /// on quiet days and a badly rated kiosk stays quiet even during promotions.
+    /// Picks one business event for each day from registered BusinessEventDefinition assets
+    /// and applies flow multipliers (including dynamic peak-hour windows like Malam Minggu & Rush Hour).
     /// </summary>
     public class CustomerFlowEventManager : MonoBehaviour
     {
         [Header("References")]
         [SerializeField] private CustomerQueueManager queueManager;
         [SerializeField] private StoreRatingManager ratingManager;
+        [SerializeField] private GameDayManager dayManager;
 
-        [Header("Events")]
+        [Header("Indonesian Calendar Events (Assets/Data/Events/)")]
         [SerializeField] private BusinessEventDefinition[] eventPool;
 
         [Header("Base Flow")]
@@ -22,6 +22,8 @@ namespace IsometricMobile.Kitchen
         [SerializeField, Min(0.1f)] private float basePatienceScale = 1f;
 
         private StoreRatingManager _subscribedRatingManager;
+        private float _peakCheckTimer;
+        private bool _lastInPeakHour;
 
         public event Action OnEventChanged;
 
@@ -33,14 +35,67 @@ namespace IsometricMobile.Kitchen
         public string CurrentEventDescription =>
             CurrentEvent != null ? CurrentEvent.description : string.Empty;
 
+        public string CurrentEventBadge =>
+            CurrentEvent != null && !string.IsNullOrWhiteSpace(CurrentEvent.badgeText) ? CurrentEvent.badgeText : "NORMAL";
+
+        public string CurrentEventStrategyTip =>
+            CurrentEvent != null ? CurrentEvent.strategyTip : string.Empty;
+
         public CalendarEventKind CurrentEventKind =>
             CurrentEvent != null ? CurrentEvent.eventKind : CalendarEventKind.Normal;
 
         public int CurrentEventMoneyDelta =>
             CurrentEvent != null ? CurrentEvent.moneyDelta : 0;
 
+        public float CurrentTipBonusMultiplier =>
+            CurrentEvent != null ? Mathf.Max(0f, CurrentEvent.tipBonusMultiplier) : 0f;
+
+        public float CurrentPriceSensitivityMultiplier =>
+            CurrentEvent != null ? Mathf.Max(0.5f, CurrentEvent.priceSensitivityMultiplier) : 1f;
+
+        public bool BoostWarmDishes =>
+            CurrentEvent != null && CurrentEvent.boostWarmDishes;
+
+        public bool BulkMorningOrders =>
+            CurrentEvent != null && CurrentEvent.bulkMorningOrders;
+
+        public bool IsPeakHourActive => _lastInPeakHour;
+
         public float BaseSpawnInterval => baseSpawnInterval;
         public float BasePatienceScale => basePatienceScale;
+
+        private void Awake()
+        {
+            if (eventPool != null && eventPool.Length > 0)
+            {
+                BusinessCalendar.RegisterEvents(eventPool);
+            }
+            if (dayManager == null) dayManager = FindAnyObjectByType<GameDayManager>();
+        }
+
+        private void Update()
+        {
+            if (CurrentEvent == null || !CurrentEvent.hasPeakHourWindow)
+            {
+                return;
+            }
+
+            _peakCheckTimer -= Time.deltaTime;
+            if (_peakCheckTimer > 0f)
+            {
+                return;
+            }
+
+            _peakCheckTimer = 0.5f;
+            float hour = ResolveCurrentHour();
+            bool inPeak = CurrentEvent.IsWithinPeakHours(hour);
+            if (inPeak != _lastInPeakHour)
+            {
+                _lastInPeakHour = inPeak;
+                ApplyCurrentFlow();
+                OnEventChanged?.Invoke();
+            }
+        }
 
         public void Configure(
             CustomerQueueManager manager,
@@ -54,6 +109,10 @@ namespace IsometricMobile.Kitchen
             eventPool = pool;
             baseSpawnInterval = Mathf.Max(1f, spawnInterval);
             basePatienceScale = Mathf.Max(0.1f, patienceScale);
+            if (eventPool != null && eventPool.Length > 0)
+            {
+                BusinessCalendar.RegisterEvents(eventPool);
+            }
             SubscribeToRatingManager();
         }
 
@@ -67,12 +126,13 @@ namespace IsometricMobile.Kitchen
             UnsubscribeFromRatingManager();
         }
 
-        /// <summary>
-        /// Resolves the event for a specific day number. Calendar mode is deterministic:
-        /// the same date always yields the same event.
-        /// </summary>
         public void RollForDay(int dayNumber)
         {
+            if (eventPool != null && eventPool.Length > 0)
+            {
+                BusinessCalendar.RegisterEvents(eventPool);
+            }
+
             if (queueManager == null)
             {
                 Debug.LogWarning("[CustomerFlowEventManager] CustomerQueueManager reference is missing.");
@@ -83,14 +143,22 @@ namespace IsometricMobile.Kitchen
                 ? BusinessCalendar.ResolveEvent(dayNumber)
                 : PickEvent();
 
+            _lastInPeakHour = CurrentEvent != null && CurrentEvent.IsWithinPeakHours(ResolveCurrentHour());
             ApplyCurrentFlow();
             OnEventChanged?.Invoke();
         }
 
-        /// <summary>Legacy fallback used when no day number is available.</summary>
         public void RollForDay()
         {
             RollForDay(0);
+        }
+
+        private float ResolveCurrentHour()
+        {
+            if (dayManager == null) dayManager = FindAnyObjectByType<GameDayManager>();
+            if (dayManager != null) return dayManager.CurrentTimeMinutes / 60f;
+            if (GameSessionManager.Instance != null) return GameSessionManager.Instance.CurrentData.currentTimeMinutes / 60f;
+            return 10f;
         }
 
         private void ApplyCurrentFlow()
@@ -105,7 +173,10 @@ namespace IsometricMobile.Kitchen
 
             if (CurrentEvent != null)
             {
-                spawnInterval *= CurrentEvent.spawnIntervalMultiplier;
+                float eventSpawnMult = _lastInPeakHour && CurrentEvent.hasPeakHourWindow
+                    ? CurrentEvent.peakSpawnIntervalMultiplier
+                    : CurrentEvent.spawnIntervalMultiplier;
+                spawnInterval *= eventSpawnMult;
                 patienceScale *= CurrentEvent.patienceMultiplier;
             }
 
@@ -145,17 +216,11 @@ namespace IsometricMobile.Kitchen
             for (int i = 0; i < eventPool.Length; i++)
             {
                 BusinessEventDefinition candidate = eventPool[i];
-                if (candidate == null)
-                {
-                    continue;
-                }
+                if (candidate == null) continue;
 
                 lastValid = candidate;
                 roll -= Mathf.Max(0.1f, candidate.weight);
-                if (roll <= 0f)
-                {
-                    return candidate;
-                }
+                if (roll <= 0f) return candidate;
             }
 
             return lastValid;
@@ -163,11 +228,7 @@ namespace IsometricMobile.Kitchen
 
         private void SubscribeToRatingManager()
         {
-            if (_subscribedRatingManager == ratingManager)
-            {
-                return;
-            }
-
+            if (_subscribedRatingManager == ratingManager) return;
             UnsubscribeFromRatingManager();
 
             if (ratingManager != null)
@@ -179,11 +240,7 @@ namespace IsometricMobile.Kitchen
 
         private void UnsubscribeFromRatingManager()
         {
-            if (_subscribedRatingManager == null)
-            {
-                return;
-            }
-
+            if (_subscribedRatingManager == null) return;
             _subscribedRatingManager.OnRatingChanged -= HandleRatingChanged;
             _subscribedRatingManager = null;
         }

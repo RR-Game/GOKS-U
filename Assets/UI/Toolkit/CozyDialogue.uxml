@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="CozyDialogue.uss" />
+    <ui:VisualElement name="DialogueBackdrop" class="dlg-backdrop" picking-mode="Position">
+        <ui:VisualElement name="DialogueContainer" class="dlg-container" picking-mode="Position">
+            <ui:VisualElement name="DialogueBox" class="dlg-box" picking-mode="Position">
+                <ui:Label name="BodyLabel" text="" class="dlg-body-text" />
+                <ui:VisualElement class="dlg-footer">
+                    <ui:Label name="ContinueHint" text="Ketuk untuk lanjut ▼" class="dlg-continue-hint" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="SpeakerPill" class="dlg-speaker-pill" picking-mode="Ignore">
+                <ui:Label name="SpeakerLabel" text="Pak Budi" class="dlg-speaker-text" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

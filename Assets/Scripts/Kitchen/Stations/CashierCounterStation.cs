@@ -45,11 +45,9 @@ namespace IsometricMobile.Kitchen
             }
 
             KitchenItemInstance dish = player.TakeHeldItem();
-            int comboStep = queueManager.AdvanceServeCombo();
             queueManager.ServeFrontCustomer(dish);
             player.GetComponent<PlayerVitals>()?.ConsumeEnergy(1.0f);
             WorldFloatingText.PunchScale(transform, 0.18f, 0.15f);
-            AudioManager.Instance?.PlayComboSfx(AudioManager.Instance.cashRegister, comboStep);
         }
 
         public void SetHighlighted(bool highlighted)

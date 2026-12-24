@@ -25,7 +25,7 @@ namespace IsometricMobile.Kitchen
 			public Text buttonLabel;
 		}
 
-		private enum PhonePage { Home, AturHarga, Upgrade, Stok, Resep, Stat, Bank, Notice }
+		private enum PhonePage { Home, AturHarga, Upgrade, Stok, Resep, Stat, Bank, Ojol, Settings, Notice }
 		private enum PhoneAppTab { Toko, Stat, Bank }
 		private enum TokoSubTab { Upgrade, Stok }
 
@@ -185,6 +185,7 @@ namespace IsometricMobile.Kitchen
 		private Uitk.VisualElement _tkBackdrop;
 		private Uitk.VisualElement _tkFrame;
 		private Uitk.Label _tkMoneyText;
+		private Uitk.Button _tkSettingsBtn;
 		private Uitk.Button _tkCloseBtn;
 		private Uitk.VisualElement _tkHomePage;
 		private Uitk.VisualElement _tkSubContainer;
@@ -198,6 +199,16 @@ namespace IsometricMobile.Kitchen
 		private Uitk.Button _tkAppResepBtn;
 		private Uitk.Button _tkAppStatBtn;
 		private Uitk.Button _tkAppBankBtn;
+		private Uitk.Button _tkAppOjolBtn;
+		private Uitk.Label _tkAppOjolBadge;
+		private Uitk.VisualElement _tkOjolPage;
+		private Uitk.Label _tkOjolHeaderInfo;
+		private Uitk.ScrollView _tkOjolScrollView;
+		private Uitk.Label _tkOjolEmptyText;
+		private OjolOrderManager _subscribedOjol;
+		private GameObject _hpOjolBadgeGo;
+		private Text _hpOjolBadgeText;
+		private float _ojolUiTickTimer;
 
 		private Uitk.Button _tkNavHomeBtn;
 		private Uitk.Button _tkNavHargaBtn;
@@ -218,6 +229,8 @@ namespace IsometricMobile.Kitchen
 		private Uitk.Button _tkChillerUpgradeBtn;
 		private Uitk.Label _tkPantryInfoText;
 		private Uitk.Button _tkPantryUpgradeBtn;
+		private Uitk.Label _tkOjolCounterInfoText;
+		private Uitk.Button _tkOjolCounterUpgradeBtn;
 
 		private Uitk.VisualElement _tkStokPage;
 		private Uitk.Button _tkStokTabChillerBtn;
@@ -259,12 +272,39 @@ namespace IsometricMobile.Kitchen
 		private Uitk.Label _tkStatServedValue;
 		private Uitk.Label _tkStatLostValue;
 		private Uitk.Label _tkStatMoneyValue;
+		private Uitk.Label _tkHomeEventTitle;
+		private Uitk.Label _tkHomeEventBadge;
+		private Uitk.Label _tkHomeEventTip;
+		private Uitk.Label _tkStatEventTitle;
+		private Uitk.Label _tkStatEventBadge;
+		private Uitk.Label _tkStatEventTip;
 
 		private Uitk.VisualElement _tkBankPage;
+		private Uitk.Label _tkBankDebtBadge;
+		private Uitk.Label _tkBankDebtRemainingText;
+		private Uitk.Label _tkBankDebtProgressText;
+		private Uitk.VisualElement _tkBankDebtProgressFill;
+		private Uitk.Button _tkBankPay50Btn;
+		private Uitk.Button _tkBankPay100Btn;
+		private Uitk.Button _tkBankPayAllBtn;
+		private Uitk.Label _tkBankFeedbackText;
+		private Uitk.Label _tkBankRentBadge;
+		private Uitk.Label _tkBankRentDueText;
+		private Uitk.Label _tkBankRentAmountText;
+		private Uitk.Button _tkBankPayRentBtn;
+		private string _bankFeedbackMessage = string.Empty;
+		private bool _bankFeedbackIsError;
+		private Uitk.VisualElement _tkSettingsPage;
+		private Uitk.Slider _tkSfxSlider;
+		private Uitk.Label _tkSfxValue;
+		private Uitk.Slider _tkBgmSlider;
+		private Uitk.Label _tkBgmValue;
+		private Uitk.Button _tkAudioResetBtn;
 		private Uitk.VisualElement _tkNoticePage;
+		private float _lastSliderSfxPreviewTime;
 		private Uitk.Label _tkNoticeText;
 
-		private bool IsPhoneOpen => _usingToolkit ? _isToolkitOpen : (_phoneOverlay != null && _phoneOverlay.activeSelf);
+		public bool IsPhoneOpen => _usingToolkit ? _isToolkitOpen : (_phoneOverlay != null && _phoneOverlay.activeSelf);
 
 		private bool IsInsideKios => FindAnyObjectByType<KitchenEditModeController>() != null;
 
@@ -310,6 +350,25 @@ namespace IsometricMobile.Kitchen
 			if (_usingToolkit && _isToolkitOpen)
 			{
 				ApplyToolkitSafeAreaIfNeeded();
+			}
+
+			OjolOrderManager ojol = OjolOrderManager.Instance;
+			if (ojol != _subscribedOjol)
+			{
+				if (_subscribedOjol != null) _subscribedOjol.OnOrdersChanged -= HandleOjolOrdersChanged;
+				_subscribedOjol = ojol;
+				if (_subscribedOjol != null) _subscribedOjol.OnOrdersChanged += HandleOjolOrdersChanged;
+				RefreshOjolBadges();
+			}
+
+			if (_usingToolkit && _isToolkitOpen && _currentPage == PhonePage.Ojol && _subscribedOjol != null)
+			{
+				_ojolUiTickTimer -= Time.unscaledDeltaTime;
+				if (_ojolUiTickTimer <= 0f)
+				{
+					_ojolUiTickTimer = 0.5f;
+					RefreshToolkitOjolPage();
+				}
 			}
 		}
 
@@ -437,6 +496,7 @@ namespace IsometricMobile.Kitchen
 
 			_tkFrame = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "PhoneFrame");
 			_tkMoneyText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "MoneyText");
+			_tkSettingsBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "SettingsBtn");
 			_tkCloseBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "CloseBtn");
 			_tkHomePage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "HomePage");
 			_tkSubContainer = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "SubPageContainer");
@@ -450,6 +510,12 @@ namespace IsometricMobile.Kitchen
 			_tkAppResepBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "AppResepBtn");
 			_tkAppStatBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "AppStatBtn");
 			_tkAppBankBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "AppBankBtn");
+			_tkAppOjolBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "AppOjolBtn");
+			_tkAppOjolBadge = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "AppOjolBadge");
+			_tkOjolPage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "OjolPage");
+			_tkOjolHeaderInfo = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "OjolHeaderInfo");
+			_tkOjolScrollView = Uitk.UQueryExtensions.Q<Uitk.ScrollView>(root, "OjolScrollView");
+			_tkOjolEmptyText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "OjolEmptyText");
 
 			_tkNavHomeBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "NavHomeBtn");
 			_tkNavHargaBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "NavHargaBtn");
@@ -470,6 +536,8 @@ namespace IsometricMobile.Kitchen
 			_tkChillerUpgradeBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "ChillerUpgradeBtn");
 			_tkPantryInfoText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "PantryInfoText");
 			_tkPantryUpgradeBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "PantryUpgradeBtn");
+			_tkOjolCounterInfoText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "OjolCounterInfoText");
+			_tkOjolCounterUpgradeBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "OjolCounterUpgradeBtn");
 
 			_tkStokPage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "StokPage");
 			_tkStokTabChillerBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "StokTabChillerBtn");
@@ -519,15 +587,119 @@ namespace IsometricMobile.Kitchen
 			_tkStatServedValue = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StatServedValue");
 			_tkStatLostValue = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StatLostValue");
 			_tkStatMoneyValue = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StatMoneyValue");
+			_tkHomeEventTitle = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "HomeEventTitle");
+			_tkHomeEventBadge = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "HomeEventBadge");
+			_tkHomeEventTip = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "HomeEventTip");
+			_tkStatEventTitle = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StatEventTitle");
+			_tkStatEventBadge = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StatEventBadge");
+			_tkStatEventTip = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "StatEventTip");
 
 			_tkBankPage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "BankPage");
+			_tkBankDebtBadge = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "BankDebtBadge");
+			_tkBankDebtRemainingText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "BankDebtRemainingText");
+			_tkBankDebtProgressText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "BankDebtProgressText");
+			_tkBankDebtProgressFill = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "BankDebtProgressFill");
+			_tkBankPay50Btn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "BankPay50Btn");
+			_tkBankPay100Btn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "BankPay100Btn");
+			_tkBankPayAllBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "BankPayAllBtn");
+			_tkBankFeedbackText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "BankFeedbackText");
+			_tkBankRentBadge = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "BankRentBadge");
+			_tkBankRentDueText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "BankRentDueText");
+			_tkBankRentAmountText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "BankRentAmountText");
+			_tkBankPayRentBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "BankPayRentBtn");
+
+			if (_tkBankPay50Btn != null) { _tkBankPay50Btn.focusable = false; _tkBankPay50Btn.clicked += () => HandleBankPayDebt(50000); }
+			if (_tkBankPay100Btn != null) { _tkBankPay100Btn.focusable = false; _tkBankPay100Btn.clicked += () => HandleBankPayDebt(100000); }
+			if (_tkBankPayAllBtn != null) { _tkBankPayAllBtn.focusable = false; _tkBankPayAllBtn.clicked += () => HandleBankPayDebt(int.MaxValue); }
+			if (_tkBankPayRentBtn != null) { _tkBankPayRentBtn.focusable = false; _tkBankPayRentBtn.clicked += HandleBankPayRent; }
+
+			_tkSettingsPage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "SettingsPage");
+			_tkSfxSlider = Uitk.UQueryExtensions.Q<Uitk.Slider>(root, "SfxVolumeSlider");
+			_tkSfxValue = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "SfxVolumeValue");
+			_tkBgmSlider = Uitk.UQueryExtensions.Q<Uitk.Slider>(root, "BgmVolumeSlider");
+			_tkBgmValue = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "BgmVolumeValue");
+			_tkAudioResetBtn = Uitk.UQueryExtensions.Q<Uitk.Button>(root, "AudioResetBtn");
 			_tkNoticePage = Uitk.UQueryExtensions.Q<Uitk.VisualElement>(root, "NoticePage");
 			_tkNoticeText = Uitk.UQueryExtensions.Q<Uitk.Label>(root, "NoticeText");
+
+			if (_tkSettingsBtn != null) _tkSettingsBtn.focusable = false;
+			if (_tkAudioResetBtn != null) _tkAudioResetBtn.focusable = false;
+			if (_tkSfxSlider != null)
+			{
+				Uitk.INotifyValueChangedExtensions.RegisterValueChangedCallback(_tkSfxSlider, evt =>
+				{
+					float v = Mathf.Clamp01(evt.newValue);
+					if (AudioManager.Instance != null)
+					{
+						AudioManager.Instance.SetSfxVolume(v, save: true);
+					}
+					else
+					{
+						PlayerPrefs.SetFloat(AudioManager.SfxVolumePrefKey, v);
+						PlayerPrefs.Save();
+					}
+					if (_tkSfxValue != null) _tkSfxValue.text = $"{Mathf.RoundToInt(v * 100f)}%";
+					if (Time.unscaledTime - _lastSliderSfxPreviewTime >= 0.14f)
+					{
+						_lastSliderSfxPreviewTime = Time.unscaledTime;
+						AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick, 0.7f);
+					}
+				});
+			}
+			if (_tkBgmSlider != null)
+			{
+				Uitk.INotifyValueChangedExtensions.RegisterValueChangedCallback(_tkBgmSlider, evt =>
+				{
+					float v = Mathf.Clamp01(evt.newValue);
+					if (AudioManager.Instance != null)
+					{
+						AudioManager.Instance.SetBgmVolume(v, save: true);
+					}
+					else
+					{
+						PlayerPrefs.SetFloat(AudioManager.BgmVolumePrefKey, v);
+						PlayerPrefs.Save();
+					}
+					if (_tkBgmValue != null) _tkBgmValue.text = $"{Mathf.RoundToInt(v * 100f)}%";
+				});
+			}
+			if (_tkAudioResetBtn != null)
+			{
+				_tkAudioResetBtn.clicked += () =>
+				{
+					AudioManager.Instance?.SetSfxVolume(1f, save: true);
+					AudioManager.Instance?.SetBgmVolume(1f, save: true);
+					if (AudioManager.Instance == null)
+					{
+						PlayerPrefs.SetFloat(AudioManager.SfxVolumePrefKey, 1f);
+						PlayerPrefs.SetFloat(AudioManager.BgmVolumePrefKey, 1f);
+						PlayerPrefs.Save();
+					}
+					SyncAudioSliders();
+					AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick);
+				};
+			}
+
+			if (_tkSettingsBtn != null)
+			{
+				_tkSettingsBtn.clicked += () =>
+				{
+					if (_currentPage == PhonePage.Settings)
+					{
+						ShowManualPage(PhonePage.Home, "Home");
+					}
+					else
+					{
+						ShowManualPage(PhonePage.Settings, "Pengaturan Audio");
+					}
+				};
+			}
 
 			ConfigureScrollTouch(_tkPriceScrollView);
 			ConfigureScrollTouch(_tkStokScrollView);
 			ConfigureScrollTouch(_tkResepScrollView);
 			ConfigureScrollTouch(_tkResepDetailView);
+			ConfigureScrollTouch(_tkOjolScrollView);
 
 			if (_tkCloseBtn != null) _tkCloseBtn.clicked += () =>
 			{
@@ -549,6 +721,7 @@ namespace IsometricMobile.Kitchen
 			if (_tkAppResepBtn != null) _tkAppResepBtn.clicked += () => ShowManualPage(PhonePage.Resep, "Buku Resep");
 			if (_tkAppStatBtn != null) _tkAppStatBtn.clicked += () => ShowManualPage(PhonePage.Stat, "Statistik Warung");
 			if (_tkAppBankBtn != null) _tkAppBankBtn.clicked += () => ShowManualPage(PhonePage.Bank, "Bank & Pinjaman");
+			if (_tkAppOjolBtn != null) _tkAppOjolBtn.clicked += OpenOjolFromPhone;
 
 			if (_tkStokTabChillerBtn != null) _tkStokTabChillerBtn.clicked += () =>
 			{
@@ -581,6 +754,11 @@ namespace IsometricMobile.Kitchen
 				EquipmentVisualSource.Pantry,
 				_stock != null ? _stock.GetLevel("pantry") + 1 : 1,
 				() => _stock != null && _stock.TryUpgradeContainer("pantry", _queue));
+			if (_tkOjolCounterUpgradeBtn != null)
+			{
+				_tkOjolCounterUpgradeBtn.focusable = false;
+				_tkOjolCounterUpgradeBtn.clicked += HandleBuyOjolCounter;
+			}
 		}
 
 		private static void ConfigureScrollTouch(Uitk.ScrollView sv)
@@ -736,6 +914,17 @@ namespace IsometricMobile.Kitchen
 			KitchenEditModeController.Instance?.SetEditMode(true);
 		}
 
+		private void OpenOjolFromPhone()
+		{
+			if (!IsInsideKios)
+			{
+				ShowOutsideKiosNotice("Orderan Ojol");
+				return;
+			}
+
+			ShowManualPage(PhonePage.Ojol, "Orderan Ojol");
+		}
+
 		private void OpenUpgradeFromPhone()
 		{
 			if (!IsInsideKios)
@@ -773,6 +962,7 @@ namespace IsometricMobile.Kitchen
 			{
 				_tkAppDapurBtn?.EnableInClassList("app-card--dimmed", !insideKios);
 				_tkAppUpgradeBtn?.EnableInClassList("app-card--dimmed", !insideKios);
+				_tkAppOjolBtn?.EnableInClassList("app-card--dimmed", !insideKios);
 				_tkNavUpgradeBtn?.EnableInClassList("nav-tab--dimmed", !insideKios);
 			}
 		}
@@ -807,6 +997,8 @@ namespace IsometricMobile.Kitchen
 				SetTkSubPageVisible(_tkResepPage, page == PhonePage.Resep);
 				SetTkSubPageVisible(_tkStatPage, page == PhonePage.Stat);
 				SetTkSubPageVisible(_tkBankPage, page == PhonePage.Bank);
+				SetTkSubPageVisible(_tkOjolPage, page == PhonePage.Ojol);
+				SetTkSubPageVisible(_tkSettingsPage, page == PhonePage.Settings);
 				SetTkSubPageVisible(_tkNoticePage, page == PhonePage.Notice);
 
 				UpdateToolkitBottomNavHighlight(page);
@@ -1087,6 +1279,11 @@ namespace IsometricMobile.Kitchen
 
 		private void UnsubscribeEvents()
 		{
+			if (_subscribedOjol != null)
+			{
+				_subscribedOjol.OnOrdersChanged -= HandleOjolOrdersChanged;
+				_subscribedOjol = null;
+			}
 			if (_menu != null) _menu.OnMenuChanged -= Refresh;
 			if (_queue != null) _queue.OnStatsChanged -= Refresh;
 			if (_riceCooker != null) _riceCooker.OnCookerChanged -= Refresh;
@@ -1248,12 +1445,19 @@ namespace IsometricMobile.Kitchen
 				RefreshStockText();
 			}
 
+			RefreshOjolCounterUpgradeRow();
+
 			if (_usingToolkit)
 			{
 				if (_currentPage == PhonePage.AturHarga) RefreshToolkitPriceRows();
 				if (_currentPage == PhonePage.Stok) RefreshToolkitStokPage();
+				RefreshToolkitEventBanners();
+				RefreshOjolBadges();
 				if (_currentPage == PhonePage.Resep) RefreshToolkitResepPage();
 				if (_currentPage == PhonePage.Stat) RefreshToolkitStatText();
+				if (_currentPage == PhonePage.Ojol) RefreshToolkitOjolPage();
+				if (_currentPage == PhonePage.Bank) RefreshToolkitBankPage();
+				if (_currentPage == PhonePage.Settings) SyncAudioSliders();
 			}
 			else if (_isManualCanvas)
 			{
@@ -1262,6 +1466,159 @@ namespace IsometricMobile.Kitchen
 				if (_currentPage == PhonePage.Resep) RefreshResepPage();
 				if (_currentPage == PhonePage.Stat) RefreshStatText();
 			}
+		}
+
+		private void HandleBankPayDebt(int requestedAmount)
+		{
+			GameSessionManager session = GameSessionManager.Instance;
+			if (session == null || session.CurrentData == null) return;
+
+			if (session.CurrentData.debtRemaining <= 0)
+			{
+				SetBankFeedback("Hutang modal Pak Budi sudah lunas!", false);
+				RefreshToolkitBankPage();
+				return;
+			}
+
+			int targetAmount = requestedAmount == int.MaxValue
+				? session.CurrentData.debtRemaining
+				: Mathf.Min(requestedAmount, session.CurrentData.debtRemaining);
+
+			if (!session.TryPayDebt(targetAmount, out int paid))
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+				SetBankFeedback($"Uang tidak cukup! Butuh Rp {targetAmount:N0}.", true);
+				RefreshToolkitBankPage();
+				return;
+			}
+
+			if (session.CurrentData.debtRemaining <= 0)
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.upgradeChime);
+				SetBankFeedback($"Lunas! Terima kasih telah membayar Rp {paid:N0}.", false);
+			}
+			else
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.cashRegister);
+				SetBankFeedback($"Cicilan Rp {paid:N0} berhasil dibayar!", false);
+			}
+			Refresh();
+		}
+
+		private void HandleBankPayRent()
+		{
+			GameSessionManager session = GameSessionManager.Instance;
+			if (session == null || session.CurrentData == null) return;
+
+			int rent = Mathf.Max(0, session.CurrentData.weeklyRentAmount);
+			if (!session.TryPayWeeklyRent(out int paid))
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+				SetBankFeedback($"Uang kurang untuk sewa minggu ini (Rp {rent:N0}).", true);
+				RefreshToolkitBankPage();
+				return;
+			}
+
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.cashRegister);
+			SetBankFeedback($"Sewa Rp {paid:N0} lunas! Berikutnya Hari ke-{session.CurrentData.nextRentDueDay}.", false);
+			Refresh();
+		}
+
+		private void SetBankFeedback(string message, bool isError)
+		{
+			_bankFeedbackMessage = message;
+			_bankFeedbackIsError = isError;
+		}
+
+		private void RefreshToolkitBankPage()
+		{
+			GameSessionManager session = GameSessionManager.Instance;
+			GameSaveData data = session != null ? session.CurrentData : null;
+			int debtRem = data != null ? Mathf.Max(0, data.debtRemaining) : GameSaveData.DefaultInitialDebt;
+			int debtTotal = data != null ? Mathf.Max(GameSaveData.DefaultInitialDebt, data.debtTotal, debtRem) : GameSaveData.DefaultInitialDebt;
+			int paid = Mathf.Max(0, debtTotal - debtRem);
+			float ratio = debtTotal > 0 ? Mathf.Clamp01((float)paid / debtTotal) : 1f;
+			int pct = Mathf.RoundToInt(ratio * 100f);
+			int money = GetCurrentMoney();
+			bool isPaidOff = debtRem <= 0;
+
+			if (_tkBankDebtRemainingText != null)
+			{
+				_tkBankDebtRemainingText.text = isPaidOff ? "LUNAS!" : $"Rp {debtRem:N0}";
+				_tkBankDebtRemainingText.EnableInClassList("bank-big-amount--paid", isPaidOff);
+			}
+			if (_tkBankDebtBadge != null)
+			{
+				_tkBankDebtBadge.text = isPaidOff ? "LUNAS" : "CICILAN";
+				_tkBankDebtBadge.EnableInClassList("bank-badge--paid", isPaidOff);
+				_tkBankDebtBadge.EnableInClassList("bank-badge--debt", !isPaidOff);
+			}
+			if (_tkBankDebtProgressText != null)
+			{
+				_tkBankDebtProgressText.text = $"Terbayar: Rp {paid:N0} / Rp {debtTotal:N0} ({pct}%)";
+			}
+			if (_tkBankDebtProgressFill != null)
+			{
+				_tkBankDebtProgressFill.style.width = new Uitk.Length(ratio * 100f, Uitk.LengthUnit.Percent);
+			}
+
+			if (_tkBankPay50Btn != null) _tkBankPay50Btn.SetEnabled(!isPaidOff && money >= Mathf.Min(50000, debtRem));
+			if (_tkBankPay100Btn != null) _tkBankPay100Btn.SetEnabled(!isPaidOff && money >= Mathf.Min(100000, debtRem));
+			if (_tkBankPayAllBtn != null) _tkBankPayAllBtn.SetEnabled(!isPaidOff && money >= debtRem);
+
+			if (_tkBankFeedbackText != null)
+			{
+				bool hasMsg = !string.IsNullOrEmpty(_bankFeedbackMessage);
+				_tkBankFeedbackText.text = _bankFeedbackMessage;
+				_tkBankFeedbackText.EnableInClassList("bank-feedback-text--visible", hasMsg);
+				_tkBankFeedbackText.EnableInClassList("bank-feedback-text--error", _bankFeedbackIsError);
+			}
+
+			// Sewa mingguan
+			int day = data != null ? Mathf.Max(1, data.dayNumber) : 1;
+			int dueDay = data != null && data.nextRentDueDay > 0 ? data.nextRentDueDay : 7;
+			int rentAmt = data != null && data.weeklyRentAmount > 0 ? data.weeklyRentAmount : GameSaveData.DefaultWeeklyRent;
+			int daysLeft = dueDay - day;
+
+			if (_tkBankRentDueText != null)
+			{
+				_tkBankRentDueText.text = daysLeft <= 0
+					? $"Jatuh tempo HARI INI! (Hari ke-{dueDay})"
+					: $"Jatuh tempo: Hari ke-{dueDay} ({daysLeft} hari lagi)";
+			}
+			if (_tkBankRentAmountText != null)
+			{
+				_tkBankRentAmountText.text = $"Tagihan Mingguan: Rp {rentAmt:N0}";
+			}
+			if (_tkBankRentBadge != null)
+			{
+				bool overdue = daysLeft <= 0;
+				bool soon = daysLeft > 0 && daysLeft <= 2;
+				_tkBankRentBadge.text = overdue ? "JATUH TEMPO" : (soon ? "SEGERA" : "AMAN");
+				_tkBankRentBadge.EnableInClassList("bank-badge--debt", overdue);
+				_tkBankRentBadge.EnableInClassList("bank-badge--warn", soon);
+				_tkBankRentBadge.EnableInClassList("bank-badge--safe", !overdue && !soon);
+			}
+			if (_tkBankPayRentBtn != null)
+			{
+				_tkBankPayRentBtn.text = $"Bayar Sewa (Rp {rentAmt:N0})";
+				_tkBankPayRentBtn.SetEnabled(money >= rentAmt);
+			}
+		}
+
+		private void SyncAudioSliders()
+		{
+			float sfx = AudioManager.Instance != null
+				? AudioManager.Instance.SfxVolume
+				: Mathf.Clamp01(PlayerPrefs.GetFloat(AudioManager.SfxVolumePrefKey, 1f));
+			float bgm = AudioManager.Instance != null
+				? AudioManager.Instance.BgmVolume
+				: Mathf.Clamp01(PlayerPrefs.GetFloat(AudioManager.BgmVolumePrefKey, 1f));
+
+			_tkSfxSlider?.SetValueWithoutNotify(sfx);
+			_tkBgmSlider?.SetValueWithoutNotify(bgm);
+			if (_tkSfxValue != null) _tkSfxValue.text = $"{Mathf.RoundToInt(sfx * 100f)}%";
+			if (_tkBgmValue != null) _tkBgmValue.text = $"{Mathf.RoundToInt(bgm * 100f)}%";
 		}
 
 		private void ApplyToolkitUpgradeRow(Uitk.Label infoLbl, Uitk.Button btn, string info, bool isMax, int cost)
@@ -3088,6 +3445,462 @@ namespace IsometricMobile.Kitchen
 			if (_tkStatServedValue != null) _tkStatServedValue.text = $"{served} orang";
 			if (_tkStatLostValue != null) _tkStatLostValue.text = $"{lost} orang";
 			if (_tkStatMoneyValue != null) _tkStatMoneyValue.text = $"Rp {money:N0}";
+			RefreshToolkitEventBanners();
+		}
+
+		private void RefreshToolkitEventBanners()
+		{
+			CustomerFlowEventManager flow = FindAnyObjectByType<CustomerFlowEventManager>();
+			int day = _dayManager != null ? _dayManager.DayNumber : (GameSessionManager.Instance != null ? GameSessionManager.Instance.DayNumber : 1);
+			BusinessEventDefinition ev = (flow != null && flow.CurrentEvent != null)
+				? flow.CurrentEvent
+				: BusinessCalendar.ResolveEvent(day);
+
+			string title = ev != null ? ev.displayName : "Hari Biasa";
+			string badge = (ev != null && !string.IsNullOrWhiteSpace(ev.badgeText)) ? ev.badgeText : "NORMAL";
+			string tip = (ev != null && !string.IsNullOrWhiteSpace(ev.strategyTip))
+				? ev.strategyTip
+				: (ev != null ? ev.description : "Cek stok Chiller & Pantry sebelum buka kios.");
+			Color badgeColor = ev != null ? ev.accentColor : new Color32(227, 155, 59, 255);
+
+			if (_tkHomeEventTitle != null) _tkHomeEventTitle.text = title;
+			if (_tkHomeEventBadge != null)
+			{
+				_tkHomeEventBadge.text = badge;
+				_tkHomeEventBadge.style.backgroundColor = badgeColor;
+			}
+			if (_tkHomeEventTip != null) _tkHomeEventTip.text = tip;
+
+			if (_tkStatEventTitle != null) _tkStatEventTitle.text = title;
+			if (_tkStatEventBadge != null)
+			{
+				_tkStatEventBadge.text = badge;
+				_tkStatEventBadge.style.backgroundColor = badgeColor;
+			}
+			if (_tkStatEventTip != null) _tkStatEventTip.text = tip;
+		}
+
+		private void HandleOjolOrdersChanged()
+		{
+			RefreshOjolBadges();
+			if (_usingToolkit && _isToolkitOpen && _currentPage == PhonePage.Ojol)
+			{
+				RefreshToolkitOjolPage();
+			}
+		}
+
+		private void RefreshOjolBadges()
+		{
+			int pending = OjolOrderManager.Instance != null ? OjolOrderManager.Instance.PendingCount : 0;
+
+			if (_tkAppOjolBadge != null)
+			{
+				_tkAppOjolBadge.text = pending.ToString();
+				_tkAppOjolBadge.style.display = pending > 0 ? Uitk.DisplayStyle.Flex : Uitk.DisplayStyle.None;
+			}
+
+			EnsureHpButtonBadge();
+			if (_hpOjolBadgeGo != null)
+			{
+				_hpOjolBadgeGo.SetActive(pending > 0);
+				if (_hpOjolBadgeText != null) _hpOjolBadgeText.text = pending.ToString();
+			}
+		}
+
+		private void EnsureHpButtonBadge()
+		{
+			if (_hpOjolBadgeGo != null || openPhoneButton == null) return;
+
+			Transform existing = openPhoneButton.transform.Find("HpOjolBadge");
+			if (existing != null)
+			{
+				_hpOjolBadgeGo = existing.gameObject;
+				_hpOjolBadgeText = existing.GetComponentInChildren<Text>();
+				return;
+			}
+
+			Image badgeImg = RuntimeUiFactory.CreateImage(openPhoneButton.transform, "HpOjolBadge", new Color32(216, 67, 54, 255), false);
+			if (RuntimeUiFactory.CozyCircleSprite != null) badgeImg.sprite = RuntimeUiFactory.CozyCircleSprite;
+			RuntimeUiFactory.SetRect(
+				badgeImg.rectTransform,
+				new Vector2(1f, 1f),
+				new Vector2(1f, 1f),
+				new Vector2(0.5f, 0.5f),
+				new Vector2(-4f, -4f),
+				new Vector2(34f, 34f));
+
+			Text txt = RuntimeUiFactory.CreateText(badgeImg.transform, "Count", "0", 19, Color.white, TextAnchor.MiddleCenter);
+			txt.fontStyle = FontStyle.Bold;
+			RuntimeUiFactory.Stretch(txt.rectTransform);
+
+			_hpOjolBadgeGo = badgeImg.gameObject;
+			_hpOjolBadgeText = txt;
+			_hpOjolBadgeGo.SetActive(false);
+		}
+
+		private void HandleBuyOjolCounter()
+		{
+			GameSessionManager session = GameSessionManager.Instance;
+			if (session == null || session.CurrentData == null) return;
+			int cost = OjolOrderManager.Instance != null ? OjolOrderManager.Instance.OjolCounterCost : GameSaveData.DefaultOjolCounterCost;
+			if (session.HasOjolCounter) return;
+
+			if (session.TryPurchaseOjolCounter(cost))
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.upgradeChime);
+				KitchenEditModeController.Instance?.ShowToast("Counter Pickup Ojol terpasang! Order Ojol aktif.", 3.0f);
+				Refresh();
+			}
+			else
+			{
+				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
+				KitchenEditModeController.Instance?.ShowToast($"Uang tidak cukup (butuh Rp {cost:N0}).", 2.2f);
+			}
+		}
+
+		private void RefreshOjolCounterUpgradeRow()
+		{
+			if (_tkOjolCounterInfoText == null && _tkOjolCounterUpgradeBtn == null) return;
+			GameSessionManager session = GameSessionManager.Instance;
+			bool hasCounter = session != null && session.HasOjolCounter;
+			bool unlocked = session != null && session.IsOjolUnlocked;
+			int cost = OjolOrderManager.Instance != null ? OjolOrderManager.Instance.OjolCounterCost : GameSaveData.DefaultOjolCounterCost;
+
+			if (_tkOjolCounterInfoText != null)
+			{
+				_tkOjolCounterInfoText.text = hasCounter
+					? "COUNTER PICKUP OJOL\nSudah terpasang (3 slot)"
+					: "COUNTER PICKUP OJOL\nMeja khusus ambil driver Ojol";
+			}
+
+			if (_tkOjolCounterUpgradeBtn != null)
+			{
+				if (hasCounter)
+				{
+					_tkOjolCounterUpgradeBtn.text = "TERPASANG";
+					_tkOjolCounterUpgradeBtn.SetEnabled(false);
+				}
+				else
+				{
+					_tkOjolCounterUpgradeBtn.text = unlocked ? $"BELI Rp {cost:N0}" : $"BELI Rp {cost:N0}";
+					_tkOjolCounterUpgradeBtn.SetEnabled(GetCurrentMoney() >= cost);
+				}
+			}
+		}
+
+		private void RefreshToolkitOjolPage()
+		{
+			if (_tkOjolScrollView == null) return;
+			_tkOjolScrollView.Clear();
+
+			OjolOrderManager mgr = OjolOrderManager.Instance;
+			GameSessionManager session = GameSessionManager.Instance;
+			float feeRatio = mgr != null ? mgr.AppFeeRatio : 0.20f;
+			int feePct = Mathf.RoundToInt(feeRatio * 100f);
+
+			bool isUnlocked = session != null && session.IsOjolUnlocked;
+			bool hasCounter = session != null && session.HasOjolCounter;
+			bool activeMerchant = isUnlocked && hasCounter;
+
+			if (_tkOjolEmptyText != null)
+			{
+				_tkOjolEmptyText.style.display = Uitk.DisplayStyle.None;
+			}
+
+			if (!activeMerchant)
+			{
+				if (_tkOjolHeaderInfo != null) _tkOjolHeaderInfo.text = "Merchant Ojol • Belum Aktif";
+
+				float curRating = 0.5f;
+				int unlockedMenus = 1;
+				int curDay = 1;
+				if (mgr != null) mgr.AreStoryRequirementsMet(out curRating, out unlockedMenus, out curDay);
+				else if (session != null && session.CurrentData != null)
+				{
+					curRating = session.CurrentData.rating;
+					curDay = session.CurrentData.dayNumber;
+				}
+				float minRating = mgr != null ? mgr.MinRatingToUnlock : 4.8f;
+				int minMenus = mgr != null ? mgr.MinUnlockedMenusToUnlock : 3;
+				int minDay = mgr != null ? mgr.MinDayToUnlock : 3;
+				int counterCost = mgr != null ? mgr.OjolCounterCost : GameSaveData.DefaultOjolCounterCost;
+
+				var lockCard = new Uitk.VisualElement();
+				lockCard.AddToClassList("merchant-lock-card");
+
+				var stamp = new Uitk.Label("BELUM TERBUKA");
+				stamp.AddToClassList("merchant-lock-stamp");
+				lockCard.Add(stamp);
+
+				var h = new Uitk.Label("Syarat Daftar Merchant Ojol");
+				h.AddToClassList("merchant-lock-title");
+				lockCard.Add(h);
+
+				var desc = new Uitk.Label("Penuhi syarat berikut & pasang Counter Pickup Ojol untuk menerima order online:");
+				desc.AddToClassList("merchant-lock-desc");
+				lockCard.Add(desc);
+
+				AddOjolReqRow(lockCard, $"Rating Warung min. {minRating:0.0}", $"{curRating:0.0} / {minRating:0.0}", curRating >= minRating || isUnlocked);
+				AddOjolReqRow(lockCard, $"Menu terbuka min. {minMenus} menu", $"{unlockedMenus} / {minMenus}", unlockedMenus >= minMenus || isUnlocked);
+				AddOjolReqRow(lockCard, $"Minimal Hari ke-{minDay}", $"Hari {curDay} / {minDay}", curDay >= minDay || isUnlocked);
+				AddOjolReqRow(lockCard, "Pasang Counter Pickup Ojol", hasCounter ? "Terpasang" : "Belum", hasCounter);
+
+				if (!hasCounter)
+				{
+					var buyBtn = new Uitk.Button(HandleBuyOjolCounter) { text = $"Beli Counter Ojol (Rp {counterCost:N0})" };
+					buyBtn.focusable = false;
+					buyBtn.AddToClassList("tactile-btn-sm");
+					buyBtn.AddToClassList("btn-matcha");
+					buyBtn.style.height = 42f;
+					buyBtn.style.marginTop = 8f;
+					buyBtn.SetEnabled(GetCurrentMoney() >= counterCost);
+					lockCard.Add(buyBtn);
+				}
+
+				_tkOjolScrollView.Add(lockCard);
+				return;
+			}
+
+			// === ACTIVE MERCHANT OJOL VIEW (OPSI 1) ===
+			IReadOnlyList<OjolOrder> orders = mgr != null ? mgr.ActiveOrders : null;
+			int orderCount = orders != null ? orders.Count : 0;
+
+			RecipeDefinition[] allRecipes = GetAllRecipes();
+			int unlockedCount = 0;
+			int enabledCount = 0;
+			if (allRecipes != null)
+			{
+				for (int i = 0; i < allRecipes.Length; i++)
+				{
+					if (allRecipes[i] == null || !IsRecipeUnlockedSafe(allRecipes[i])) continue;
+					unlockedCount++;
+					if (session == null || session.IsOjolMenuEnabled(allRecipes[i].RecipeId)) enabledCount++;
+				}
+			}
+
+			if (_tkOjolHeaderInfo != null)
+			{
+				_tkOjolHeaderInfo.text = $"Merchant Ojol • Aktif ({orderCount} order)";
+			}
+
+			var banner = new Uitk.VisualElement();
+			banner.AddToClassList("merchant-fee-banner");
+			banner.Add(new Uitk.Label($"Menu Aktif: {enabledCount} / {unlockedCount}") { name = "OjolMenuActiveLbl" });
+			banner.ElementAt(0).AddToClassList("merchant-fee-txt");
+			var feeLbl = new Uitk.Label($"Potongan App: {feePct}%");
+			feeLbl.AddToClassList("merchant-fee-txt");
+			banner.Add(feeLbl);
+			_tkOjolScrollView.Add(banner);
+
+			// 1) Active incoming / cooking / waiting orders
+			if (orders != null && orderCount > 0)
+			{
+				var secOrder = new Uitk.Label("ORDERAN AKTIF");
+				secOrder.AddToClassList("merchant-section-lbl");
+				_tkOjolScrollView.Add(secOrder);
+
+				for (int i = 0; i < orderCount; i++)
+				{
+					OjolOrder order = orders[i];
+					if (order == null || order.Recipe == null) continue;
+
+					var card = new Uitk.VisualElement();
+					card.AddToClassList("ojol-card");
+
+					var top = new Uitk.VisualElement();
+					top.AddToClassList("ojol-card-top");
+
+					var title = new Uitk.Label($"#OJ-{order.OrderId} • {order.Recipe.DisplayName}");
+					title.AddToClassList("ojol-card-title");
+
+					string pillText = order.Status == OjolOrderStatus.Pending ? "BARU"
+						: (order.Status == OjolOrderStatus.Accepted ? "MASAK"
+						: (order.Status == OjolOrderStatus.WaitingForDriver ? "TUNGGU DRIVER" : "DRIVER OTW"));
+					var pill = new Uitk.Label(pillText);
+					pill.AddToClassList("ojol-status-pill");
+					if (order.Status != OjolOrderStatus.Pending) pill.AddToClassList("ojol-status-pill--accepted");
+
+					top.Add(title);
+					top.Add(pill);
+					card.Add(top);
+
+					var pay = new Uitk.Label($"Terima Bersih: Rp {order.NetPay:N0} (Pot. {feePct}%: -Rp {order.AppFeeAmount:N0})");
+					pay.AddToClassList("ojol-meta");
+					card.Add(pay);
+
+					if (order.Status == OjolOrderStatus.Pending)
+					{
+						int capturedId = order.OrderId;
+						var btnRow = new Uitk.VisualElement();
+						btnRow.AddToClassList("ojol-btn-row");
+
+						var acceptBtn = new Uitk.Button(() => mgr.AcceptOrder(capturedId)) { text = "TERIMA" };
+						acceptBtn.focusable = false;
+						acceptBtn.AddToClassList("tactile-btn-sm");
+						acceptBtn.AddToClassList("ojol-btn-accept");
+
+						var rejectBtn = new Uitk.Button(() => mgr.RejectOrder(capturedId)) { text = "TOLAK" };
+						rejectBtn.focusable = false;
+						rejectBtn.AddToClassList("tactile-btn-sm");
+						rejectBtn.AddToClassList("ojol-btn-reject");
+
+						btnRow.Add(acceptBtn);
+						btnRow.Add(rejectBtn);
+						card.Add(btnRow);
+					}
+					else
+					{
+						string hint = order.Status == OjolOrderStatus.Accepted
+							? "Masak menu lalu taruh di Counter Pickup Ojol."
+							: "Paket sudah siap di counter! Driver segera menjemput.";
+						var waitStrip = new Uitk.Label(hint);
+						waitStrip.AddToClassList("ojol-waiting-strip");
+						card.Add(waitStrip);
+					}
+
+					_tkOjolScrollView.Add(card);
+				}
+			}
+
+			// 2) Per-menu Ojol Toggle & Special Price Ledger
+			var secMenu = new Uitk.Label("ATUR MENU & HARGA OJOL");
+			secMenu.AddToClassList("merchant-section-lbl");
+			_tkOjolScrollView.Add(secMenu);
+
+			if (allRecipes == null) return;
+			for (int i = 0; i < allRecipes.Length; i++)
+			{
+				RecipeDefinition recipe = allRecipes[i];
+				if (recipe == null || !IsRecipeUnlockedSafe(recipe)) continue;
+
+				bool enabled = session == null || session.IsOjolMenuEnabled(recipe.RecipeId);
+				int ojolPrice = session != null
+					? session.GetOjolMenuPrice(recipe.RecipeId, recipe.SellPrice)
+					: Mathf.RoundToInt((recipe.SellPrice * 1.25f) / 1000f) * 1000;
+				int appFee = Mathf.RoundToInt(ojolPrice * feeRatio);
+				int netReceive = ojolPrice - appFee;
+				GetRecipeHppRange(recipe, out _, out _, out int hpp);
+				int profit = netReceive - hpp;
+
+				var card = new Uitk.VisualElement();
+				card.AddToClassList("merchant-dish-card");
+				if (!enabled) card.AddToClassList("merchant-dish-card--off");
+
+				var top = new Uitk.VisualElement();
+				top.AddToClassList("merchant-dish-top");
+
+				var left = new Uitk.VisualElement();
+				left.AddToClassList("merchant-dish-left");
+
+				var iconBox = new Uitk.VisualElement();
+				iconBox.AddToClassList("merchant-dish-iconbox");
+				var iconImg = new Uitk.VisualElement();
+				iconImg.AddToClassList("merchant-dish-icon");
+				ApplySpriteOrColor(iconImg, recipe.Icon, recipe.DishColor);
+				iconBox.Add(iconImg);
+				left.Add(iconBox);
+
+				var textCol = new Uitk.VisualElement();
+				var nameLbl = new Uitk.Label(recipe.DisplayName);
+				nameLbl.AddToClassList("merchant-dish-name");
+				var hppLbl = new Uitk.Label($"HPP Bahan: Rp {hpp:N0}");
+				hppLbl.AddToClassList("merchant-dish-hpp");
+				textCol.Add(nameLbl);
+				textCol.Add(hppLbl);
+				left.Add(textCol);
+				top.Add(left);
+
+				RecipeDefinition capturedRecipe = recipe;
+				var toggleBtn = new Uitk.Button(() =>
+				{
+					if (session == null) return;
+					bool cur = session.IsOjolMenuEnabled(capturedRecipe.RecipeId);
+					session.SetOjolMenuEnabled(capturedRecipe.RecipeId, !cur, capturedRecipe.SellPrice);
+					AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick, 0.7f);
+					RefreshToolkitOjolPage();
+				})
+				{ text = enabled ? "ON" : "OFF" };
+				toggleBtn.focusable = false;
+				toggleBtn.AddToClassList("merchant-toggle-btn");
+				if (!enabled) toggleBtn.AddToClassList("merchant-toggle-btn--off");
+				top.Add(toggleBtn);
+				card.Add(top);
+
+				// Price stepper
+				var priceRow = new Uitk.VisualElement();
+				priceRow.AddToClassList("merchant-price-row");
+				var pLbl = new Uitk.Label("Harga Ojol");
+				pLbl.AddToClassList("merchant-dish-hpp");
+				priceRow.Add(pLbl);
+
+				var stepper = new Uitk.VisualElement();
+				stepper.AddToClassList("merchant-stepper");
+				var minusBtn = new Uitk.Button(() => AdjustOjolPrice(capturedRecipe, -1000)) { text = "−" };
+				minusBtn.focusable = false;
+				minusBtn.AddToClassList("merchant-step-btn");
+				var valLbl = new Uitk.Label($"Rp {ojolPrice:N0}");
+				valLbl.AddToClassList("merchant-step-val");
+				var plusBtn = new Uitk.Button(() => AdjustOjolPrice(capturedRecipe, 1000)) { text = "+" };
+				plusBtn.focusable = false;
+				plusBtn.AddToClassList("merchant-step-btn");
+				stepper.Add(minusBtn);
+				stepper.Add(valLbl);
+				stepper.Add(plusBtn);
+				priceRow.Add(stepper);
+				card.Add(priceRow);
+
+				// 3-column transparent breakdown ledger
+				var ledger = new Uitk.VisualElement();
+				ledger.AddToClassList("merchant-ledger");
+				AddLedgerCol(ledger, $"Pot. App {feePct}%", $"-Rp {appFee:N0}", "merchant-ledger-val--fee");
+				AddLedgerCol(ledger, "Terima Bersih", $"Rp {netReceive:N0}", null);
+				AddLedgerCol(ledger, profit >= 0 ? "Untung Bersih" : "RUGI!", profit >= 0 ? $"+Rp {profit:N0}" : $"-Rp {Mathf.Abs(profit):N0}", profit >= 0 ? "merchant-ledger-val--profit" : "merchant-ledger-val--loss");
+				card.Add(ledger);
+
+				_tkOjolScrollView.Add(card);
+			}
+		}
+
+		private void AdjustOjolPrice(RecipeDefinition recipe, int delta)
+		{
+			GameSessionManager session = GameSessionManager.Instance;
+			if (session == null || recipe == null) return;
+			int cur = session.GetOjolMenuPrice(recipe.RecipeId, recipe.SellPrice);
+			session.SetOjolMenuPrice(recipe.RecipeId, cur + delta);
+			AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick, 0.65f);
+			RefreshToolkitOjolPage();
+		}
+
+		private static void AddOjolReqRow(Uitk.VisualElement parent, string label, string value, bool ok)
+		{
+			var row = new Uitk.VisualElement();
+			row.AddToClassList("merchant-req-row");
+			if (ok) row.AddToClassList("merchant-req-row--ok");
+
+			var lbl = new Uitk.Label(label);
+			lbl.AddToClassList("merchant-req-name");
+			row.Add(lbl);
+
+			var pill = new Uitk.Label(ok ? $"✓ {value}" : value);
+			pill.AddToClassList("merchant-req-pill");
+			if (ok) pill.AddToClassList("merchant-req-pill--ok");
+			row.Add(pill);
+
+			parent.Add(row);
+		}
+
+		private static void AddLedgerCol(Uitk.VisualElement ledger, string title, string val, string valClass)
+		{
+			var col = new Uitk.VisualElement();
+			col.AddToClassList("merchant-ledger-col");
+			var l = new Uitk.Label(title);
+			l.AddToClassList("merchant-ledger-lbl");
+			var v = new Uitk.Label(val);
+			v.AddToClassList("merchant-ledger-val");
+			if (!string.IsNullOrEmpty(valClass)) v.AddToClassList(valClass);
+			col.Add(l);
+			col.Add(v);
+			ledger.Add(col);
 		}
 
 		private static void SetTkComboSlot(Uitk.VisualElement iconEl, Uitk.Label lbl, Sprite spr, Color fallbackCol, string text)

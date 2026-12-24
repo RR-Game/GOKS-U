@@ -72,9 +72,31 @@ namespace IsometricMobile.Kitchen
 	}
 
 	[Serializable]
+	public class OjolMenuSettingData
+	{
+		public string recipeId;
+		public bool enabled = true;
+		public int price;
+
+		public OjolMenuSettingData() { }
+
+		public OjolMenuSettingData(string id, bool isEnabled, int ojolPrice)
+		{
+			recipeId = id;
+			enabled = isEnabled;
+			price = ojolPrice;
+		}
+	}
+
+	[Serializable]
 	public class GameSaveData
 	{
-		public int version = 2;
+		public const int DefaultInitialDebt = 2000000;
+		public const int DefaultStartingCash = 100000;
+		public const int DefaultWeeklyRent = 150000;
+		public const int DefaultOjolCounterCost = 150000;
+
+		public int version = 5;
 
 		[Header("Core Progress")]
 		public int money;
@@ -82,6 +104,15 @@ namespace IsometricMobile.Kitchen
 		public float currentTimeMinutes = 0f; // 00:00
 		public bool isStoreOpen;
 		public float rating = 0.5f;
+
+		[Header("Daily Report Tracking")]
+		public int dailyPortionsSold;
+		public int dailyRevenue;
+		public int dailyEstimatedHpp;
+		public int dailyCustomersSatisfied;
+		public int dailyCustomersLost;
+		public float dailyRatingStart = 0.5f;
+		public bool dailyStatsInitialized;
 
 		[Header("Upgrades & Skill")]
 		public int stoveLevel = 1;
@@ -111,21 +142,37 @@ namespace IsometricMobile.Kitchen
 		public List<StockItemData> shoppingBag = new List<StockItemData>();
 		public bool hasKopdesCard;
 		public List<KopdesQuotaData> kopdesDailyUsed = new List<KopdesQuotaData>();
+
+		[Header("Prolog & Keuangan Awal")]
+		public int prologStep = 0; // 0=Dialog Pak Budi, 1=Ke Kios, 2=Edit Mode, 3=Beli Beras&Telur, 4=Masak Nasgor, 5=Layani 1, 6=Selesai
+		public int debtRemaining = DefaultInitialDebt;
+		public int debtTotal = DefaultInitialDebt;
+		public int nextRentDueDay = 7;
+		public int weeklyRentAmount = DefaultWeeklyRent;
+		public bool prologInitialized;
+
+		[Header("Merchant Ojol")]
+		public bool isOjolUnlocked;
+		public bool hasOjolCounter;
+		public bool ojolIntroPlayed;
+		public List<OjolMenuSettingData> ojolMenuSettings = new List<OjolMenuSettingData>();
 	}
 
 	/// <summary>
 	/// Menyimpan dan memuat GameSaveData ke format JSON di Application.persistentDataPath
-	/// (aman untuk Editor maupun build Android).
+	/// dengan atomic write (.tmp -> .bak -> target) agar aman dari korupsi saat crash.
 	/// </summary>
 	public static class SaveLoadManager
 	{
 		private const string SaveFileName = "warung_save.json";
 
 		public static string SaveFilePath => Path.Combine(Application.persistentDataPath, SaveFileName);
+		private static string TempFilePath => SaveFilePath + ".tmp";
+		private static string BackupFilePath => SaveFilePath + ".bak";
 
 		public static bool HasSaveFile()
 		{
-			return File.Exists(SaveFilePath);
+			return File.Exists(SaveFilePath) || File.Exists(BackupFilePath);
 		}
 
 		public static bool Save(GameSaveData data)
@@ -137,29 +184,60 @@ namespace IsometricMobile.Kitchen
 
 			try
 			{
+				string dir = Path.GetDirectoryName(SaveFilePath);
+				if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+				{
+					Directory.CreateDirectory(dir);
+				}
+
 				string json = JsonUtility.ToJson(data, true);
-				File.WriteAllText(SaveFilePath, json);
+				File.WriteAllText(TempFilePath, json);
+
+				if (File.Exists(SaveFilePath))
+				{
+					File.Copy(SaveFilePath, BackupFilePath, true);
+					File.Delete(SaveFilePath);
+				}
+
+				File.Move(TempFilePath, SaveFilePath);
 				Debug.Log($"[SaveLoadManager] Tersimpan ke: {SaveFilePath}");
 				return true;
 			}
-				catch (Exception ex)
-				{
-					Debug.LogError($"[SaveLoadManager] Gagal menyimpan save: {ex.Message}");
-					return false;
-				}
+			catch (Exception ex)
+			{
+				Debug.LogError($"[SaveLoadManager] Gagal menyimpan save: {ex.Message}");
+				return false;
+			}
 		}
 
 		public static bool TryLoad(out GameSaveData data)
 		{
+			if (TryLoadFromPath(SaveFilePath, out data))
+			{
+				return true;
+			}
+
+			if (File.Exists(BackupFilePath) && TryLoadFromPath(BackupFilePath, out data))
+			{
+				Debug.LogWarning("[SaveLoadManager] Memulihkan save dari file cadangan (.bak).");
+				return true;
+			}
+
 			data = null;
-			if (!HasSaveFile())
+			return false;
+		}
+
+		private static bool TryLoadFromPath(string path, out GameSaveData data)
+		{
+			data = null;
+			if (!File.Exists(path))
 			{
 				return false;
 			}
 
 			try
 			{
-				string json = File.ReadAllText(SaveFilePath);
+				string json = File.ReadAllText(path);
 				if (string.IsNullOrWhiteSpace(json))
 				{
 					return false;
@@ -171,7 +249,7 @@ namespace IsometricMobile.Kitchen
 					return false;
 				}
 
-				// Pastikan list & field baru aman jika memuat save lama (version 1)
+				// Pastikan list & field baru aman jika memuat save lama (version 1/2)
 				data.chillerStock ??= new List<StockItemData>();
 				data.pantryStock ??= new List<StockItemData>();
 				data.shoppingBag ??= new List<StockItemData>();
@@ -179,35 +257,81 @@ namespace IsometricMobile.Kitchen
 				data.equipmentLayouts ??= new List<EquipmentLayoutData>();
 				data.menuPrices ??= new List<MenuPriceSaveData>();
 				data.disabledRecipeIds ??= new List<string>();
+				data.ojolMenuSettings ??= new List<OjolMenuSettingData>();
+				if (data.version < 5)
+				{
+					data.version = 5;
+				}
 				data.stoveLevel = Mathf.Max(1, data.stoveLevel);
 				data.riceCookerLevel = Mathf.Max(1, data.riceCookerLevel);
 				data.chillerLevel = Mathf.Max(1, data.chillerLevel);
 				data.pantryLevel = Mathf.Max(1, data.pantryLevel);
 				data.cookingSkillLevel = Mathf.Clamp(data.cookingSkillLevel, 1, 10);
 				data.cookingSkillExp = Mathf.Max(0, data.cookingSkillExp);
+				data.dailyPortionsSold = Mathf.Max(0, data.dailyPortionsSold);
+				data.dailyRevenue = Mathf.Max(0, data.dailyRevenue);
+				data.dailyEstimatedHpp = Mathf.Max(0, data.dailyEstimatedHpp);
+				data.dailyCustomersSatisfied = Mathf.Max(0, data.dailyCustomersSatisfied);
+				data.dailyCustomersLost = Mathf.Max(0, data.dailyCustomersLost);
+				if (!data.dailyStatsInitialized)
+				{
+					data.dailyRatingStart = data.rating;
+					data.dailyStatsInitialized = true;
+				}
+
+				// Migrasi aman save lama (version < 4) agar tidak memaksa ulang prolog
+				if (!data.prologInitialized)
+				{
+					bool isExistingProgress = data.version < 4 &&
+						(data.dayNumber > 1 || data.dailyPortionsSold > 0 || data.cookingSkillLevel > 1 || data.stoveLevel > 1);
+					if (isExistingProgress)
+					{
+						data.prologStep = 6;
+					}
+					data.prologStep = Mathf.Clamp(data.prologStep, 0, 6);
+					if (data.debtTotal <= 0) data.debtTotal = GameSaveData.DefaultInitialDebt;
+					data.debtRemaining = Mathf.Clamp(data.debtRemaining, 0, data.debtTotal);
+					if (data.weeklyRentAmount <= 0) data.weeklyRentAmount = GameSaveData.DefaultWeeklyRent;
+					if (data.nextRentDueDay <= 0)
+					{
+						data.nextRentDueDay = ((Mathf.Max(1, data.dayNumber) - 1) / 7 + 1) * 7;
+					}
+					data.prologInitialized = true;
+					if (data.version < 4) data.version = 4;
+				}
+				else
+				{
+					data.prologStep = Mathf.Clamp(data.prologStep, 0, 6);
+					if (data.debtTotal <= 0) data.debtTotal = GameSaveData.DefaultInitialDebt;
+					data.debtRemaining = Mathf.Clamp(data.debtRemaining, 0, data.debtTotal);
+					if (data.weeklyRentAmount <= 0) data.weeklyRentAmount = GameSaveData.DefaultWeeklyRent;
+					if (data.nextRentDueDay <= 0)
+					{
+						data.nextRentDueDay = ((Mathf.Max(1, data.dayNumber) - 1) / 7 + 1) * 7;
+					}
+				}
 				return true;
 			}
-				catch (Exception ex)
-				{
-					Debug.LogError($"[SaveLoadManager] Gagal memuat save: {ex.Message}");
-					return false;
-				}
+			catch (Exception ex)
+			{
+				Debug.LogError($"[SaveLoadManager] Gagal memuat save '{path}': {ex.Message}");
+				return false;
+			}
 		}
 
 		public static void DeleteSave()
 		{
 			try
 			{
-				if (File.Exists(SaveFilePath))
-				{
-					File.Delete(SaveFilePath);
-					Debug.Log("[SaveLoadManager] File save dihapus.");
-				}
+				if (File.Exists(SaveFilePath)) File.Delete(SaveFilePath);
+				if (File.Exists(BackupFilePath)) File.Delete(BackupFilePath);
+				if (File.Exists(TempFilePath)) File.Delete(TempFilePath);
+				Debug.Log("[SaveLoadManager] File save dihapus.");
 			}
-				catch (Exception ex)
-				{
-					Debug.LogError($"[SaveLoadManager] Gagal menghapus save: {ex.Message}");
-				}
+			catch (Exception ex)
+			{
+				Debug.LogError($"[SaveLoadManager] Gagal menghapus save: {ex.Message}");
+			}
 		}
 	}
 }

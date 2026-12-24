@@ -344,6 +344,7 @@ namespace IsometricMobile.Kitchen
 
             if (resetVitals)
             {
+                GameSessionManager.Instance?.ResetDailyReportCounters();
                 PlayerVitals vitals = GameSessionManager.Instance != null
                     ? GameSessionManager.Instance.GetCanonicalPlayerVitals()
                     : FindAnyObjectByType<PlayerVitals>();

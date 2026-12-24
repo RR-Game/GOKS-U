@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc74190b6015486419ac3f6f9b52ad80, type: 3}
+  m_Name: Event_HujanDeras
+  m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.BusinessEventDefinition
+  displayName: Hujan Deras
+  description: Pejalan kaki luar sepi, tapi pesanan menu hangat/berkuah naik.
+  badgeText: HUJAN
+  strategyTip: Siapkan stok Mie, Bakso, & Kwetiau lebih banyak!
+  accentColor: {r: 0.24313726, g: 0.4862745, b: 0.72156864, a: 1}
+  eventKind: 8
+  moneyDelta: 0
+  spawnIntervalMultiplier: 1.28
+  patienceMultiplier: 1.12
+  tipBonusMultiplier: 0
+  priceSensitivityMultiplier: 1
+  boostWarmDishes: 1
+  bulkMorningOrders: 0
+  hasPeakHourWindow: 0
+  peakStartHour: 11.5
+  peakEndHour: 13.5
+  peakSpawnIntervalMultiplier: 0.6
+  weight: 1

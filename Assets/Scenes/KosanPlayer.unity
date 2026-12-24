@@ -255,6 +255,7 @@ GameObject:
   m_Component:
   - component: {fileID: 305682589}
   - component: {fileID: 305682590}
+  - component: {fileID: 305682591}
   m_Layer: 0
   m_Name: Door_BackToTown
   m_TagString: Untagged
@@ -291,11 +292,39 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.SceneTransitionStation
   targetSceneName: TownStreetScene
   targetSpawnPointId: Front_Kosan
-  actionLabel: 'KEMBALI
+  actionLabel: 'KELUAR
 
-    KE JALAN'
+    KE KOTA'
   blockWhenStoreIsOpen: 0
+  placeDisplayName: Kota
+  shopCatalog: {fileID: 0}
+  useCustomHours: 0
+  openHour: 6
+  closeHour: 21
+  is24Hours: 1
+  showInteractPopup: 1
   highlightVisual: {fileID: 0}
+--- !u!65 &305682591
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 305682588}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.2, y: 1.8, z: 1.2}
+  m_Center: {x: 0, y: 0.8, z: 0}
 --- !u!1 &521614181 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8164078558771037576, guid: 2f7be1f6d01be6349b31466c7f2cc7a6, type: 3}
@@ -489,8 +518,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 871e64bbef36d864b85b7dad0c844e72, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.IsometricCameraFollow
-  followTarget: 0
-  allowAutoAssignTarget: 0
+  followTarget: 1
+  allowAutoAssignTarget: 1
   target: {fileID: 0}
   targetOffset: {x: 0, y: 1.79, z: 0}
   pitchAngle: 35.264
@@ -544,6 +573,85 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!1 &578487064
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 578487067}
+  - component: {fileID: 578487066}
+  - component: {fileID: 578487065}
+  m_Layer: 0
+  m_Name: EventSystem
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &578487065
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 578487064}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01614664b831546d2ae94a42149d80ac, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.UI.InputSystemUIInputModule
+  m_SendPointerHoverToParent: 1
+  m_MoveRepeatDelay: 0.5
+  m_MoveRepeatRate: 0.1
+  m_XRTrackingOrigin: {fileID: 0}
+  m_ActionsAsset: {fileID: -944628639613478452, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_PointAction: {fileID: -1654692200621890270, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_MoveAction: {fileID: -8784545083839296357, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_SubmitAction: {fileID: 392368643174621059, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_CancelAction: {fileID: 7727032971491509709, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_LeftClickAction: {fileID: 3001919216989983466, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_MiddleClickAction: {fileID: -2185481485913320682, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_RightClickAction: {fileID: -4090225696740746782, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_ScrollWheelAction: {fileID: 6240969308177333660, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_TrackedDevicePositionAction: {fileID: 6564999863303420839, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_TrackedDeviceOrientationAction: {fileID: 7970375526676320489, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_DeselectOnBackgroundClick: 1
+  m_PointerBehavior: 0
+  m_CursorLockBehavior: 0
+  m_ScrollDeltaPerTick: 6
+--- !u!114 &578487066
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 578487064}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 76c392e42b5098c458856cdf6ecaaaa1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.EventSystem
+  m_FirstSelected: {fileID: 0}
+  m_sendNavigationEvents: 1
+  m_DragThreshold: 10
+--- !u!4 &578487067
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 578487064}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &686443913 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 3e135a0b058cf9e408f4ff81c12e4569, type: 3}
@@ -703,6 +811,133 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 686443915}
   m_SourcePrefab: {fileID: 100100000, guid: 3e135a0b058cf9e408f4ff81c12e4569, type: 3}
+--- !u!1 &959311825
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 959311830}
+  - component: {fileID: 959311829}
+  - component: {fileID: 959311828}
+  - component: {fileID: 959311827}
+  - component: {fileID: 959311826}
+  m_Layer: 0
+  m_Name: KosanHudCanvas
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &959311826
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 959311825}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8335fde75adeec4b9fbdd5bb3bddcdf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.TownHudBootstrap
+  smartphoneOverlayPrefab: {fileID: 418990048362138358, guid: 393ebe4d7b7069a40a55a2eecdefba00, type: 3}
+  cozyCardPanelSprite: {fileID: 21300000, guid: 0c510337e2d132d4b9e446f14c38dc28, type: 3}
+  cozyPillBarSprite: {fileID: 21300000, guid: 42d432fd8941f974c99f7ebfa6cc2b68, type: 3}
+  cozyButtonSprite: {fileID: 21300000, guid: 3ecc59281af11c14dba0119adedb42a6, type: 3}
+  cozyBarTrackSprite: {fileID: 21300000, guid: bfb8c124b9bc6a8489b19154e93b0455, type: 3}
+  cozyBarFillSprite: {fileID: 21300000, guid: 52c7e3e23f475c54196c2bbca15cdde7, type: 3}
+  cozyCircleSprite: {fileID: 21300000, guid: e2891bbcd3d970c4a95b9e9406b18c9c, type: 3}
+  cozyJoystickRingSprite: {fileID: 21300000, guid: 9b1dec883f56c2144aa7e6c754efac97, type: 3}
+  cozyJoystickKnobSprite: {fileID: 21300000, guid: 730d6400c54d4af4aa94a7455bbb1646, type: 3}
+  iconCoinSprite: {fileID: 21300000, guid: 1623a1403d43c2f4da19899d476bdbc5, type: 3}
+  iconPhoneSprite: {fileID: 21300000, guid: 6a33bd5923808f54eb71c0b293646e64, type: 3}
+  iconActionSprite: {fileID: 21300000, guid: 917325036d3c826409efe66f9d57e219, type: 3}
+  iconDoorSprite: {fileID: 21300000, guid: a39fbaef628d562408a17e2628b46d69, type: 3}
+--- !u!114 &959311827
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 959311825}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc42784cf147c0c48a680349fa168899, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.GraphicRaycaster
+  m_IgnoreReversedGraphics: 1
+  m_BlockingObjects: 0
+  m_BlockingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!114 &959311828
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 959311825}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.CanvasScaler
+  m_UiScaleMode: 1
+  m_ReferencePixelsPerUnit: 100
+  m_ScaleFactor: 1
+  m_ReferenceResolution: {x: 1920, y: 1080}
+  m_ScreenMatchMode: 0
+  m_MatchWidthOrHeight: 0.5
+  m_PhysicalUnit: 3
+  m_FallbackScreenDPI: 96
+  m_DefaultSpriteDPI: 96
+  m_DynamicPixelsPerUnit: 1
+  m_PresetInfoIsWorld: 0
+--- !u!223 &959311829
+Canvas:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 959311825}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_RenderMode: 0
+  m_Camera: {fileID: 0}
+  m_PlaneDistance: 100
+  m_PixelPerfect: 0
+  m_ReceivesEvents: 1
+  m_OverrideSorting: 0
+  m_OverridePixelPerfect: 0
+  m_SortingBucketNormalizedSize: 0
+  m_VertexColorAlwaysGammaSpace: 0
+  m_AdditionalShaderChannelsFlag: 0
+  m_UpdateRectTransformForStandalone: 0
+  m_SortingLayerID: 0
+  m_SortingOrder: 0
+  m_TargetDisplay: 0
+--- !u!224 &959311830
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 959311825}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0, y: 0, z: 0}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0, y: 0}
 --- !u!1 &963175958
 GameObject:
   m_ObjectHideFlags: 0
@@ -918,10 +1153,21 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 2f7be1f6d01be6349b31466c7f2cc7a6, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1709945614}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 2f7be1f6d01be6349b31466c7f2cc7a6, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1709945613}
     - targetCorrespondingSourceObject: {fileID: 8164078558771037576, guid: 2f7be1f6d01be6349b31466c7f2cc7a6, type: 3}
       insertIndex: -1
       addedObject: {fileID: 521614185}
   m_SourcePrefab: {fileID: 100100000, guid: 2f7be1f6d01be6349b31466c7f2cc7a6, type: 3}
+--- !u!1 &1275932797 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 2f7be1f6d01be6349b31466c7f2cc7a6, type: 3}
+  m_PrefabInstance: {fileID: 1275932796}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1363773760
 GameObject:
   m_ObjectHideFlags: 0
@@ -963,6 +1209,101 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 2f7be1f6d01be6349b31466c7f2cc7a6, type: 3}
   m_PrefabInstance: {fileID: 1275932796}
   m_PrefabAsset: {fileID: 0}
+--- !u!65 &1709945613
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1275932797}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.2333336, y: 0.7, z: 1.3333341}
+  m_Center: {x: -0.00000011920929, y: 0.35, z: 0.000000059604645}
+--- !u!114 &1709945614
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1275932797}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2fb5338ad7f31f5498bae07d05ee46ae, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.KosanBedStation
+  wakeHour: 6
+  actionLabel: 'TIDUR
+
+    (06:00)'
+  highlightVisual: {fileID: 0}
+--- !u!1001 &1871541927
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2592828871163877577, guid: e425d1b8ff146f848a8aa6125c6b13bd, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2592828871163877577, guid: e425d1b8ff146f848a8aa6125c6b13bd, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2592828871163877577, guid: e425d1b8ff146f848a8aa6125c6b13bd, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2592828871163877577, guid: e425d1b8ff146f848a8aa6125c6b13bd, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2592828871163877577, guid: e425d1b8ff146f848a8aa6125c6b13bd, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2592828871163877577, guid: e425d1b8ff146f848a8aa6125c6b13bd, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2592828871163877577, guid: e425d1b8ff146f848a8aa6125c6b13bd, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2592828871163877577, guid: e425d1b8ff146f848a8aa6125c6b13bd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2592828871163877577, guid: e425d1b8ff146f848a8aa6125c6b13bd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2592828871163877577, guid: e425d1b8ff146f848a8aa6125c6b13bd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5875139549645860531, guid: e425d1b8ff146f848a8aa6125c6b13bd, type: 3}
+      propertyPath: m_Name
+      value: DailyReportModalUI
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: e425d1b8ff146f848a8aa6125c6b13bd, type: 3}
 --- !u!1 &1961024965 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8164078558771037576, guid: 8ddd6ce226efe3244b67f7e77f515ac7, type: 3}
@@ -995,6 +1336,52 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 62fcbb41f57b2ab478b71366f493c4b8, type: 3}
   m_PrefabInstance: {fileID: 529867327}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2050077682
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2050077684}
+  - component: {fileID: 2050077683}
+  m_Layer: 0
+  m_Name: Spawn_FromTown
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2050077683
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2050077682}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e92c5b8d4d387c643809185722d41888, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.SceneSpawnPoint
+  spawnId: InsideKosan
+  isDefaultSpawn: 1
+--- !u!4 &2050077684
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2050077682}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0.9546092, z: 0, w: 0.2978613}
+  m_LocalPosition: {x: -0.88818735, y: 0.05, z: 1.284698}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1002,3 +1389,7 @@ SceneRoots:
   - {fileID: 548553849}
   - {fileID: 963175960}
   - {fileID: 1363773761}
+  - {fileID: 2050077684}
+  - {fileID: 578487067}
+  - {fileID: 959311830}
+  - {fileID: 1871541927}
