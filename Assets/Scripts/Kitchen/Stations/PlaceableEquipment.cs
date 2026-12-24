@@ -16,7 +16,7 @@ namespace IsometricMobile.Kitchen
 
 		[Header("Collider (Opsional: otomatis menyesuaikan ukuran tile)")]
 		[SerializeField] private BoxCollider mainCollider;
-		[SerializeField] private float colliderHeight = 1.2f;
+		[SerializeField] private float colliderHeight = 1.4f;
 
 		private KitchenGridManager _grid;
 		private MenuProgressionManager _menu;
@@ -135,9 +135,17 @@ namespace IsometricMobile.Kitchen
 		private void SyncColliderSize(float tileSize)
 		{
 			if (mainCollider == null) return;
+			Vector3 ls = transform.lossyScale;
+			float absX = Mathf.Abs(ls.x) > 0.001f ? Mathf.Abs(ls.x) : 1f;
+			float absY = Mathf.Abs(ls.y) > 0.001f ? Mathf.Abs(ls.y) : 1f;
+			float absZ = Mathf.Abs(ls.z) > 0.001f ? Mathf.Abs(ls.z) : 1f;
+
+			float worldHeight = Mathf.Max(1.4f, colliderHeight * absY);
+			float localHeight = worldHeight / absY;
+
 			Vector2Int raw = GetSizeForLevel(CurrentLevel, 0);
-			mainCollider.size = new Vector3(raw.x * tileSize * 0.92f, colliderHeight, raw.y * tileSize * 0.92f);
-			mainCollider.center = new Vector3(0f, colliderHeight * 0.5f, 0f);
+			mainCollider.size = new Vector3((raw.x * tileSize * 0.92f) / absX, localHeight, (raw.y * tileSize * 0.92f) / absZ);
+			mainCollider.center = new Vector3(0f, localHeight * 0.5f, 0f);
 		}
 	}
 }

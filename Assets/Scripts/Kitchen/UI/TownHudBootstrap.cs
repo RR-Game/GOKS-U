@@ -331,12 +331,12 @@ namespace IsometricMobile.Kitchen
 		private static void EnsureCanvasScaler(Canvas canvas)
 		{
 			CanvasScaler cs = canvas.GetComponent<CanvasScaler>();
-			if (cs != null && cs.uiScaleMode != CanvasScaler.ScaleMode.ScaleWithScreenSize)
+			if (cs != null)
 			{
 				cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-				cs.referenceResolution = new Vector2(1920f, 1080f);
+				cs.referenceResolution = new Vector2(1480f, 832f);
 				cs.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-				cs.matchWidthOrHeight = 0.5f;
+				cs.matchWidthOrHeight = 1.0f;
 			}
 		}
 
@@ -389,7 +389,7 @@ namespace IsometricMobile.Kitchen
 			RuntimeUiFactory.SetRect(
 				touchZone.rectTransform,
 				new Vector2(0f, 0f),
-				new Vector2(0.24f, 0.38f),
+				new Vector2(0.42f, 0.55f),
 				new Vector2(0f, 0f),
 				Vector2.zero,
 				Vector2.zero);
@@ -441,6 +441,7 @@ namespace IsometricMobile.Kitchen
 
 			MobileVirtualJoystick joystick = touchZone.gameObject.AddComponent<MobileVirtualJoystick>();
 			joystick.ConfigureReferences(bg.rectTransform, handle.rectTransform, floating: true);
+			joystick.ConfigureTuning(62f, 0.06f, true);
 
 			if (_controller != null && Camera.main != null)
 			{

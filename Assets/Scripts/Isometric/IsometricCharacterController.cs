@@ -22,7 +22,7 @@ namespace IsometricMobile
 		[SerializeField, Min(0.1f)] private float moveSpeed = 6.5f;
 		[SerializeField, Min(1f)] private float acceleration = 22f;
 		[SerializeField, Min(1f)] private float deceleration = 28f;
-		[SerializeField, Min(1f)] private float rotationSpeed = 720f;
+		[SerializeField, Min(1f)] private float rotationSpeed = 1080f;
 
 		[Header("Jump & Gravity")]
 		[SerializeField, Min(0.1f)] private float jumpHeight = 1.6f;

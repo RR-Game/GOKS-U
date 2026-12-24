@@ -17,8 +17,8 @@ namespace IsometricMobile
         [Header("Behavior")]
         [SerializeField] private bool floatingMode = true;
         [SerializeField] private bool hideBackgroundWhenIdle = false;
-        [SerializeField, Min(10f)] private float handleRange = 80f;
-        [SerializeField, Range(0f, 0.5f)] private float deadZone = 0.1f;
+        [SerializeField, Min(10f)] private float handleRange = 62f;
+        [SerializeField, Range(0f, 0.5f)] private float deadZone = 0.06f;
 
         private RectTransform _touchZone;
         private Canvas _rootCanvas;
@@ -68,6 +68,13 @@ namespace IsometricMobile
             {
                 _defaultBackgroundAnchoredPos = background.anchoredPosition;
             }
+        }
+
+        public void ConfigureTuning(float range, float dz, bool floating = true)
+        {
+            handleRange = Mathf.Max(10f, range);
+            deadZone = Mathf.Clamp(dz, 0f, 0.5f);
+            floatingMode = floating;
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -155,7 +162,8 @@ namespace IsometricMobile
             }
 
             float rescaled = Mathf.InverseLerp(deadZone, 1f, magnitude);
-            return raw.normalized * rescaled;
+            float responsive = Mathf.Pow(rescaled, 0.78f);
+            return raw.normalized * responsive;
         }
 
         private static bool IsInputBlocked()

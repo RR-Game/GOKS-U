@@ -101,6 +101,9 @@ namespace IsometricMobile.Kitchen
 			Instance = this;
 			DontDestroyOnLoad(gameObject);
 
+			QualitySettings.vSyncCount = 0;
+			Application.targetFrameRate = 60;
+
 			if (autoLoadSaveOnStart && SaveLoadManager.TryLoad(out GameSaveData loaded))
 			{
 				CurrentData = loaded;

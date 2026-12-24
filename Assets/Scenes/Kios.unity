@@ -4727,6 +4727,7 @@ GameObject:
   - component: {fileID: 270139867}
   - component: {fileID: 270139866}
   - component: {fileID: 270139868}
+  - component: {fileID: 270139869}
   m_Layer: 0
   m_Name: PrepTemplateRack
   m_TagString: Untagged
@@ -4818,8 +4819,29 @@ MonoBehaviour:
   - {x: 2, y: 1}
   - {x: 2, y: 1}
   autoSnapOnStart: 1
-  mainCollider: {fileID: 0}
-  colliderHeight: 1
+  mainCollider: {fileID: 270139869}
+  colliderHeight: 1.0769231
+--- !u!65 &270139869
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 270139864}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.1323078, y: 1.0769231, z: 0.5661539}
+  m_Center: {x: 0, y: 0.53846157, z: 0}
 --- !u!1 &276419786
 GameObject:
   m_ObjectHideFlags: 0
@@ -7122,7 +7144,7 @@ Light:
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 10, y: 10}
   m_Shadows:
-    m_Type: 2
+    m_Type: 0
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
@@ -8562,7 +8584,7 @@ MonoBehaviour:
   - {x: 2, y: 1}
   autoSnapOnStart: 1
   mainCollider: {fileID: 0}
-  colliderHeight: 1.2
+  colliderHeight: 1.4
 --- !u!1 &515552699
 GameObject:
   m_ObjectHideFlags: 0
@@ -9887,8 +9909,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.21, y: 2, z: 1.57}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1.21, y: 2, z: 1.5700002}
+  m_Center: {x: 0, y: 1, z: 0}
 --- !u!1 &649742880
 GameObject:
   m_ObjectHideFlags: 0
@@ -10577,6 +10599,7 @@ GameObject:
   - component: {fileID: 682447289}
   - component: {fileID: 682447291}
   - component: {fileID: 682447292}
+  - component: {fileID: 682447293}
   m_Layer: 0
   m_Name: RiceCooker
   m_TagString: Untagged
@@ -10689,8 +10712,29 @@ MonoBehaviour:
   - {x: 2, y: 2}
   - {x: 2, y: 2}
   autoSnapOnStart: 1
-  mainCollider: {fileID: 2133504900}
-  colliderHeight: 1
+  mainCollider: {fileID: 682447293}
+  colliderHeight: 0.93333334
+--- !u!65 &682447293
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 682447287}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.9813333, y: 0.93333334, z: 0.9813333}
+  m_Center: {x: 0, y: 0.46666667, z: 0}
 --- !u!1 &690490022
 GameObject:
   m_ObjectHideFlags: 0
@@ -13661,6 +13705,7 @@ GameObject:
   - component: {fileID: 854916483}
   - component: {fileID: 854916482}
   - component: {fileID: 854916484}
+  - component: {fileID: 854916485}
   m_Layer: 0
   m_Name: CashierCounter
   m_TagString: Untagged
@@ -13741,8 +13786,29 @@ MonoBehaviour:
   - {x: 1, y: 1}
   - {x: 2, y: 1}
   autoSnapOnStart: 1
-  mainCollider: {fileID: 0}
-  colliderHeight: 1.2
+  mainCollider: {fileID: 854916485}
+  colliderHeight: 1.4
+--- !u!65 &854916485
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 854916480}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.472, y: 1.4, z: 1.472}
+  m_Center: {x: 0, y: 0.7, z: 0}
 --- !u!1001 &855181684
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -15520,6 +15586,7 @@ GameObject:
   - component: {fileID: 986279164}
   - component: {fileID: 986279166}
   - component: {fileID: 986279167}
+  - component: {fileID: 986279168}
   m_Layer: 0
   m_Name: WokStation_1
   m_TagString: Untagged
@@ -15640,8 +15707,29 @@ MonoBehaviour:
   - {x: 2, y: 2}
   - {x: 1, y: 1}
   autoSnapOnStart: 1
-  mainCollider: {fileID: 0}
-  colliderHeight: 1.2
+  mainCollider: {fileID: 986279168}
+  colliderHeight: 1.0769231
+--- !u!65 &986279168
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 986279162}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.1323078, y: 1.0769231, z: 1.1323078}
+  m_Center: {x: 0, y: 0.53846157, z: 0}
 --- !u!1 &988491593
 GameObject:
   m_ObjectHideFlags: 0
@@ -16250,6 +16338,7 @@ GameObject:
   - component: {fileID: 1068332151}
   - component: {fileID: 1068332150}
   - component: {fileID: 1068332152}
+  - component: {fileID: 1068332153}
   m_Layer: 0
   m_Name: TrashBin
   m_TagString: Untagged
@@ -16323,8 +16412,29 @@ MonoBehaviour:
   - {x: 1, y: 1}
   - {x: 2, y: 1}
   autoSnapOnStart: 1
-  mainCollider: {fileID: 0}
-  colliderHeight: 1.2
+  mainCollider: {fileID: 1068332153}
+  colliderHeight: 0.93333334
+--- !u!65 &1068332153
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1068332148}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.4906665, y: 0.93333334, z: 0.4906665}
+  m_Center: {x: 0, y: 0.46666667, z: 0}
 --- !u!1 &1073979690
 GameObject:
   m_ObjectHideFlags: 0
@@ -21275,8 +21385,8 @@ MonoBehaviour:
   - {x: 1, y: 1}
   - {x: 2, y: 1}
   autoSnapOnStart: 1
-  mainCollider: {fileID: 0}
-  colliderHeight: 1.2
+  mainCollider: {fileID: 1394473731}
+  colliderHeight: 1.4
 --- !u!65 &1394473731
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -21296,8 +21406,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.2, y: 0.96, z: 0.68}
-  m_Center: {x: 0, y: 0.48, z: 0}
+  m_Size: {x: 1.2000003, y: 1.4, z: 0.67999995}
+  m_Center: {x: 0, y: 0.7, z: 0}
 --- !u!4 &1394473732
 Transform:
   m_ObjectHideFlags: 0
@@ -23871,9 +23981,9 @@ MonoBehaviour:
   m_UiScaleMode: 1
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
-  m_ReferenceResolution: {x: 1920, y: 1080}
+  m_ReferenceResolution: {x: 1480, y: 832}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 0.5
+  m_MatchWidthOrHeight: 1
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
@@ -27474,7 +27584,7 @@ RectTransform:
   m_Father: {fileID: 15757385}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0.36, y: 0.55}
+  m_AnchorMax: {x: 0.42, y: 0.55}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -27494,8 +27604,8 @@ MonoBehaviour:
   handle: {fileID: 758613321}
   floatingMode: 1
   hideBackgroundWhenIdle: 0
-  handleRange: 80
-  deadZone: 0.1
+  handleRange: 62
+  deadZone: 0.06
 --- !u!114 &1744407433
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -28247,7 +28357,7 @@ MonoBehaviour:
   - {x: 2, y: 1}
   autoSnapOnStart: 1
   mainCollider: {fileID: 0}
-  colliderHeight: 1.2
+  colliderHeight: 1.4
 --- !u!1 &1800429956
 GameObject:
   m_ObjectHideFlags: 0
@@ -31206,6 +31316,7 @@ GameObject:
   - component: {fileID: 1990195513}
   - component: {fileID: 1990195512}
   - component: {fileID: 1990195514}
+  - component: {fileID: 1990195515}
   m_Layer: 0
   m_Name: PantryStorage
   m_TagString: Untagged
@@ -31286,8 +31397,29 @@ MonoBehaviour:
   - {x: 2, y: 2}
   - {x: 2, y: 2}
   autoSnapOnStart: 1
-  mainCollider: {fileID: 0}
-  colliderHeight: 1
+  mainCollider: {fileID: 1990195515}
+  colliderHeight: 1.0769231
+--- !u!65 &1990195515
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1990195510}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.1323078, y: 1.0769231, z: 1.1323078}
+  m_Center: {x: 0, y: 0.53846157, z: 0}
 --- !u!1 &1993234758
 GameObject:
   m_ObjectHideFlags: 0
@@ -33065,6 +33197,7 @@ GameObject:
   - component: {fileID: 2122043825}
   - component: {fileID: 2122043827}
   - component: {fileID: 2122043828}
+  - component: {fileID: 2122043829}
   m_Layer: 0
   m_Name: ChillerStorage
   m_TagString: Untagged
@@ -33175,8 +33308,29 @@ MonoBehaviour:
   - {x: 2, y: 2}
   - {x: 3, y: 3}
   autoSnapOnStart: 1
-  mainCollider: {fileID: 0}
-  colliderHeight: 1.2
+  mainCollider: {fileID: 2122043829}
+  colliderHeight: 0.93333334
+--- !u!65 &2122043829
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2122043823}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.9813333, y: 0.93333334, z: 0.9813333}
+  m_Center: {x: 0, y: 0.46666667, z: 0}
 --- !u!1 &2132708673
 GameObject:
   m_ObjectHideFlags: 0
@@ -33455,6 +33609,10 @@ PrefabInstance:
     - target: {fileID: 261561625748199888, guid: eb95f3c0d04489442b32fc21103eff0e, type: 3}
       propertyPath: m_SkinWidth
       value: 0.0001
+      objectReference: {fileID: 0}
+    - target: {fileID: 261561625748199888, guid: eb95f3c0d04489442b32fc21103eff0e, type: 3}
+      propertyPath: m_StepOffset
+      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 5607117396781145905, guid: eb95f3c0d04489442b32fc21103eff0e, type: 3}
       propertyPath: cameraTransform
@@ -33879,10 +34037,10 @@ PrefabInstance:
     - target: {fileID: 2220100122440705930, guid: 080c93a087b0adf45b71f91d6e359dac, type: 3}
       propertyPath: mainCollider
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 57069349203579259}
     - target: {fileID: 2220100122440705930, guid: 080c93a087b0adf45b71f91d6e359dac, type: 3}
       propertyPath: colliderHeight
-      value: 1
+      value: 0.93333334
       objectReference: {fileID: 0}
     - target: {fileID: 2220100122440705930, guid: 080c93a087b0adf45b71f91d6e359dac, type: 3}
       propertyPath: equipmentSource
@@ -33979,8 +34137,37 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 2461352676049339412, guid: 080c93a087b0adf45b71f91d6e359dac, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 57069349203579259}
   m_SourcePrefab: {fileID: 100100000, guid: 080c93a087b0adf45b71f91d6e359dac, type: 3}
+--- !u!1 &57069349203579258 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2461352676049339412, guid: 080c93a087b0adf45b71f91d6e359dac, type: 3}
+  m_PrefabInstance: {fileID: 57069349203579257}
+  m_PrefabAsset: {fileID: 0}
+--- !u!65 &57069349203579259
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 57069349203579258}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.9813333, y: 0.93333334, z: 0.9813333}
+  m_Center: {x: 0, y: 0.46666667, z: 0}
 --- !u!1001 &3543378818245715370
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -34001,6 +34188,10 @@ PrefabInstance:
       propertyPath: mainCollider
       value: 
       objectReference: {fileID: 647240299}
+    - target: {fileID: 770043302518701533, guid: a0d13eb90b241cb4d8c2091bf6dd0e16, type: 3}
+      propertyPath: colliderHeight
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 770043302518701533, guid: a0d13eb90b241cb4d8c2091bf6dd0e16, type: 3}
       propertyPath: footprintPerLevel.Array.data[0].x
       value: 3
