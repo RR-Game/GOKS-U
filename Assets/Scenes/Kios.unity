@@ -2343,63 +2343,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 132455102}
   m_CullTransparentMesh: 1
---- !u!1001 &140904491
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 3.6662052
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.020000186
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -8.27233
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
-      propertyPath: m_Name
-      value: Moto_RXKing_BlueSilver
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 274cf7af5b2dfbd44af2b654aea1830f, type: 3}
 --- !u!1 &144172818
 GameObject:
   m_ObjectHideFlags: 0
@@ -5183,63 +5126,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 293864779}
   m_CullTransparentMesh: 1
---- !u!1001 &296293745
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 13dd5b259f22bb447a5d201b51de5e02, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 1.7357739
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 13dd5b259f22bb447a5d201b51de5e02, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.020000381
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 13dd5b259f22bb447a5d201b51de5e02, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -8.278142
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 13dd5b259f22bb447a5d201b51de5e02, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 13dd5b259f22bb447a5d201b51de5e02, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 13dd5b259f22bb447a5d201b51de5e02, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 13dd5b259f22bb447a5d201b51de5e02, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 13dd5b259f22bb447a5d201b51de5e02, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 13dd5b259f22bb447a5d201b51de5e02, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 13dd5b259f22bb447a5d201b51de5e02, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 13dd5b259f22bb447a5d201b51de5e02, type: 3}
-      propertyPath: m_Name
-      value: Moto_RXKing_NinjaStyle_Sculta
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 13dd5b259f22bb447a5d201b51de5e02, type: 3}
 --- !u!1 &297828215
 GameObject:
   m_ObjectHideFlags: 0
@@ -14825,63 +14711,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 854916481}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &915708115
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 55db15f3ab13ded41a616382cd50d9a4, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0.6400613
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 55db15f3ab13ded41a616382cd50d9a4, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.020000134
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 55db15f3ab13ded41a616382cd50d9a4, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -8.292128
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 55db15f3ab13ded41a616382cd50d9a4, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 55db15f3ab13ded41a616382cd50d9a4, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 55db15f3ab13ded41a616382cd50d9a4, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 55db15f3ab13ded41a616382cd50d9a4, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 55db15f3ab13ded41a616382cd50d9a4, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 55db15f3ab13ded41a616382cd50d9a4, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 55db15f3ab13ded41a616382cd50d9a4, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 55db15f3ab13ded41a616382cd50d9a4, type: 3}
-      propertyPath: m_Name
-      value: Moto_RXKing_Sculta
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 55db15f3ab13ded41a616382cd50d9a4, type: 3}
 --- !u!1 &923606283
 GameObject:
   m_ObjectHideFlags: 0
@@ -23615,63 +23444,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1495353365}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1001 &1496534266
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 0a754bc1e05bb7f44b96f4ceb91aa2e1, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 2.739385
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 0a754bc1e05bb7f44b96f4ceb91aa2e1, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.019999685
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 0a754bc1e05bb7f44b96f4ceb91aa2e1, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -8.176988
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 0a754bc1e05bb7f44b96f4ceb91aa2e1, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 0a754bc1e05bb7f44b96f4ceb91aa2e1, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 0a754bc1e05bb7f44b96f4ceb91aa2e1, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 0a754bc1e05bb7f44b96f4ceb91aa2e1, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 0a754bc1e05bb7f44b96f4ceb91aa2e1, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 0a754bc1e05bb7f44b96f4ceb91aa2e1, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 0a754bc1e05bb7f44b96f4ceb91aa2e1, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 0a754bc1e05bb7f44b96f4ceb91aa2e1, type: 3}
-      propertyPath: m_Name
-      value: Moto_NinjaRR_Sculta
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 0a754bc1e05bb7f44b96f4ceb91aa2e1, type: 3}
 --- !u!1 &1502465089
 GameObject:
   m_ObjectHideFlags: 0
@@ -27887,6 +27659,7 @@ MonoBehaviour:
   autoLoadSaveOnStart: 1
   autoSaveOnSceneTransition: 0
   autoSaveOnDayEnd: 0
+  restoreLastSceneOnBoot: 1
 --- !u!4 &1750561258
 Transform:
   m_ObjectHideFlags: 0
@@ -34338,7 +34111,3 @@ SceneRoots:
   - {fileID: 13788296}
   - {fileID: 1394473732}
   - {fileID: 306290727}
-  - {fileID: 915708115}
-  - {fileID: 296293745}
-  - {fileID: 1496534266}
-  - {fileID: 140904491}

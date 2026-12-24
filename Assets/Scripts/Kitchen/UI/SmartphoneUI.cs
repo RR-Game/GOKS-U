@@ -2022,8 +2022,6 @@ namespace IsometricMobile.Kitchen
 			AppendSaveStockSummary(offlineSb, "STOK CHILLER", session.CurrentData.chillerStock);
 			offlineSb.AppendLine();
 			AppendSaveStockSummary(offlineSb, "STOK PANTRY", session.CurrentData.pantryStock);
-			offlineSb.AppendLine();
-			AppendSaveStockSummary(offlineSb, "TAS BELANJA", session.CurrentData.shoppingBag);
 			_stokSummaryText.text = offlineSb.ToString();
 		}
 
@@ -2129,10 +2127,6 @@ namespace IsometricMobile.Kitchen
 				if (_activeStockFilter == "all" || _activeStockFilter == "pantry")
 				{
 					hasItems |= AppendClassifiedSaveStockRows("pantry", data.pantryStock, data.chillerStock, "PANTRY", new Color32(182, 123, 72, 255));
-				}
-				if (_activeStockFilter == "all")
-				{
-					hasItems |= AppendSaveStockRows("bag", data.shoppingBag, "TAS BELANJA", new Color32(194, 122, 18, 255));
 				}
 			}
 
@@ -2289,7 +2283,7 @@ namespace IsometricMobile.Kitchen
 				}
 				else
 				{
-					gradeTxt.text = containerId == "bag" ? "Di Tas Belanja" : "Tersimpan";
+					gradeTxt.text = "Tersimpan";
 					gradeTxt.color = new Color32(117, 79, 52, 255);
 				}
 			}
@@ -3028,10 +3022,7 @@ namespace IsometricMobile.Kitchen
 
 			if (_tkStokBagBanner != null)
 			{
-				string bagText = BuildShoppingBagBannerText(session);
-				bool showBag = !string.IsNullOrEmpty(bagText);
-				_tkStokBagBanner.style.display = showBag ? Uitk.DisplayStyle.Flex : Uitk.DisplayStyle.None;
-				if (showBag) _tkStokBagBanner.text = bagText;
+				_tkStokBagBanner.style.display = Uitk.DisplayStyle.None;
 			}
 
 			string targetContainer = isChiller ? "chiller" : "pantry";
@@ -3115,25 +3106,6 @@ namespace IsometricMobile.Kitchen
 				totals.TryGetValue(entry.ingredientId, out int cur);
 				totals[entry.ingredientId] = cur + entry.quantity;
 			}
-		}
-
-		private string BuildShoppingBagBannerText(GameSessionManager session)
-		{
-			if (session == null || session.CurrentData.shoppingBag == null || session.CurrentData.shoppingBag.Count == 0)
-			{
-				return string.Empty;
-			}
-
-			List<string> parts = new List<string>();
-			var bag = session.CurrentData.shoppingBag;
-			for (int i = 0; i < bag.Count; i++)
-			{
-				if (bag[i] == null || bag[i].quantity <= 0) continue;
-				IngredientDefinition def = ResolveIngredient(bag[i].ingredientId);
-				string name = def != null ? def.DisplayName : bag[i].ingredientId;
-				parts.Add($"{name} ×{bag[i].quantity}");
-			}
-			return parts.Count > 0 ? $"Di Tas Belanja: {string.Join(", ", parts)}" : string.Empty;
 		}
 
 		private void AddToolkitStockRow(string ingredientId, int quantity, string subLabel)

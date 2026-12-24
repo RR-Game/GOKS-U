@@ -62,12 +62,6 @@ namespace IsometricMobile.Kitchen
 				return $"SIMPAN\n{player.HeldItem.Ingredient.DisplayName}";
 			}
 
-			int matchingBag = CountMatchingBagItems();
-			if (matchingBag > 0)
-			{
-				return $"CHILLER\nSETOR +{matchingBag} TAS";
-			}
-
 			int used = stockManager.GetUsedSlots(ContainerId);
 			int cap = stockManager.GetCapacity(ContainerId);
 			return $"CHILLER\n{used}/{cap}";
@@ -109,25 +103,10 @@ namespace IsometricMobile.Kitchen
 				ingredients,
 				stockManager,
 				player,
-				CountMatchingBagItems,
-				GetBagItemCount,
-				() =>
-				{
-					DepositMatchingFromShoppingBag();
-					AudioManager.Instance?.PlaySfx(AudioManager.Instance.storageOpen);
-				},
-				ing =>
-				{
-					if (DepositSingleIngredientFromBag(ing) > 0)
-					{
-						AudioManager.Instance?.PlaySfx(AudioManager.Instance.storageOpen);
-					}
-					else
-					{
-						AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
-						WorldFloatingText.Spawn(transform.position + Vector3.up * 1.55f, "Stok Penuh!", new Color32(216, 90, 84, 255));
-					}
-				},
+				() => 0,
+				_ => 0,
+				null,
+				null,
 				ing => TakeIngredient(player, ing));
 		}
 
@@ -227,93 +206,6 @@ namespace IsometricMobile.Kitchen
 			{
 				AudioManager.Instance?.PlaySfx(AudioManager.Instance.storageOpen);
 			}
-		}
-
-		private int GetBagItemCount(string ingredientId)
-		{
-			GameSessionManager session = GameSessionManager.Instance;
-			if (session == null || string.IsNullOrEmpty(ingredientId)) return 0;
-
-			var bag = session.CurrentData.shoppingBag;
-			for (int i = 0; i < bag.Count; i++)
-			{
-				if (bag[i].ingredientId == ingredientId)
-				{
-					return Mathf.Max(0, bag[i].quantity);
-				}
-			}
-
-			return 0;
-		}
-
-		private int CountMatchingBagItems()
-		{
-			GameSessionManager session = GameSessionManager.Instance;
-			if (session == null || ingredients == null) return 0;
-
-			int total = 0;
-			var bag = session.CurrentData.shoppingBag;
-			for (int i = 0; i < bag.Count; i++)
-			{
-				IngredientDefinition ing = FindSupportedIngredientById(bag[i].ingredientId);
-				if (ing != null && bag[i].quantity > 0)
-				{
-					total += bag[i].quantity;
-				}
-			}
-
-			return total;
-		}
-
-		private void DepositMatchingFromShoppingBag()
-		{
-			GameSessionManager session = GameSessionManager.Instance;
-			if (session == null || stockManager == null) return;
-
-			var bag = session.CurrentData.shoppingBag;
-			int totalStored = 0;
-			for (int i = bag.Count - 1; i >= 0; i--)
-			{
-				IngredientDefinition ing = FindSupportedIngredientById(bag[i].ingredientId);
-				if (ing == null) continue;
-				totalStored += DepositSingleIngredientFromBag(ing);
-			}
-
-			if (totalStored == 0)
-			{
-				Debug.Log("[ChillerStorageStation] Chiller penuh atau tidak ada item cocok untuk disetor.");
-				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
-				WorldFloatingText.Spawn(transform.position + Vector3.up * 1.55f, "Stok Penuh!", new Color32(216, 90, 84, 255));
-			}
-		}
-
-		private int DepositSingleIngredientFromBag(IngredientDefinition ing)
-		{
-			GameSessionManager session = GameSessionManager.Instance;
-			if (session == null || stockManager == null || ing == null) return 0;
-
-			int qty = GetBagItemCount(ing.IngredientId);
-			int stored = 0;
-			for (int k = 0; k < qty; k++)
-			{
-				if (stockManager.TryAdd(ContainerId, ing, 1))
-				{
-					IngredientStar bagStar = CookingQualitySystem.PopBagStar(ing.IngredientId);
-					stockManager.RecordStar(ContainerId, ing.IngredientId, bagStar);
-					stored++;
-				}
-				else
-				{
-					break;
-				}
-			}
-
-			if (stored > 0)
-			{
-				session.TryTakeFromShoppingBag(ing.IngredientId, stored);
-			}
-
-			return stored;
 		}
 
 		private IngredientDefinition FindSupportedIngredientById(string id)

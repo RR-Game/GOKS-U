@@ -46,6 +46,8 @@ namespace IsometricMobile.Kitchen
         private float _toastTimer;
         private GameSessionManager _subscribedSession;
         private QuestChapterDefinition _runtimeFallbackChapter;
+        private SmartphoneUI _cachedPhone;
+        private bool _wasOverlayBlocking;
 
         public QuestChapterDefinition ActiveChapter => ResolveActiveChapter();
 
@@ -141,6 +143,13 @@ namespace IsometricMobile.Kitchen
                 {
                     _toast.RemoveFromClassList("prolog-toast--visible");
                 }
+            }
+
+            bool blocked = IsOverlayBlockingHud();
+            if (blocked != _wasOverlayBlocking)
+            {
+                _wasOverlayBlocking = blocked;
+                RefreshObjectiveHud();
             }
         }
 
@@ -350,6 +359,24 @@ namespace IsometricMobile.Kitchen
 
             ShowToast(toastMsg);
             RefreshObjectiveHud();
+
+            if (!chapterFinished)
+            {
+                QuestStepDefinition nextStep = chapter.steps[nextIdx];
+                if (nextStep != null)
+                {
+                    if (nextStep.objectiveType == QuestObjectiveType.EnterScene &&
+                        MatchesScene(SceneManager.GetActiveScene().name, nextStep.targetParam))
+                    {
+                        CompleteCurrentStep(chapter, nextIdx, nextStep);
+                    }
+                    else if (nextStep.objectiveType == QuestObjectiveType.BuyIngredient &&
+                             CheckIngredientTargetsOwned(nextStep.targetParam))
+                    {
+                        CompleteCurrentStep(chapter, nextIdx, nextStep);
+                    }
+                }
+            }
         }
 
         // =====================================================================
@@ -441,7 +468,8 @@ namespace IsometricMobile.Kitchen
             }
 
             QuestStepDefinition step = GetCurrentStep(out int idx, out QuestChapterDefinition chapter);
-            bool shouldShow = step != null && step.objectiveType != QuestObjectiveType.IntroDialogue;
+            bool blocked = IsOverlayBlockingHud();
+            bool shouldShow = !blocked && step != null && step.objectiveType != QuestObjectiveType.IntroDialogue;
 
             _card.EnableInClassList("obj-card--visible", shouldShow);
             if (!shouldShow) return;
@@ -479,6 +507,16 @@ namespace IsometricMobile.Kitchen
             _toastText.text = message;
             _toast.AddToClassList("prolog-toast--visible");
             _toastTimer = Mathf.Max(1.5f, duration);
+        }
+
+        private bool IsOverlayBlockingHud()
+        {
+            if (CozyDialogueUI.IsDialogueOpen) return true;
+            if (_cachedPhone == null)
+            {
+                _cachedPhone = FindAnyObjectByType<SmartphoneUI>(FindObjectsInactive.Include);
+            }
+            return _cachedPhone != null && _cachedPhone.IsPhoneOpen;
         }
 
         private void HandleToggleCollapse()
@@ -580,7 +618,6 @@ namespace IsometricMobile.Kitchen
             GameSessionManager session = GameSessionManager.Instance;
             if (session != null && session.CurrentData != null)
             {
-                total += CountInList(session.CurrentData.shoppingBag, ingredientId);
                 total += CountInList(session.CurrentData.pantryStock, ingredientId);
                 total += CountInList(session.CurrentData.chillerStock, ingredientId);
             }
@@ -736,11 +773,15 @@ namespace IsometricMobile.Kitchen
 
             _root = uiDocument.rootVisualElement;
             if (_root == null) return;
+            _root.pickingMode = PickingMode.Ignore;
 
             if (_root.childCount == 0 && hudUxml != null)
             {
                 hudUxml.CloneTree(_root);
             }
+
+            VisualElement objRoot = _root.Q<VisualElement>("ObjectiveRoot");
+            if (objRoot != null) objRoot.pickingMode = PickingMode.Ignore;
 
             _card = _root.Q<VisualElement>("ObjectiveCard");
             _toggleBtn = _root.Q<Button>("ObjectiveToggleBtn");

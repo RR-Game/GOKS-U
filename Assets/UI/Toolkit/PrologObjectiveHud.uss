@@ -8,7 +8,7 @@
     bottom: 0;
     flex-direction: column;
     align-items: flex-end;
-    padding-top: 98px;
+    padding-top: 142px;
     padding-right: 18px;
 }
 

@@ -78,8 +78,18 @@ namespace IsometricMobile.Kitchen
 				camFollow.TryAutoSetTarget(transform);
 			}
 
+			// 2b) Pastikan MobileControlsCanvas aktif (jika ada di Kios)
+			Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+			for (int i = 0; i < canvases.Length; i++)
+			{
+				if (canvases[i] != null && canvases[i].name == "MobileControlsCanvas" && !canvases[i].gameObject.activeSelf)
+				{
+					canvases[i].gameObject.SetActive(true);
+				}
+			}
+
 			// 3) Sambungkan ulang KitchenHudUI (tombol Aksi & status tangan di Kios)
-			KitchenHudUI kitchenHud = FindAnyObjectByType<KitchenHudUI>();
+			KitchenHudUI kitchenHud = FindAnyObjectByType<KitchenHudUI>(FindObjectsInactive.Include);
 			if (kitchenHud != null && _interactor != null)
 			{
 				kitchenHud.RebindPlayer(_interactor);
@@ -107,6 +117,7 @@ namespace IsometricMobile.Kitchen
 			TownHudBootstrap townHud = FindAnyObjectByType<TownHudBootstrap>(FindObjectsInactive.Include);
 			if (townHud != null)
 			{
+				townHud.EnsurePlayerControlsBuilt(_interactor);
 				townHud.RebindVitals(_vitals);
 			}
 		}

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 
@@ -27,7 +28,18 @@ namespace IsometricMobile.Kitchen
         private void Awake()
         {
             _animator = GetComponentInChildren<Animator>();
+
+            if (GameSessionManager.Instance != null && !ShouldPlayPakBudiIntro(GameSessionManager.Instance))
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+
             BlobShadowFollower.AttachIfMissing(transform, 0.92f, 0.025f);
+            if (GameSessionManager.Instance == null)
+            {
+                SetVisualsVisible(false);
+            }
         }
 
         private IEnumerator Start()
@@ -38,7 +50,7 @@ namespace IsometricMobile.Kitchen
             {
                 GameSessionManager gsm = GameSessionManager.Instance;
                 IsometricCharacterController p = FindPlayer();
-                if ((gsm == null || !gsm.IsTransitioning) && p != null)
+                if (gsm != null && !gsm.IsTransitioning && p != null)
                 {
                     break;
                 }
@@ -50,16 +62,13 @@ namespace IsometricMobile.Kitchen
             yield return null;
 
             GameSessionManager session = GameSessionManager.Instance;
-            int step = session != null && session.CurrentData != null
-                ? Mathf.Max(session.CurrentData.activeStepIndex, session.CurrentData.prologStep)
-                : 0;
-
-            if (step != 0)
+            if (!ShouldPlayPakBudiIntro(session))
             {
                 gameObject.SetActive(false);
                 yield break;
             }
 
+            SetVisualsVisible(true);
             if (_sequenceStarted) yield break;
             _sequenceStarted = true;
             StartCoroutine(RunOpeningSequence());
@@ -162,6 +171,43 @@ namespace IsometricMobile.Kitchen
             }
             _playerWasLocked = false;
             _lockedPlayer = null;
+        }
+
+        private static bool ShouldPlayPakBudiIntro(GameSessionManager session)
+        {
+            if (session == null || session.CurrentData == null) return false;
+
+            GameSaveData data = session.CurrentData;
+            if (data.completedChapterIds != null)
+            {
+                for (int i = 0; i < data.completedChapterIds.Count; i++)
+                {
+                    if (string.Equals(data.completedChapterIds[i], "Chapter0_Prolog", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(data.activeChapterId) &&
+                !string.Equals(data.activeChapterId, "Chapter0_Prolog", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return data.activeStepIndex == 0 && data.prologStep == 0;
+        }
+
+        private void SetVisualsVisible(bool visible)
+        {
+            Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null)
+                {
+                    renderers[i].enabled = visible;
+                }
+            }
         }
 
         private void SetWalkingAnim(bool walking)

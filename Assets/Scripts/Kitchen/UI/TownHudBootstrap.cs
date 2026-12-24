@@ -47,13 +47,13 @@ namespace IsometricMobile.Kitchen
 		private Text _promptPillText;
 
 		private Text _moneyText;
-		private Text _bagText;
 		private Text _clockText;
 		private Image _energyFill;
 		private Text _energyValueText;
 
 		private float _clockTickAccum;
 		private bool _lastHasAction;
+		private bool _playerControlsBuilt;
 		private Vector3 _targetActionScale = Vector3.one * 0.94f;
 
 		private static readonly Color WoodDark = new Color32(82, 49, 27, 255);      // #52311B
@@ -132,15 +132,7 @@ namespace IsometricMobile.Kitchen
 
 			if (_interactor != null)
 			{
-				EnsurePlayerVitals();
-				EnsureVirtualJoystick(_safeAreaRoot);
-				BuildActionButton(_safeAreaRoot);
-				BuildHotbarAndCarryLabel(_safeAreaRoot);
-				_interactor.OnInteractionStateChanged += RefreshActionButton;
-			}
-			else
-			{
-				Debug.LogWarning("[TownHudBootstrap] PlayerCarryInteractor tidak ditemukan di scene; memuat HUD Top & HP.");
+				EnsurePlayerControlsBuilt(_interactor);
 			}
 
 			BuildTopLeftCozyCard(_safeAreaRoot);
@@ -173,6 +165,11 @@ namespace IsometricMobile.Kitchen
 
 		private void Update()
 		{
+			if (!_playerControlsBuilt && PersistentPlayer.Instance != null)
+			{
+				EnsurePlayerControlsBuilt(PersistentPlayer.Instance.GetComponent<PlayerCarryInteractor>());
+			}
+
 			if (_actionButton != null && _actionTactile == null)
 			{
 				Transform btnTr = _actionButton.transform;
@@ -194,6 +191,10 @@ namespace IsometricMobile.Kitchen
 
 		private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
 		{
+			if (!_playerControlsBuilt && PersistentPlayer.Instance != null)
+			{
+				EnsurePlayerControlsBuilt(PersistentPlayer.Instance.GetComponent<PlayerCarryInteractor>());
+			}
 			RefreshHudData();
 		}
 
@@ -251,6 +252,56 @@ namespace IsometricMobile.Kitchen
 			}
 		}
 
+		public void EnsurePlayerControlsBuilt(PlayerCarryInteractor interactor = null)
+		{
+			if (interactor == null)
+			{
+				interactor = PersistentPlayer.Instance != null
+					? PersistentPlayer.Instance.GetComponent<PlayerCarryInteractor>()
+					: FindAnyObjectByType<PlayerCarryInteractor>();
+			}
+			if (interactor == null || _safeAreaRoot == null) return;
+
+			if (_interactor != null && _interactor != interactor)
+			{
+				_interactor.OnInteractionStateChanged -= RefreshActionButton;
+			}
+
+			_interactor = interactor;
+			_controller = interactor.GetComponent<IsometricCharacterController>();
+
+			if (!_playerControlsBuilt)
+			{
+				_playerControlsBuilt = true;
+				EnsurePlayerVitals();
+				EnsureVirtualJoystick(_safeAreaRoot);
+				BuildActionButton(_safeAreaRoot);
+				BuildHotbarAndCarryLabel(_safeAreaRoot);
+			}
+			else
+			{
+				EnsurePlayerVitals();
+				MobileVirtualJoystick existingJoy = FindAnyObjectByType<MobileVirtualJoystick>();
+				if (existingJoy != null && _controller != null && Camera.main != null)
+				{
+					_controller.ConfigureReferences(existingJoy, Camera.main.transform);
+				}
+			}
+
+			_interactor.OnInteractionStateChanged -= RefreshActionButton;
+			_interactor.OnInteractionStateChanged += RefreshActionButton;
+
+			if (_vitals != null)
+			{
+				_vitals.OnVitalsChanged -= RefreshHudData;
+				_vitals.OnVitalsChanged += RefreshHudData;
+			}
+
+			EnsureCameraTarget();
+			RefreshActionButton();
+			RefreshHudData();
+		}
+
 		public void RebindVitals(PlayerVitals vitals)
 		{
 			if (_vitals != null)
@@ -268,6 +319,10 @@ namespace IsometricMobile.Kitchen
 			{
 				_vitals.OnVitalsChanged -= RefreshHudData;
 				_vitals.OnVitalsChanged += RefreshHudData;
+				if (!_playerControlsBuilt)
+				{
+					EnsurePlayerControlsBuilt(_vitals.GetComponent<PlayerCarryInteractor>());
+				}
 			}
 
 			RefreshHudData();
@@ -434,30 +489,10 @@ namespace IsometricMobile.Kitchen
 			RuntimeUiFactory.SetRect(
 				_moneyText.rectTransform,
 				new Vector2(0f, 1f),
-				new Vector2(0f, 1f),
+				new Vector2(1f, 1f),
 				new Vector2(0f, 0.5f),
 				new Vector2(62f, -34f),
-				new Vector2(226f, 38f));
-
-			Image bagBorder = RuntimeUiFactory.CreateImage(card.transform, "BagPillBorder", PillGoldBorder, raycastTarget: false);
-			bagBorder.sprite = pillSpr;
-			bagBorder.type = GetSlicedType(pillSpr);
-			RuntimeUiFactory.SetRect(
-				bagBorder.rectTransform,
-				new Vector2(1f, 1f),
-				new Vector2(1f, 1f),
-				new Vector2(1f, 0.5f),
-				new Vector2(-18f, -34f),
-				new Vector2(138f, 34f));
-
-			Image bagPill = RuntimeUiFactory.CreateImage(bagBorder.transform, "BagPill", PillGoldBg, raycastTarget: false);
-			bagPill.sprite = pillSpr;
-			bagPill.type = GetSlicedType(pillSpr);
-			RuntimeUiFactory.Stretch(bagPill.rectTransform, 2f);
-
-			_bagText = RuntimeUiFactory.CreateText(bagPill.transform, "BagText", "Tas: 0/10", 16, WoodBorder, TextAnchor.MiddleCenter);
-			_bagText.fontStyle = FontStyle.Bold;
-			RuntimeUiFactory.Stretch(_bagText.rectTransform, 4f);
+				new Vector2(-80f, 38f));
 
 			// Baris 2: Hari X · HH:MM
 			_clockText = RuntimeUiFactory.CreateText(card.transform, "DayClockText", "Hari 1 · 00:00", 18, WoodMuted, TextAnchor.MiddleLeft);
@@ -841,16 +876,10 @@ namespace IsometricMobile.Kitchen
 		{
 			GameSessionManager session = GameSessionManager.Instance;
 			int money = session != null ? session.Money : 0;
-			int bagUsed = session != null ? session.TotalShoppingBagItems : 0;
-			int bagCap = session != null ? session.ShoppingBagCapacity : 10;
 
 			if (_moneyText != null)
 			{
 				_moneyText.text = $"Rp {money:N0}";
-			}
-			if (_bagText != null)
-			{
-				_bagText.text = $"Tas: {bagUsed}/{bagCap}";
 			}
 
 			int dayNum = _dayManager != null ? _dayManager.DayNumber : (session != null ? session.DayNumber : 1);

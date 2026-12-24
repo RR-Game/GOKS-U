@@ -97,6 +97,7 @@ namespace IsometricMobile.Kitchen
 		public int DeliveredQuantity { get; private set; }
 		public int RemainingQuantity => Mathf.Max(0, RequestedQuantity - DeliveredQuantity);
 		public string OrderDialogText { get; private set; } = string.Empty;
+		public bool HasPlacedOrder => _hasPlacedOrder;
 		public bool IsThinkingOrder => State == CustomerState.WaitingInQueue && _isFrontOfQueue && !_hasPlacedOrder;
 		public bool IsReadyToBeServed => State == CustomerState.WaitingInQueue && _isFrontOfQueue && _hasPlacedOrder;
 

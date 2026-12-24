@@ -561,13 +561,9 @@ namespace IsometricMobile.Kitchen
 				_capacityText.text = $"Slot: {used}/{cap}";
 			}
 
-			int bagTotal = _countMatchingBag != null ? _countMatchingBag() : 0;
-			bool showBanner = bagTotal > 0;
-			if (_depositBannerRoot != null) _depositBannerRoot.SetActive(showBanner);
-			if (_depositAllLabel != null && showBanner)
-			{
-				_depositAllLabel.text = $"Setor Semua dari Tas (+{bagTotal} item)";
-			}
+			int bagTotal = 0;
+			bool showBanner = false;
+			if (_depositBannerRoot != null) _depositBannerRoot.SetActive(false);
 			if (_scrollRectTransform != null)
 			{
 				_scrollRectTransform.offsetMax = new Vector2(-20f, showBanner ? -178f : -106f);
@@ -584,8 +580,7 @@ namespace IsometricMobile.Kitchen
 				int qty = _stock.GetStock(_containerId, row.Ingredient);
 				int inBag = _getBagCount != null ? _getBagCount(id) : 0;
 
-				if (row.BagPillGo != null) row.BagPillGo.SetActive(inBag > 0);
-				if (row.BagPillText != null && inBag > 0) row.BagPillText.text = $"Di Tas: {inBag}";
+				if (row.BagPillGo != null) row.BagPillGo.SetActive(false);
 
 				if (row.StockInfoText != null)
 				{

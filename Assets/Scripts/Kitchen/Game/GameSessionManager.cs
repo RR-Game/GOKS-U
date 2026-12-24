@@ -24,7 +24,7 @@ namespace IsometricMobile.Kitchen
 	/// <summary>
 	/// Persistent session manager (DontDestroyOnLoad) yang menjaga seluruh data pemain
 	/// tetap utuh saat berpindah scene (Kios <-> Kota <-> Warung/Minimarket/Kopdes),
-	/// sekaligus menangani auto-save dan tas belanja.
+	/// sekaligus menangani auto-save dan stok Kios.
 	/// </summary>
 	public class GameSessionManager : MonoBehaviour
 	{
@@ -42,6 +42,7 @@ namespace IsometricMobile.Kitchen
 		[SerializeField] private bool autoLoadSaveOnStart = true;
 		[SerializeField] private bool autoSaveOnSceneTransition = true;
 		[SerializeField] private bool autoSaveOnDayEnd = true;
+		[SerializeField] private bool restoreLastSceneOnBoot = true;
 
 		public GameSaveData CurrentData { get; private set; } = new GameSaveData();
 		public bool HasActiveSession { get; private set; }
@@ -54,13 +55,14 @@ namespace IsometricMobile.Kitchen
 
 		public bool IsNewGameSession { get; private set; }
 
+		private bool _initialBootRestoreChecked;
+		private bool _pendingRestoreSavedPosition;
 		private GameDayManager _hookedDayManager;
 		private readonly Dictionary<string, float> _cachedIngredientAvgStars =
 			new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
 
 		public int Money => CurrentData.money;
 		public int DayNumber => CurrentData.dayNumber;
-		public int ShoppingBagCapacity => Mathf.Max(1, CurrentData.shoppingBagCapacity);
 		public float RealSecondsPerGameMinute => Mathf.Max(0.01f, realSecondsPerGameMinute);
 		public float PlayerEnergy => Mathf.Clamp(CurrentData.playerEnergy, 0f, 100f);
 		public float PlayerEnergy01 => PlayerEnergy / 100f;
@@ -88,20 +90,6 @@ namespace IsometricMobile.Kitchen
 			SetPlayerEnergy(CurrentData.playerEnergy + amount);
 		}
 
-		public int TotalShoppingBagItems
-		{
-			get
-			{
-				int total = 0;
-				for (int i = 0; i < CurrentData.shoppingBag.Count; i++)
-				{
-					total += Mathf.Max(0, CurrentData.shoppingBag[i].quantity);
-				}
-
-				return total;
-			}
-		}
-
 		private void Awake()
 		{
 			if (Instance != null && Instance != this)
@@ -118,6 +106,7 @@ namespace IsometricMobile.Kitchen
 				CurrentData = loaded;
 				HasActiveSession = true;
 				IsNewGameSession = false;
+				MigrateLegacyShoppingBagToKioskStock();
 				Debug.Log($"[GameSessionManager] Save dimuat: Hari {CurrentData.dayNumber}, Uang Rp{CurrentData.money:N0}, Prolog={CurrentData.prologStep}");
 			}
 			else
@@ -239,6 +228,8 @@ namespace IsometricMobile.Kitchen
 				() =>
 				{
 					CaptureFromActiveScene();
+					CurrentData.lastSceneName = targetSceneName;
+					CurrentData.hasSavedPlayerPosition = false;
 					if (autoSaveOnSceneTransition)
 					{
 						SaveLoadManager.Save(CurrentData);
@@ -292,7 +283,11 @@ namespace IsometricMobile.Kitchen
 				debtTotal = GameSaveData.DefaultInitialDebt,
 				nextRentDueDay = 7,
 				weeklyRentAmount = GameSaveData.DefaultWeeklyRent,
-				prologInitialized = true
+				prologInitialized = true,
+				lastSceneName = "KosanPlayer",
+				hasSavedPlayerPosition = false,
+				lastPlayerPosition = Vector3.zero,
+				lastPlayerRotationY = 0f
 			};
 			HasActiveSession = true;
 			IsNewGameSession = true;
@@ -402,6 +397,17 @@ namespace IsometricMobile.Kitchen
 				CurrentData.dailyStatsInitialized = true;
 			}
 
+			CurrentData.lastSceneName = SceneManager.GetActiveScene().name;
+			Transform playerTr = PersistentPlayer.Instance != null
+				? PersistentPlayer.Instance.transform
+				: FindAnyObjectByType<IsometricCharacterController>()?.transform;
+			if (playerTr != null)
+			{
+				CurrentData.lastPlayerPosition = playerTr.position;
+				CurrentData.lastPlayerRotationY = playerTr.eulerAngles.y;
+				CurrentData.hasSavedPlayerPosition = true;
+			}
+
 			HasActiveSession = true;
 			OnEnergyChanged?.Invoke(PlayerEnergy01);
 			OnSessionDataChanged?.Invoke();
@@ -416,6 +422,28 @@ namespace IsometricMobile.Kitchen
 		{
 			// Tunggu 1 frame agar Awake() dan Start() seluruh manager di scene selesai dulu
 			yield return null;
+
+			if (!_initialBootRestoreChecked)
+			{
+				_initialBootRestoreChecked = true;
+				if (restoreLastSceneOnBoot &&
+					!IsNewGameSession &&
+					HasActiveSession &&
+					!string.IsNullOrWhiteSpace(CurrentData.lastSceneName) &&
+					Application.CanStreamedLevelBeLoaded(CurrentData.lastSceneName))
+				{
+					string activeSceneName = SceneManager.GetActiveScene().name;
+					if (!string.Equals(activeSceneName, CurrentData.lastSceneName, StringComparison.OrdinalIgnoreCase))
+					{
+						_pendingRestoreSavedPosition = CurrentData.hasSavedPlayerPosition;
+						PendingSpawnPointId = string.Empty;
+						SceneManager.LoadScene(CurrentData.lastSceneName);
+						yield break;
+					}
+
+					_pendingRestoreSavedPosition = CurrentData.hasSavedPlayerPosition;
+				}
+			}
 
 			HookDayManager();
 
@@ -545,6 +573,33 @@ namespace IsometricMobile.Kitchen
 			IsometricCharacterController player = PersistentPlayer.Instance != null
 				? PersistentPlayer.Instance.GetComponent<IsometricCharacterController>()
 				: FindAnyObjectByType<IsometricCharacterController>();
+
+			if (_pendingRestoreSavedPosition &&
+				CurrentData != null &&
+				CurrentData.hasSavedPlayerPosition &&
+				string.IsNullOrEmpty(PendingSpawnPointId) &&
+				player != null)
+			{
+				CharacterController cc = player.GetComponent<CharacterController>();
+				if (cc != null) cc.enabled = false;
+
+				player.transform.position = CurrentData.lastPlayerPosition;
+				player.transform.rotation = Quaternion.Euler(0f, CurrentData.lastPlayerRotationY, 0f);
+				Physics.SyncTransforms();
+
+				if (cc != null) cc.enabled = true;
+
+				IsometricCameraFollow camFollow = FindAnyObjectByType<IsometricCameraFollow>();
+				if (camFollow != null)
+				{
+					camFollow.TryAutoSetTarget(player.transform);
+				}
+
+				_pendingRestoreSavedPosition = false;
+				PendingSpawnPointId = string.Empty;
+				Debug.Log($"[GameSessionManager] Player dipulihkan ke posisi tersimpan {CurrentData.lastPlayerPosition} (rotY={CurrentData.lastPlayerRotationY:F1})");
+				return;
+			}
 
 			if (targetSpawn != null && player != null)
 			{
@@ -770,7 +825,7 @@ namespace IsometricMobile.Kitchen
 		}
 
 		// =====================================================================
-		// Helper Ekonomi, Tas Belanja, & Kuota Kopdes (siap dipakai di Scene Kota/Toko)
+		// Helper Ekonomi, Stok Kios Langsung, & Kuota Kopdes (siap dipakai di Scene Kota/Toko)
 		// =====================================================================
 
 		public bool TryPayDebt(int requestedAmount, out int paidAmount)
@@ -842,16 +897,46 @@ namespace IsometricMobile.Kitchen
 			CurrentData.activeChapterId = string.IsNullOrEmpty(chapterId) ? "Chapter0_Prolog" : chapterId;
 			CurrentData.activeStepIndex = Mathf.Max(0, stepIndex);
 			CurrentData.activeStepProgress = Mathf.Max(0, stepProgress);
-			CurrentData.prologStep = CurrentData.activeStepIndex;
 			CurrentData.prologInitialized = true;
 
 			if (!string.IsNullOrEmpty(completedChapterId))
 			{
 				CurrentData.completedChapterIds ??= new List<string>();
-				if (!CurrentData.completedChapterIds.Contains(completedChapterId))
+				bool exists = false;
+				for (int i = 0; i < CurrentData.completedChapterIds.Count; i++)
+				{
+					if (string.Equals(CurrentData.completedChapterIds[i], completedChapterId, StringComparison.OrdinalIgnoreCase))
+					{
+						exists = true;
+						break;
+					}
+				}
+				if (!exists)
 				{
 					CurrentData.completedChapterIds.Add(completedChapterId);
 				}
+			}
+
+			bool chapter0Done = false;
+			if (CurrentData.completedChapterIds != null)
+			{
+				for (int i = 0; i < CurrentData.completedChapterIds.Count; i++)
+				{
+					if (string.Equals(CurrentData.completedChapterIds[i], "Chapter0_Prolog", StringComparison.OrdinalIgnoreCase))
+					{
+						chapter0Done = true;
+						break;
+					}
+				}
+			}
+
+			if (!chapter0Done && string.Equals(CurrentData.activeChapterId, "Chapter0_Prolog", StringComparison.OrdinalIgnoreCase))
+			{
+				CurrentData.prologStep = CurrentData.activeStepIndex;
+			}
+			else
+			{
+				CurrentData.prologStep = Mathf.Max(7, CurrentData.prologStep);
 			}
 
 			SaveLoadManager.Save(CurrentData);
@@ -1023,46 +1108,106 @@ namespace IsometricMobile.Kitchen
 			OnSessionDataChanged?.Invoke();
 		}
 
-		public bool TryAddToShoppingBag(string ingredientId, int amount = 1)
+		public bool AddPurchasedIngredientToKioskStock(IngredientDefinition ingredient, int amount, IngredientStar star = IngredientStar.Biasa)
 		{
-			if (string.IsNullOrEmpty(ingredientId) || amount <= 0) return false;
-			if (TotalShoppingBagItems + amount > ShoppingBagCapacity) return false;
+			if (ingredient == null || string.IsNullOrEmpty(ingredient.IngredientId) || amount <= 0) return false;
+			string targetContainer = string.Equals(ingredient.PreferredContainerId, "pantry", StringComparison.OrdinalIgnoreCase)
+				? "pantry"
+				: "chiller";
+			return AddPurchasedIngredientToKioskStock(ingredient.IngredientId, targetContainer, amount, star);
+		}
 
-			for (int i = 0; i < CurrentData.shoppingBag.Count; i++)
+		public bool AddPurchasedIngredientToKioskStock(string ingredientId, string containerId, int amount, IngredientStar star = IngredientStar.Biasa)
+		{
+			if (CurrentData == null || string.IsNullOrEmpty(ingredientId) || amount <= 0) return false;
+
+			bool isPantry = string.Equals(containerId, "pantry", StringComparison.OrdinalIgnoreCase);
+			List<StockItemData> targetList = isPantry
+				? (CurrentData.pantryStock ??= new List<StockItemData>())
+				: (CurrentData.chillerStock ??= new List<StockItemData>());
+
+			bool updated = false;
+			for (int i = 0; i < targetList.Count; i++)
 			{
-				if (CurrentData.shoppingBag[i].ingredientId == ingredientId)
+				if (targetList[i] != null && string.Equals(targetList[i].ingredientId, ingredientId, StringComparison.OrdinalIgnoreCase))
 				{
-					CurrentData.shoppingBag[i].quantity += amount;
-					OnSessionDataChanged?.Invoke();
-					return true;
+					targetList[i].quantity += amount;
+					updated = true;
+					break;
 				}
 			}
+			if (!updated)
+			{
+				targetList.Add(new StockItemData(ingredientId, amount));
+			}
 
-			CurrentData.shoppingBag.Add(new StockItemData(ingredientId, amount));
+			for (int q = 0; q < amount; q++)
+			{
+				CookingQualitySystem.RecordBagStar(ingredientId, star);
+			}
+
+			KitchenStockManager stockMgr = FindAnyObjectByType<KitchenStockManager>();
+			if (stockMgr != null)
+			{
+				stockMgr.ApplySnapshot(
+					ListToStockMap(CurrentData.chillerStock),
+					ListToStockMap(CurrentData.pantryStock),
+					CurrentData.chillerLevel,
+					CurrentData.pantryLevel);
+			}
+
+			SaveLoadManager.Save(CurrentData);
 			OnSessionDataChanged?.Invoke();
 			return true;
 		}
 
-		public bool TryTakeFromShoppingBag(string ingredientId, int amount = 1)
+		private void MigrateLegacyShoppingBagToKioskStock()
 		{
-			if (string.IsNullOrEmpty(ingredientId) || amount <= 0) return false;
+			if (CurrentData?.shoppingBag == null || CurrentData.shoppingBag.Count == 0) return;
 
-			for (int i = 0; i < CurrentData.shoppingBag.Count; i++)
+			IngredientDefinition[] allDefs = Resources.FindObjectsOfTypeAll<IngredientDefinition>();
+			var lookup = new Dictionary<string, IngredientDefinition>(StringComparer.OrdinalIgnoreCase);
+			for (int i = 0; i < allDefs.Length; i++)
 			{
-				if (CurrentData.shoppingBag[i].ingredientId == ingredientId)
+				if (allDefs[i] != null && !string.IsNullOrEmpty(allDefs[i].IngredientId))
 				{
-					if (CurrentData.shoppingBag[i].quantity < amount) return false;
-					CurrentData.shoppingBag[i].quantity -= amount;
-					if (CurrentData.shoppingBag[i].quantity <= 0)
-					{
-						CurrentData.shoppingBag.RemoveAt(i);
-					}
-					OnSessionDataChanged?.Invoke();
-					return true;
+					lookup[allDefs[i].IngredientId] = allDefs[i];
 				}
 			}
 
-			return false;
+			bool migratedAny = false;
+			for (int i = 0; i < CurrentData.shoppingBag.Count; i++)
+			{
+				StockItemData item = CurrentData.shoppingBag[i];
+				if (item == null || string.IsNullOrEmpty(item.ingredientId) || item.quantity <= 0) continue;
+
+				string containerId = lookup.TryGetValue(item.ingredientId, out IngredientDefinition def)
+					? def.PreferredContainerId
+					: "chiller";
+				bool isPantry = string.Equals(containerId, "pantry", StringComparison.OrdinalIgnoreCase);
+				List<StockItemData> targetList = isPantry
+					? (CurrentData.pantryStock ??= new List<StockItemData>())
+					: (CurrentData.chillerStock ??= new List<StockItemData>());
+
+				bool merged = false;
+				for (int j = 0; j < targetList.Count; j++)
+				{
+					if (targetList[j] != null && string.Equals(targetList[j].ingredientId, item.ingredientId, StringComparison.OrdinalIgnoreCase))
+					{
+						targetList[j].quantity += item.quantity;
+						merged = true;
+						break;
+					}
+				}
+				if (!merged) targetList.Add(new StockItemData(item.ingredientId, item.quantity));
+				migratedAny = true;
+			}
+
+			CurrentData.shoppingBag.Clear();
+			if (migratedAny)
+			{
+				SaveLoadManager.Save(CurrentData);
+			}
 		}
 
 		public int GetKopdesUsedToday(string ingredientId)

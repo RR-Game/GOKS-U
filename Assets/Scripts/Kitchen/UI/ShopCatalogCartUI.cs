@@ -74,8 +74,6 @@ namespace IsometricMobile.Kitchen
 		private UnityEngine.UI.Text _themeBadgeText;
 		private UnityEngine.UI.Image _moneyCoinImage;
 		private UnityEngine.UI.Text _moneyText;
-		private UnityEngine.UI.Image _bagPillImage;
-		private UnityEngine.UI.Text _bagText;
 		private UnityEngine.UI.Button _closeButton;
 
 		private GameObject _twoColumnBody;
@@ -336,13 +334,6 @@ namespace IsometricMobile.Kitchen
 			SetRect(_moneyText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
 			_moneyText.rectTransform.offsetMin = new Vector2(50f, 4f);
 			_moneyText.rectTransform.offsetMax = new Vector2(-12f, -4f);
-
-			_bagPillImage = CreateImage(_headerBarImage.transform, "BagPill", pillSprite, CreamWarm, false);
-			_bagPillImage.type = GetSlicedType(pillSprite);
-			SetRect(_bagPillImage.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-94f, 0f), new Vector2(236f, 48f));
-
-			_bagText = CreateText(_bagPillImage.transform, "BagText", "Tas: 0/10", 20, WoodText, FontStyle.Bold, TextAnchor.MiddleCenter);
-			Stretch(_bagText.rectTransform, 10f);
 
 			_closeButton = CreateCozyButton(_headerBarImage.transform, "CloseButton", "X", CoralRed, CreamWarm, 24, out _);
 			SetRect(_closeButton.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-22f, 0f), new Vector2(56f, 52f));
@@ -763,14 +754,6 @@ namespace IsometricMobile.Kitchen
 			GameSessionManager session = GameSessionManager.Instance;
 			if (session == null) return;
 
-			int cartTotal = GetTotalCartItems();
-			if (session.TotalShoppingBagItems + cartTotal >= session.ShoppingBagCapacity)
-			{
-				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
-				SetFeedback("Tas belanja penuh!", CoralTextDark);
-				return;
-			}
-
 			if (item.dailyQuota > 0)
 			{
 				string id = item.ingredient.IngredientId;
@@ -794,8 +777,6 @@ namespace IsometricMobile.Kitchen
 		{
 			GameSessionManager session = GameSessionManager.Instance;
 			int money = session != null ? session.Money : 0;
-			int bagUsed = session != null ? session.TotalShoppingBagItems : 0;
-			int bagCap = session != null ? session.ShoppingBagCapacity : 10;
 
 			bool kopdesLocked = _activeCatalog != null
 				&& _activeCatalog.IsKopdes
@@ -807,22 +788,10 @@ namespace IsometricMobile.Kitchen
 
 			int cartQty = GetTotalCartItems();
 			int totalCost = GetTotalCartCost();
-			int projectedBag = bagUsed + cartQty;
-			bool bagFull = projectedBag >= bagCap;
 
 			if (_moneyText != null)
 			{
 				_moneyText.text = $"Rp {money:N0}";
-			}
-
-			if (_bagPillImage != null)
-			{
-				_bagPillImage.color = bagFull ? CoralSoft : CreamWarm;
-			}
-			if (_bagText != null)
-			{
-				_bagText.text = $"Tas: {projectedBag}/{bagCap}";
-				_bagText.color = bagFull ? CoralTextDark : WoodText;
 			}
 
 			if (kopdesLocked)
@@ -869,7 +838,7 @@ namespace IsometricMobile.Kitchen
 				}
 				if (row.PlusImg != null)
 				{
-					bool canAddMore = !bagFull && !quotaBlocked;
+					bool canAddMore = !quotaBlocked;
 					Color c = MatchaGreen;
 					c.a = canAddMore ? 1f : 0.45f;
 					row.PlusImg.color = c;
@@ -1002,14 +971,6 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
-			if (session.TotalShoppingBagItems + cartQty > session.ShoppingBagCapacity)
-			{
-				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
-				SetFeedback("Tas belanja tidak cukup!", CoralTextDark);
-				RefreshAll();
-				return;
-			}
-
 			if (session.Money < totalCost)
 			{
 				AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiError);
@@ -1053,11 +1014,7 @@ namespace IsometricMobile.Kitchen
 				string id = entry.ingredient.IngredientId;
 				IngredientStar star = (IngredientStar)Mathf.Clamp((int)entry.quality, 1, 3);
 
-				session.TryAddToShoppingBag(id, qty);
-				for (int q = 0; q < qty; q++)
-				{
-					CookingQualitySystem.RecordBagStar(id, star);
-				}
+				session.AddPurchasedIngredientToKioskStock(entry.ingredient, qty, star);
 
 				if (_activeCatalog.IsKopdes || entry.dailyQuota > 0)
 				{
@@ -1068,7 +1025,7 @@ namespace IsometricMobile.Kitchen
 			session.SaveNow();
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.cashRegister);
 			_cartQuantities.Clear();
-			SetFeedback("Belanja berhasil! Masuk ke tas.", MatchaGreen);
+			SetFeedback("Belanja berhasil! Bahan masuk ke stok Kios (Chiller/Pantry).", MatchaGreen);
 			RefreshAll();
 		}
 

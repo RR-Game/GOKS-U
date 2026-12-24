@@ -147,7 +147,7 @@ namespace IsometricMobile.Kitchen
                 {
                     CustomerAgent c = queue[i];
                     if (c == null || c.RequestedRecipe == null) continue;
-                    if (c.State != CustomerState.WaitingInQueue) continue;
+                    if (c.State != CustomerState.WaitingInQueue || !c.HasPlacedOrder) continue;
 
                     string tag = $"A{i + 1}";
                     float ratio = Mathf.Clamp01(c.PatienceRatio);

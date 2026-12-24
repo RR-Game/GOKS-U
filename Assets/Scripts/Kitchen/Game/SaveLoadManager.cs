@@ -160,6 +160,12 @@ namespace IsometricMobile.Kitchen
 		public bool hasOjolCounter;
 		public bool ojolIntroPlayed;
 		public List<OjolMenuSettingData> ojolMenuSettings = new List<OjolMenuSettingData>();
+
+		[Header("Last Scene & Player Transform")]
+		public string lastSceneName = string.Empty;
+		public bool hasSavedPlayerPosition;
+		public Vector3 lastPlayerPosition;
+		public float lastPlayerRotationY;
 	}
 
 	/// <summary>
