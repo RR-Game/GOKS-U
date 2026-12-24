@@ -121,7 +121,13 @@ namespace IsometricMobile.Kitchen
 			}
 
 			State = OjolDriverState.WalkingToPickup;
+			BlobShadowFollower.AttachIfMissing(transform, 0.94f, 0.025f);
 			UpdateAnimator();
+			if (_animator != null && _animator.runtimeAnimatorController != null)
+			{
+				AnimatorStateInfo st = _animator.GetCurrentAnimatorStateInfo(0);
+				if (st.fullPathHash != 0) _animator.Play(st.fullPathHash, 0, Random.Range(0f, 1f));
+			}
 		}
 
 		public bool CanInteract(PlayerCarryInteractor player)

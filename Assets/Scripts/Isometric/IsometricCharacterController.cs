@@ -97,6 +97,7 @@ namespace IsometricMobile
 			}
 
 			CacheAnimatorParameters();
+			IsometricMobile.Kitchen.BlobShadowFollower.AttachIfMissing(transform, 0.98f, 0.025f);
 		}
 
 		private void Update()

@@ -176,6 +176,7 @@ namespace IsometricMobile.Kitchen
 
 			CacheVisualAndAnchors();
 			ApplyStandingGroundOffset();
+			BlobShadowFollower.AttachIfMissing(transform, 0.92f, 0.025f);
 
 			// Sembunyikan bubble saat masih berjalan masuk antrean
 			if (overheadCanvas != null)
@@ -184,6 +185,17 @@ namespace IsometricMobile.Kitchen
 			}
 
 			UpdateAnimatorState();
+			ApplyRandomAnimatorOffset();
+		}
+
+		private void ApplyRandomAnimatorOffset()
+		{
+			if (_animator == null || _animator.runtimeAnimatorController == null) return;
+			AnimatorStateInfo st = _animator.GetCurrentAnimatorStateInfo(0);
+			if (st.fullPathHash != 0)
+			{
+				_animator.Play(st.fullPathHash, 0, UnityEngine.Random.Range(0f, 1f));
+			}
 		}
 
 		/// <summary>
@@ -192,6 +204,7 @@ namespace IsometricMobile.Kitchen
 		public bool TryReceiveDishPortion(float patienceBonusRatio = 0.35f)
 		{
 			DeliveredQuantity++;
+			WorldFloatingText.PunchScale(transform, 0.09f, 0.14f);
 
 			if (DeliveredQuantity < RequestedQuantity)
 			{
@@ -226,6 +239,7 @@ namespace IsometricMobile.Kitchen
 			_reservedTable = table;
 			_reservedSeat = seat;
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.customerHappy);
+			WorldFloatingText.PunchScale(transform, 0.10f, 0.15f);
 
 			if (overheadCanvas != null)
 			{

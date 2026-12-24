@@ -499,6 +499,19 @@ MonoBehaviour:
   noonEuler: {x: 54, y: 330, z: 0}
   goldenEuler: {x: 28, y: 20, z: 0}
   nightEuler: {x: 46, y: 345, z: 0}
+  globalVolume: {fileID: 832575518}
+  dawnPostExposure: 0.12
+  dayPostExposure: 0.15
+  goldenPostExposure: 0.1
+  nightPostExposure: 0.08
+  dawnSaturation: 10
+  daySaturation: 12
+  goldenSaturation: 16
+  nightSaturation: 6
+  dawnTemperature: 4
+  dayTemperature: 6
+  goldenTemperature: 18
+  nightTemperature: -10
   updateIntervalSeconds: 0.5
 --- !u!4 &13788296
 Transform:
@@ -13272,7 +13285,7 @@ MonoBehaviour:
   priority: 0
   blendDistance: 0
   weight: 1
-  sharedProfile: {fileID: 11400000, guid: 10fc4df2da32a41aaa32d77bc913491c, type: 2}
+  sharedProfile: {fileID: 11400000, guid: 8f37dd08760492e4a83fd2d0d820ac6a, type: 2}
 --- !u!4 &832575519
 Transform:
   m_ObjectHideFlags: 0

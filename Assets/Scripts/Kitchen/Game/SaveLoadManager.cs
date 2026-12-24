@@ -93,10 +93,10 @@ namespace IsometricMobile.Kitchen
 	{
 		public const int DefaultInitialDebt = 2000000;
 		public const int DefaultStartingCash = 100000;
-		public const int DefaultWeeklyRent = 150000;
+		public const int DefaultWeeklyRent = 750000;
 		public const int DefaultOjolCounterCost = 150000;
 
-		public int version = 5;
+		public int version = 6;
 
 		[Header("Core Progress")]
 		public int money;
@@ -144,7 +144,11 @@ namespace IsometricMobile.Kitchen
 		public List<KopdesQuotaData> kopdesDailyUsed = new List<KopdesQuotaData>();
 
 		[Header("Prolog & Keuangan Awal")]
-		public int prologStep = 0; // 0=Dialog Pak Budi, 1=Ke Kios, 2=Edit Mode, 3=Beli Beras&Telur, 4=Masak Nasgor, 5=Layani 1, 6=Selesai
+		public int prologStep = 0; // Disinkronkan dengan activeStepIndex agar save lama tetap kompatibel
+		public string activeChapterId = "Chapter0_Prolog";
+		public int activeStepIndex = 0;
+		public int activeStepProgress = 0;
+		public List<string> completedChapterIds = new List<string>();
 		public int debtRemaining = DefaultInitialDebt;
 		public int debtTotal = DefaultInitialDebt;
 		public int nextRentDueDay = 7;
@@ -258,9 +262,11 @@ namespace IsometricMobile.Kitchen
 				data.menuPrices ??= new List<MenuPriceSaveData>();
 				data.disabledRecipeIds ??= new List<string>();
 				data.ojolMenuSettings ??= new List<OjolMenuSettingData>();
-				if (data.version < 5)
+				data.completedChapterIds ??= new List<string>();
+				bool wasPreV6 = data.version < 6;
+				if (data.version < 6)
 				{
-					data.version = 5;
+					data.version = 6;
 				}
 				data.stoveLevel = Mathf.Max(1, data.stoveLevel);
 				data.riceCookerLevel = Mathf.Max(1, data.riceCookerLevel);
@@ -279,32 +285,60 @@ namespace IsometricMobile.Kitchen
 					data.dailyStatsInitialized = true;
 				}
 
-				// Migrasi aman save lama (version < 4) agar tidak memaksa ulang prolog
+				// Migrasi aman save lama (version < 6) agar tidak memaksa ulang prolog
 				if (!data.prologInitialized)
 				{
-					bool isExistingProgress = data.version < 4 &&
+					bool isExistingProgress = wasPreV6 &&
 						(data.dayNumber > 1 || data.dailyPortionsSold > 0 || data.cookingSkillLevel > 1 || data.stoveLevel > 1);
 					if (isExistingProgress)
 					{
-						data.prologStep = 6;
+						data.prologStep = 7;
+						data.activeStepIndex = 7;
+						if (!data.completedChapterIds.Contains("Chapter0_Prolog"))
+						{
+							data.completedChapterIds.Add("Chapter0_Prolog");
+						}
 					}
-					data.prologStep = Mathf.Clamp(data.prologStep, 0, 6);
+					else
+					{
+						data.activeStepIndex = Mathf.Max(0, data.prologStep);
+					}
+					if (string.IsNullOrEmpty(data.activeChapterId)) data.activeChapterId = "Chapter0_Prolog";
 					if (data.debtTotal <= 0) data.debtTotal = GameSaveData.DefaultInitialDebt;
 					data.debtRemaining = Mathf.Clamp(data.debtRemaining, 0, data.debtTotal);
-					if (data.weeklyRentAmount <= 0) data.weeklyRentAmount = GameSaveData.DefaultWeeklyRent;
+					if (data.weeklyRentAmount <= 0 || (wasPreV6 && data.weeklyRentAmount == 150000))
+					{
+						data.weeklyRentAmount = GameSaveData.DefaultWeeklyRent;
+					}
 					if (data.nextRentDueDay <= 0)
 					{
 						data.nextRentDueDay = ((Mathf.Max(1, data.dayNumber) - 1) / 7 + 1) * 7;
 					}
 					data.prologInitialized = true;
-					if (data.version < 4) data.version = 4;
 				}
 				else
 				{
-					data.prologStep = Mathf.Clamp(data.prologStep, 0, 6);
+					if (string.IsNullOrEmpty(data.activeChapterId)) data.activeChapterId = "Chapter0_Prolog";
+					if (wasPreV6 && data.prologStep >= 6 && data.activeStepIndex == 0)
+					{
+						data.prologStep = 7;
+						data.activeStepIndex = 7;
+						if (!data.completedChapterIds.Contains("Chapter0_Prolog"))
+						{
+							data.completedChapterIds.Add("Chapter0_Prolog");
+						}
+					}
+					else if (wasPreV6 && data.activeStepIndex == 0 && data.prologStep > 0)
+					{
+						data.activeStepIndex = data.prologStep;
+					}
+					data.prologStep = Mathf.Max(0, data.activeStepIndex);
 					if (data.debtTotal <= 0) data.debtTotal = GameSaveData.DefaultInitialDebt;
 					data.debtRemaining = Mathf.Clamp(data.debtRemaining, 0, data.debtTotal);
-					if (data.weeklyRentAmount <= 0) data.weeklyRentAmount = GameSaveData.DefaultWeeklyRent;
+					if (data.weeklyRentAmount <= 0 || (wasPreV6 && data.weeklyRentAmount == 150000))
+					{
+						data.weeklyRentAmount = GameSaveData.DefaultWeeklyRent;
+					}
 					if (data.nextRentDueDay <= 0)
 					{
 						data.nextRentDueDay = ((Mathf.Max(1, data.dayNumber) - 1) / 7 + 1) * 7;

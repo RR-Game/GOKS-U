@@ -273,7 +273,7 @@ namespace IsometricMobile.Kitchen
 		{
 			CurrentData = new GameSaveData
 			{
-				version = 4,
+				version = 6,
 				money = GameSaveData.DefaultStartingCash,
 				dayNumber = 1,
 				currentTimeMinutes = 6f * 60f,
@@ -284,6 +284,10 @@ namespace IsometricMobile.Kitchen
 				playerEnergy = 100f,
 				playerSatiety = 100f,
 				prologStep = 0,
+				activeChapterId = "Chapter0_Prolog",
+				activeStepIndex = 0,
+				activeStepProgress = 0,
+				completedChapterIds = new List<string>(),
 				debtRemaining = GameSaveData.DefaultInitialDebt,
 				debtTotal = GameSaveData.DefaultInitialDebt,
 				nextRentDueDay = 7,
@@ -822,8 +826,34 @@ namespace IsometricMobile.Kitchen
 				return;
 			}
 
-			CurrentData.prologStep = Mathf.Clamp(expectedCurrentStep + 1, 0, 6);
+			int nextStep = Mathf.Clamp(expectedCurrentStep + 1, 0, 7);
+			CurrentData.prologStep = nextStep;
+			CurrentData.activeStepIndex = nextStep;
+			CurrentData.activeStepProgress = 0;
 			CurrentData.prologInitialized = true;
+			SaveLoadManager.Save(CurrentData);
+			OnPrologStepChanged?.Invoke(CurrentData.prologStep);
+			OnSessionDataChanged?.Invoke();
+		}
+
+		public void SetQuestProgress(string chapterId, int stepIndex, int stepProgress, string completedChapterId = null)
+		{
+			if (CurrentData == null) return;
+			CurrentData.activeChapterId = string.IsNullOrEmpty(chapterId) ? "Chapter0_Prolog" : chapterId;
+			CurrentData.activeStepIndex = Mathf.Max(0, stepIndex);
+			CurrentData.activeStepProgress = Mathf.Max(0, stepProgress);
+			CurrentData.prologStep = CurrentData.activeStepIndex;
+			CurrentData.prologInitialized = true;
+
+			if (!string.IsNullOrEmpty(completedChapterId))
+			{
+				CurrentData.completedChapterIds ??= new List<string>();
+				if (!CurrentData.completedChapterIds.Contains(completedChapterId))
+				{
+					CurrentData.completedChapterIds.Add(completedChapterId);
+				}
+			}
+
 			SaveLoadManager.Save(CurrentData);
 			OnPrologStepChanged?.Invoke(CurrentData.prologStep);
 			OnSessionDataChanged?.Invoke();
@@ -973,6 +1003,24 @@ namespace IsometricMobile.Kitchen
 			CurrentData.money -= amount;
 			OnSessionDataChanged?.Invoke();
 			return true;
+		}
+
+		public void AddMoney(int amount)
+		{
+			if (amount <= 0 || CurrentData == null) return;
+
+			CustomerQueueManager queueManager = FindAnyObjectByType<CustomerQueueManager>();
+			if (queueManager != null)
+			{
+				int next = Mathf.Max(0, queueManager.Money + amount);
+				queueManager.SetMoney(next);
+				CurrentData.money = queueManager.Money;
+			}
+			else
+			{
+				CurrentData.money = Mathf.Max(0, CurrentData.money + amount);
+			}
+			OnSessionDataChanged?.Invoke();
 		}
 
 		public bool TryAddToShoppingBag(string ingredientId, int amount = 1)

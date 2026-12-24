@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace IsometricMobile.Kitchen
 {
@@ -50,6 +51,21 @@ namespace IsometricMobile.Kitchen
         [SerializeField] private Vector3 goldenEuler = new Vector3(28f, 20f, 0f);
         [SerializeField] private Vector3 nightEuler = new Vector3(46f, 345f, 0f);
 
+        [Header("Post-Processing Volume (Optional)")]
+        [SerializeField] private Volume globalVolume;
+        [SerializeField] private float dawnPostExposure = 0.12f;
+        [SerializeField] private float dayPostExposure = 0.15f;
+        [SerializeField] private float goldenPostExposure = 0.10f;
+        [SerializeField] private float nightPostExposure = 0.08f;
+        [SerializeField] private float dawnSaturation = 10f;
+        [SerializeField] private float daySaturation = 12f;
+        [SerializeField] private float goldenSaturation = 16f;
+        [SerializeField] private float nightSaturation = 6f;
+        [SerializeField] private float dawnTemperature = 4f;
+        [SerializeField] private float dayTemperature = 6f;
+        [SerializeField] private float goldenTemperature = 18f;
+        [SerializeField] private float nightTemperature = -10f;
+
         [Header("Update Interval")]
         [SerializeField, Range(0.1f, 2.0f)] private float updateIntervalSeconds = 0.5f;
 
@@ -59,6 +75,8 @@ namespace IsometricMobile.Kitchen
         private bool _initialized;
         private MaterialPropertyBlock _emissionBlock;
         private float[] _runtimePeakIntensities;
+        private ColorAdjustments _colorAdjustments;
+        private WhiteBalance _whiteBalance;
 
         public float CurrentNightFactor { get; private set; }
         public string CurrentPhaseLabel { get; private set; } = "Siang";
@@ -150,6 +168,25 @@ namespace IsometricMobile.Kitchen
             {
                 _emissionBlock = new MaterialPropertyBlock();
             }
+
+            if (globalVolume == null)
+            {
+                Volume[] vols = FindObjectsByType<Volume>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                for (int i = 0; i < vols.Length; i++)
+                {
+                    if (vols[i] != null && vols[i].isGlobal)
+                    {
+                        globalVolume = vols[i];
+                        break;
+                    }
+                }
+            }
+
+            if (globalVolume != null && globalVolume.profile != null)
+            {
+                globalVolume.profile.TryGet(out _colorAdjustments);
+                globalVolume.profile.TryGet(out _whiteBalance);
+            }
         }
 
         public void ForceRefresh()
@@ -222,7 +259,77 @@ namespace IsometricMobile.Kitchen
             }
             RenderSettings.ambientLight = ambColor;
 
+            ApplyPostProcessingGrade(hour);
             ApplyNightLamps(nightFactor);
+        }
+
+        private void ApplyPostProcessingGrade(float hour)
+        {
+            if (_colorAdjustments == null && _whiteBalance == null) return;
+
+            float exp;
+            float sat;
+            float temp;
+
+            if (hour >= 5.0f && hour < 9.0f)
+            {
+                if (hour < 6.5f)
+                {
+                    float t = Smooth01((hour - 5.0f) / 1.5f);
+                    exp = Mathf.Lerp(nightPostExposure, dawnPostExposure, t);
+                    sat = Mathf.Lerp(nightSaturation, dawnSaturation, t);
+                    temp = Mathf.Lerp(nightTemperature, dawnTemperature, t);
+                }
+                else
+                {
+                    float t = Smooth01((hour - 6.5f) / 2.5f);
+                    exp = Mathf.Lerp(dawnPostExposure, dayPostExposure, t);
+                    sat = Mathf.Lerp(dawnSaturation, daySaturation, t);
+                    temp = Mathf.Lerp(dawnTemperature, dayTemperature, t);
+                }
+            }
+            else if (hour >= 9.0f && hour < 15.5f)
+            {
+                exp = dayPostExposure;
+                sat = daySaturation;
+                temp = dayTemperature;
+            }
+            else if (hour >= 15.5f && hour < 18.5f)
+            {
+                if (hour < 17.25f)
+                {
+                    float t = Smooth01((hour - 15.5f) / 1.75f);
+                    exp = Mathf.Lerp(dayPostExposure, goldenPostExposure, t);
+                    sat = Mathf.Lerp(daySaturation, goldenSaturation, t);
+                    temp = Mathf.Lerp(dayTemperature, goldenTemperature, t);
+                }
+                else
+                {
+                    float t = Smooth01((hour - 17.25f) / 1.25f);
+                    exp = Mathf.Lerp(goldenPostExposure, nightPostExposure, t);
+                    sat = Mathf.Lerp(goldenSaturation, nightSaturation, t);
+                    temp = Mathf.Lerp(goldenTemperature, nightTemperature, t);
+                }
+            }
+            else
+            {
+                exp = nightPostExposure;
+                sat = nightSaturation;
+                temp = nightTemperature;
+            }
+
+            if (_colorAdjustments != null)
+            {
+                _colorAdjustments.postExposure.overrideState = true;
+                _colorAdjustments.postExposure.value = exp;
+                _colorAdjustments.saturation.overrideState = true;
+                _colorAdjustments.saturation.value = sat;
+            }
+            if (_whiteBalance != null)
+            {
+                _whiteBalance.temperature.overrideState = true;
+                _whiteBalance.temperature.value = temp;
+            }
         }
 
         private void EvaluateLighting(

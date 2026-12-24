@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53bd49bd4a392af4b8a8d608356977f5, type: 3}
+  m_Name: Chapter0_Prolog
+  m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.QuestChapterDefinition
+  chapterId: Chapter0_Prolog
+  chapterTitle: 'Prolog: Merintis di Sinarjaya'
+  steps:
+  - {fileID: 11400000, guid: 21983c5062a411841815e4783bbfb929, type: 2}
+  - {fileID: 11400000, guid: 61ed179869c6b284881cc0bfc6cf64b0, type: 2}
+  - {fileID: 11400000, guid: eb81a40e107f99c49b6d7aaaf1e29306, type: 2}
+  - {fileID: 11400000, guid: c6e8aa706c7c06a41bda83388b4c2dbd, type: 2}
+  - {fileID: 11400000, guid: 2c8c492eabc39684eb0990123c405068, type: 2}
+  - {fileID: 11400000, guid: 8a8492882d1101a4cae86b4a8c6222ac, type: 2}
+  - {fileID: 11400000, guid: b4b2c42f8e2fb0d4faa29d8ce2ad5b4d, type: 2}
+  nextChapter: {fileID: 0}

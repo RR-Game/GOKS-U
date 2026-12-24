@@ -13,6 +13,24 @@ namespace IsometricMobile.Kitchen
 		public int LastAppliedIndex { get; private set; } = -1;
 		public Material[] SkinMaterials => skinMaterials;
 
+		private void Start()
+		{
+			BlobShadowFollower.AttachIfMissing(transform, 0.92f, 0.025f);
+
+			if (GetComponent<CustomerAgent>() == null && GetComponent<OjolDriverAgent>() == null)
+			{
+				Animator anim = GetComponentInChildren<Animator>();
+				if (anim != null && anim.runtimeAnimatorController != null && anim.layerCount > 0)
+				{
+					AnimatorStateInfo state = anim.GetCurrentAnimatorStateInfo(0);
+					if (state.fullPathHash != 0)
+					{
+						anim.Play(state.fullPathHash, 0, Random.value);
+					}
+				}
+			}
+		}
+
 		public void SetSkinMaterials(Material[] materials)
 		{
 			skinMaterials = materials;
@@ -41,7 +59,8 @@ namespace IsometricMobile.Kitchen
 			for (int i = 0; i < renderers.Length; i++)
 			{
 				Renderer r = renderers[i];
-				if (r == null || r is ParticleSystemRenderer) continue;
+				if (r == null || r is ParticleSystemRenderer || r.name == "BlobShadow") continue;
+				if (r.sharedMaterial != null && r.sharedMaterial.name == "Mat_BlobShadow") continue;
 
 				Material[] mats = r.sharedMaterials;
 				if (mats == null || mats.Length <= 1)

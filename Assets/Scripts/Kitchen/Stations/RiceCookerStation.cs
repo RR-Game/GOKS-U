@@ -243,6 +243,7 @@ namespace IsometricMobile.Kitchen
                     WorldFloatingText.PunchScale(transform, 0.14f, 0.14f);
                     RefreshVisuals();
                     OnCookerChanged?.Invoke();
+                    PrologObjectiveManager.Instance?.NotifyRiceCooked();
                 }
                 else
                 {
@@ -322,6 +323,7 @@ namespace IsometricMobile.Kitchen
             WorldFloatingText.PunchScale(transform, 0.18f, 0.15f);
             WorldFloatingText.Spawn(transform.position + Vector3.up * 1.45f, "Nasi Matang!", new Color(1f, 0.96f, 0.88f));
             AudioManager.Instance?.PlaySfx(AudioManager.Instance.riceCookerDone);
+            PrologObjectiveManager.Instance?.NotifyRiceCooked();
         }
 
         private void UpdateProgressVisual()

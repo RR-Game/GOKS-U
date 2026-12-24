@@ -1,5 +1,7 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
 using UnityEngine.UI;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -49,7 +51,20 @@ namespace IsometricMobile.Kitchen
 
 		private GameObject _previewQuad;
 		private Material _previewMat;
+		private GameObject _ghostPreviewRoot;
+		private Material _ghostMat;
+		private Mesh _facingArrowMesh;
+		private Transform _facingArrowTransform;
+		private Vector3 _ghostBasePos;
+		private Vector3 _ghostBaseScale = Vector3.one;
+		private float _ghostBounceTimer;
+		private bool _isDraggingOnFloor;
+		private readonly List<Renderer> _hiddenSelectedRenderers = new List<Renderer>();
 		private Plane _floorPlane = new Plane(Vector3.up, Vector3.zero);
+
+		private const float BounceDuration = 0.14f;
+		private static readonly Color GhostValidColor = new Color(0.204f, 0.827f, 0.600f, 0.50f);   // #34d399
+		private static readonly Color GhostInvalidColor = new Color(0.937f, 0.267f, 0.267f, 0.55f); // #ef4444
 
 		public static KitchenEditModeController Instance { get; private set; }
 		public bool IsEditing => _isEditing;
@@ -164,6 +179,11 @@ namespace IsometricMobile.Kitchen
 		private void OnDestroy()
 		{
 			if (_dayManager != null) _dayManager.OnStateChanged -= RefreshButtonState;
+			RestoreSelectedVisuals();
+			DestroyGhostPreview();
+			if (_previewMat != null) { Destroy(_previewMat); _previewMat = null; }
+			if (_ghostMat != null) { Destroy(_ghostMat); _ghostMat = null; }
+			if (_facingArrowMesh != null) { Destroy(_facingArrowMesh); _facingArrowMesh = null; }
 		}
 
 		private void Update()
@@ -176,14 +196,25 @@ namespace IsometricMobile.Kitchen
 
 			if (!_isEditing) return;
 
-			if (TryGetTapPosition(out Vector2 screenPos))
-			{
-				if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
-				{
-					return;
-				}
+			UpdateGhostAnimation();
 
-				HandleWorldTap(screenPos);
+			if (TryGetPointerDown(out Vector2 downPos))
+			{
+				if (!IsPointerOverUi())
+				{
+					HandleWorldTap(downPos);
+				}
+			}
+			else if (_isDraggingOnFloor && _selected != null && TryGetPointerHeld(out Vector2 dragPos))
+			{
+				if (!IsPointerOverUi())
+				{
+					HandleFloorDrag(dragPos);
+				}
+			}
+			else if (TryGetPointerUp())
+			{
+				_isDraggingOnFloor = false;
 			}
 		}
 
@@ -249,32 +280,76 @@ namespace IsometricMobile.Kitchen
 
 			Ray ray = _camera.ScreenPointToRay(screenPos);
 
-			// Jika belum memilih alat, cek apakah tap mengenai PlaceableEquipment
+			// Cek apakah tap mengenai PlaceableEquipment (bisa langsung ganti pilihan dari alat A ke alat B)
 			if (Physics.Raycast(ray, out RaycastHit hit, 100f))
 			{
 				PlaceableEquipment eq = hit.collider.GetComponentInParent<PlaceableEquipment>();
-				if (eq != null && _selected == null)
+				if (eq != null)
 				{
-					SelectEquipment(eq);
+					if (eq != _selected)
+					{
+						_isDraggingOnFloor = false;
+						SelectEquipment(eq);
+						return;
+					}
+
+					// Tap ulang pada alat yang sudah dipilih -> izinkan langsung drag
+					_isDraggingOnFloor = true;
 					return;
 				}
 			}
 
-			// Jika sudah memilih alat, tap lantai untuk menentukan tile tujuan (snap presisi ke grid)
+			// Jika sudah memilih alat, tap lantai untuk snap ke tile tujuan & aktifkan drag-to-snap
 			if (_selected != null && _floorPlane.Raycast(ray, out float enter))
+			{
+				_isDraggingOnFloor = true;
+				Vector3 hitPoint = ray.GetPoint(enter);
+				Vector2Int size = _selected.GetSizeForLevel(_selected.CurrentLevel, _previewRotSteps);
+				Vector2Int nextOrigin = _grid.SnapWorldToGridOriginForSize(hitPoint, size);
+				if (nextOrigin != _previewOrigin)
+				{
+					_previewOrigin = nextOrigin;
+					TriggerGhostBounce();
+					AudioManager.Instance?.PlaySfx(AudioManager.Instance.editPlace);
+				}
+				UpdatePreviewQuad();
+			}
+		}
+
+		private void HandleFloorDrag(Vector2 screenPos)
+		{
+			if (_camera == null) _camera = Camera.main;
+			if (_camera == null || _grid == null || _selected == null) return;
+
+			Ray ray = _camera.ScreenPointToRay(screenPos);
+			if (_floorPlane.Raycast(ray, out float enter))
 			{
 				Vector3 hitPoint = ray.GetPoint(enter);
 				Vector2Int size = _selected.GetSizeForLevel(_selected.CurrentLevel, _previewRotSteps);
-				_previewOrigin = _grid.SnapWorldToGridOriginForSize(hitPoint, size);
-				UpdatePreviewQuad();
+				Vector2Int nextOrigin = _grid.SnapWorldToGridOriginForSize(hitPoint, size);
+				if (nextOrigin != _previewOrigin)
+				{
+					_previewOrigin = nextOrigin;
+					TriggerGhostBounce();
+					UpdatePreviewQuad();
+					AudioManager.Instance?.PlaySfx(AudioManager.Instance.editPlace);
+				}
 			}
 		}
 
 		private void SelectEquipment(PlaceableEquipment eq)
 		{
+			if (eq == null) return;
+			RestoreSelectedVisuals();
+			DestroyGhostPreview();
+
 			_selected = eq;
 			_previewOrigin = eq.GridOrigin;
 			_previewRotSteps = eq.RotationSteps;
+
+			HideSelectedVisuals(eq);
+			BuildGhostPreview(eq);
+			TriggerGhostBounce();
 			UpdatePreviewQuad();
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.editPlace);
 		}
@@ -283,6 +358,7 @@ namespace IsometricMobile.Kitchen
 		{
 			if (_selected == null) return;
 			_previewRotSteps = (_previewRotSteps + 1) & 3;
+			TriggerGhostBounce();
 			UpdatePreviewQuad();
 			AudioManager.Instance?.PlaySfx(AudioManager.Instance.editPlace);
 		}
@@ -310,6 +386,9 @@ namespace IsometricMobile.Kitchen
 
 		private void ClearSelection()
 		{
+			_isDraggingOnFloor = false;
+			RestoreSelectedVisuals();
+			DestroyGhostPreview();
 			_selected = null;
 			if (_previewQuad != null) _previewQuad.SetActive(false);
 			if (_editStatusText != null) _editStatusText.text = "Tap alat yang ingin dipindahkan";
@@ -336,20 +415,226 @@ namespace IsometricMobile.Kitchen
 			_previewValid = _grid.CanPlace(_previewOrigin, size, ignore: _selected);
 
 			Vector3 center = _grid.GridToWorldCenter(_previewOrigin, size);
-			_previewQuad.transform.position = new Vector3(center.x, center.y + 0.04f, center.z);
-			_previewQuad.transform.localScale = new Vector3(size.x * _grid.TileSize * 0.96f, size.y * _grid.TileSize * 0.96f, 1f);
-			_previewMat.color = _previewValid
-				? new Color(0.15f, 0.90f, 0.35f, 0.50f)  // Hijau: muat!
-				: new Color(0.95f, 0.20f, 0.20f, 0.55f); // Merah: mentok/terhalang!
-			_previewQuad.SetActive(true);
+			Color activeColor = _previewValid ? GhostValidColor : GhostInvalidColor;
 
-			_confirmButton.interactable = _previewValid;
-			_editStatusText.text = _previewValid
-				? $"{_selected.DisplayName} ({size.x}×{size.y}) — Tap lantai untuk snap, lalu KONFIRMASI"
-				: $"{_selected.DisplayName} — Terhalang/di luar grid. Tap tile lain (akan snap otomatis).";
+			if (_previewQuad != null)
+			{
+				_previewQuad.transform.position = new Vector3(center.x, center.y + 0.04f, center.z);
+				_previewQuad.transform.localScale = new Vector3(size.x * _grid.TileSize * 0.96f, size.y * _grid.TileSize * 0.96f, 1f);
+				if (_previewMat != null) _previewMat.color = activeColor;
+				_previewQuad.SetActive(true);
+			}
+
+			_ghostBasePos = center;
+			if (_ghostPreviewRoot != null)
+			{
+				_ghostPreviewRoot.transform.rotation = Quaternion.Euler(0f, _previewRotSteps * 90f, 0f);
+				UpdateGhostMaterialColor(activeColor);
+
+				if (_facingArrowTransform != null)
+				{
+					Vector2Int rawSize = _selected.GetSizeForLevel(_selected.CurrentLevel, 0);
+					float halfDepth = rawSize.y * _grid.TileSize * 0.5f;
+					_facingArrowTransform.localPosition = new Vector3(0f, 0.05f, halfDepth + 0.14f);
+				}
+
+				UpdateGhostAnimation();
+			}
+
+			if (_confirmButton != null) _confirmButton.interactable = _previewValid;
+			if (_editStatusText != null)
+			{
+				_editStatusText.text = _previewValid
+					? $"{_selected.DisplayName} ({size.x}×{size.y}) — Geser/tap lantai, lalu KONFIRMASI"
+					: $"{_selected.DisplayName} — Terhalang/di luar grid. Geser ke tile kosong.";
+			}
 		}
 
-		private static bool TryGetTapPosition(out Vector2 pos)
+		private void EnsureGhostMaterial()
+		{
+			if (_ghostMat != null) return;
+
+			Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+			if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+			if (shader == null) shader = Shader.Find("Sprites/Default");
+
+			_ghostMat = new Material(shader);
+			_ghostMat.name = "EditGhostPreviewMat";
+			if (_ghostMat.HasProperty("_Surface")) _ghostMat.SetFloat("_Surface", 1f);
+			if (_ghostMat.HasProperty("_Blend")) _ghostMat.SetFloat("_Blend", 0f);
+			if (_ghostMat.HasProperty("_SrcBlend")) _ghostMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+			if (_ghostMat.HasProperty("_DstBlend")) _ghostMat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+			if (_ghostMat.HasProperty("_ZWrite")) _ghostMat.SetFloat("_ZWrite", 0f);
+			if (_ghostMat.HasProperty("_Cull")) _ghostMat.SetFloat("_Cull", (float)CullMode.Back);
+			_ghostMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+			_ghostMat.renderQueue = (int)RenderQueue.Transparent;
+			UpdateGhostMaterialColor(GhostValidColor);
+		}
+
+		private void UpdateGhostMaterialColor(Color c)
+		{
+			if (_ghostMat == null) return;
+			_ghostMat.color = c;
+			if (_ghostMat.HasProperty("_BaseColor"))
+			{
+				_ghostMat.SetColor("_BaseColor", c);
+			}
+		}
+
+		private void BuildGhostPreview(PlaceableEquipment eq)
+		{
+			EnsureGhostMaterial();
+			_ghostPreviewRoot = new GameObject("GhostPreviewRoot");
+			_ghostBaseScale = eq.transform.lossyScale;
+			_ghostPreviewRoot.transform.localScale = _ghostBaseScale;
+
+			Matrix4x4 rootInv = eq.transform.worldToLocalMatrix;
+			MeshFilter[] filters = eq.GetComponentsInChildren<MeshFilter>(false);
+			for (int i = 0; i < filters.Length; i++)
+			{
+				MeshFilter srcFilter = filters[i];
+				if (srcFilter == null || srcFilter.sharedMesh == null || !srcFilter.gameObject.activeInHierarchy) continue;
+				if (srcFilter.name == "BlobShadow") continue;
+
+				MeshRenderer srcRenderer = srcFilter.GetComponent<MeshRenderer>();
+				if (srcRenderer == null || !srcRenderer.enabled) continue;
+
+				GameObject clone = new GameObject(srcFilter.name + "_Ghost");
+				clone.transform.SetParent(_ghostPreviewRoot.transform, false);
+
+				Matrix4x4 rel = rootInv * srcFilter.transform.localToWorldMatrix;
+				clone.transform.localPosition = rel.GetColumn(3);
+				clone.transform.localRotation = rel.rotation;
+				clone.transform.localScale = new Vector3(
+					rel.GetColumn(0).magnitude,
+					rel.GetColumn(1).magnitude,
+					rel.GetColumn(2).magnitude);
+
+				MeshFilter dstFilter = clone.AddComponent<MeshFilter>();
+				dstFilter.sharedMesh = srcFilter.sharedMesh;
+
+				MeshRenderer dstRenderer = clone.AddComponent<MeshRenderer>();
+				int subMeshCount = Mathf.Max(1, srcRenderer.sharedMaterials != null ? srcRenderer.sharedMaterials.Length : 1);
+				Material[] ghostMats = new Material[subMeshCount];
+				for (int m = 0; m < subMeshCount; m++) ghostMats[m] = _ghostMat;
+				dstRenderer.sharedMaterials = ghostMats;
+				dstRenderer.shadowCastingMode = ShadowCastingMode.Off;
+				dstRenderer.receiveShadows = false;
+			}
+
+			// Indikator panah hadap +Z lokal
+			EnsureFacingArrowMesh();
+			GameObject arrow = new GameObject("FacingArrow");
+			arrow.transform.SetParent(_ghostPreviewRoot.transform, false);
+			MeshFilter arrowMf = arrow.AddComponent<MeshFilter>();
+			arrowMf.sharedMesh = _facingArrowMesh;
+			MeshRenderer arrowMr = arrow.AddComponent<MeshRenderer>();
+			arrowMr.sharedMaterial = _ghostMat;
+			arrowMr.shadowCastingMode = ShadowCastingMode.Off;
+			arrowMr.receiveShadows = false;
+			_facingArrowTransform = arrow.transform;
+		}
+
+		private void DestroyGhostPreview()
+		{
+			_facingArrowTransform = null;
+			if (_ghostPreviewRoot != null)
+			{
+				Destroy(_ghostPreviewRoot);
+				_ghostPreviewRoot = null;
+			}
+		}
+
+		private void EnsureFacingArrowMesh()
+		{
+			if (_facingArrowMesh != null) return;
+			_facingArrowMesh = new Mesh { name = "EditFacingArrowMesh" };
+			_facingArrowMesh.vertices = new[]
+			{
+				new Vector3(-0.14f, 0f, -0.04f),
+				new Vector3( 0.14f, 0f, -0.04f),
+				new Vector3( 0.00f, 0f,  0.16f),
+				new Vector3(-0.14f, 0.02f, -0.04f),
+				new Vector3( 0.14f, 0.02f, -0.04f),
+				new Vector3( 0.00f, 0.02f,  0.16f)
+			};
+			_facingArrowMesh.triangles = new[]
+			{
+				3, 5, 4, // top face (+Y)
+				0, 1, 2  // bottom face
+			};
+			_facingArrowMesh.RecalculateNormals();
+			_facingArrowMesh.RecalculateBounds();
+		}
+
+		private void HideSelectedVisuals(PlaceableEquipment eq)
+		{
+			_hiddenSelectedRenderers.Clear();
+			if (eq == null) return;
+
+			Renderer[] renderers = eq.GetComponentsInChildren<Renderer>(false);
+			for (int i = 0; i < renderers.Length; i++)
+			{
+				Renderer r = renderers[i];
+				if (r != null && r.enabled)
+				{
+					r.enabled = false;
+					_hiddenSelectedRenderers.Add(r);
+				}
+			}
+		}
+
+		private void RestoreSelectedVisuals()
+		{
+			for (int i = 0; i < _hiddenSelectedRenderers.Count; i++)
+			{
+				if (_hiddenSelectedRenderers[i] != null)
+				{
+					_hiddenSelectedRenderers[i].enabled = true;
+				}
+			}
+			_hiddenSelectedRenderers.Clear();
+		}
+
+		private void TriggerGhostBounce()
+		{
+			_ghostBounceTimer = BounceDuration;
+		}
+
+		private void UpdateGhostAnimation()
+		{
+			if (_ghostPreviewRoot == null) return;
+
+			float hoverY = 0.02f + Mathf.Sin(Time.unscaledTime * 3.2f) * 0.02f;
+			_ghostPreviewRoot.transform.position = new Vector3(_ghostBasePos.x, _ghostBasePos.y + hoverY, _ghostBasePos.z);
+
+			if (_ghostBounceTimer > 0f)
+			{
+				_ghostBounceTimer = Mathf.Max(0f, _ghostBounceTimer - Time.unscaledDeltaTime);
+				float t = 1f - (_ghostBounceTimer / BounceDuration);
+				float scale = 1f + Mathf.Sin(t * Mathf.PI) * 0.08f;
+				_ghostPreviewRoot.transform.localScale = _ghostBaseScale * scale;
+			}
+			else if (_ghostPreviewRoot.transform.localScale != _ghostBaseScale)
+			{
+				_ghostPreviewRoot.transform.localScale = _ghostBaseScale;
+			}
+		}
+
+		private static bool IsPointerOverUi()
+		{
+			if (EventSystem.current == null) return false;
+#if ENABLE_INPUT_SYSTEM
+			if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
+			{
+				int touchId = Touchscreen.current.primaryTouch.touchId.ReadValue();
+				if (EventSystem.current.IsPointerOverGameObject(touchId)) return true;
+			}
+#endif
+			return EventSystem.current.IsPointerOverGameObject();
+		}
+
+		private static bool TryGetPointerDown(out Vector2 pos)
 		{
 #if ENABLE_INPUT_SYSTEM
 			if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
@@ -365,11 +650,55 @@ namespace IsometricMobile.Kitchen
 #elif ENABLE_LEGACY_INPUT_MANAGER
 			if (Input.GetMouseButtonDown(0))
 			{
-			pos = Input.mousePosition;
-			return true;
+				pos = Input.mousePosition;
+				return true;
 			}
 #endif
 			pos = Vector2.zero;
+			return false;
+		}
+
+		private static bool TryGetPointerHeld(out Vector2 pos)
+		{
+#if ENABLE_INPUT_SYSTEM
+			if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
+			{
+				pos = Touchscreen.current.primaryTouch.position.ReadValue();
+				return true;
+			}
+			if (Mouse.current != null && Mouse.current.leftButton.isPressed)
+			{
+				pos = Mouse.current.position.ReadValue();
+				return true;
+			}
+#elif ENABLE_LEGACY_INPUT_MANAGER
+			if (Input.GetMouseButton(0))
+			{
+				pos = Input.mousePosition;
+				return true;
+			}
+#endif
+			pos = Vector2.zero;
+			return false;
+		}
+
+		private static bool TryGetPointerUp()
+		{
+#if ENABLE_INPUT_SYSTEM
+			if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasReleasedThisFrame)
+			{
+				return true;
+			}
+			if (Mouse.current != null && Mouse.current.leftButton.wasReleasedThisFrame)
+			{
+				return true;
+			}
+#elif ENABLE_LEGACY_INPUT_MANAGER
+			if (Input.GetMouseButtonUp(0))
+			{
+				return true;
+			}
+#endif
 			return false;
 		}
 	}

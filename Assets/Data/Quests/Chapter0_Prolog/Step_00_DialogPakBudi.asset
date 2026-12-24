@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64095e8efc4087c46ba26b8537236ce9, type: 3}
+  m_Name: Step_00_DialogPakBudi
+  m_EditorClassIdentifier: Assembly-CSharp::IsometricMobile.Kitchen.QuestStepDefinition
+  stepId: Step_00_DialogPakBudi
+  questTitle: Dialog Pak Budi
+  questDescription: Dengarkan arahan Pak Budi mengenai sewa & kios barumu.
+  objectiveType: 0
+  targetParam: 
+  requiredCount: 1
+  rewardMoney: 0
+  completionToast: 'Misi Baru: Buka HP Warung!'
+  introDialogue:
+  - LineId: PROLOG_01
+    Speaker: Pak Budi
+    Text: "Nak, untuk sewa ruko dan kos total Rp 3.000.000 per bulan\u2014Rp 2.000.000
+      untuk kios dan Rp 1.000.000 untuk kos ini. Biar ringan bayarnya mingguan ya
+      (Rp 750.000/minggu), kamu bisa bayar melalui <color=#c94a38><b>menu Bank</b></color>
+      yang ada di HP."
+    UseMatchaBadge: 0
+  - LineId: PROLOG_02
+    Speaker: Adit
+    Text: Baik Pak, terima kasih sudah membantu pindahan. Saya berharap merintis
+      usaha di sini bisa mengubah hidup saya dan melunasi hutang orang tua saya.
+    UseMatchaBadge: 1
+  - LineId: PROLOG_03
+    Speaker: Pak Budi
+    Text: Sip, sekarang kamu bisa cek kiosnya ya. Saya tidak sabar lihat kamu jualan!
+    UseMatchaBadge: 0

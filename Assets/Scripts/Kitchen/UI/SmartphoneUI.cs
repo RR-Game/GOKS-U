@@ -826,6 +826,7 @@ namespace IsometricMobile.Kitchen
 						}
 						ShowManualPage(PhonePage.Home, "Home");
 						Refresh();
+						PrologObjectiveManager.Instance?.NotifySmartphoneOpened();
 					}
 					else
 					{
@@ -860,6 +861,7 @@ namespace IsometricMobile.Kitchen
 			{
 				ShowManualPage(PhonePage.Home, "Home");
 				Refresh();
+				PrologObjectiveManager.Instance?.NotifySmartphoneOpened();
 			}
 		}
 
@@ -1238,7 +1240,11 @@ namespace IsometricMobile.Kitchen
 			else if (_phoneOverlay != null)
 			{
 				_phoneOverlay.SetActive(next);
-				if (next) Refresh();
+				if (next)
+				{
+					Refresh();
+					PrologObjectiveManager.Instance?.NotifySmartphoneOpened();
+				}
 			}
 		}
 
@@ -1475,7 +1481,7 @@ namespace IsometricMobile.Kitchen
 
 			if (session.CurrentData.debtRemaining <= 0)
 			{
-				SetBankFeedback("Hutang modal Pak Budi sudah lunas!", false);
+				SetBankFeedback("Hutang Orang Tua sudah lunas!", false);
 				RefreshToolkitBankPage();
 				return;
 			}
@@ -1588,7 +1594,9 @@ namespace IsometricMobile.Kitchen
 			}
 			if (_tkBankRentAmountText != null)
 			{
-				_tkBankRentAmountText.text = $"Tagihan Mingguan: Rp {rentAmt:N0}";
+				_tkBankRentAmountText.text = rentAmt == 750000
+					? "Sewa Kios & Kos: Rp 750.000 / minggu (Kios 500rb + Kos 250rb)"
+					: $"Sewa Kios & Kos: Rp {rentAmt:N0} / minggu";
 			}
 			if (_tkBankRentBadge != null)
 			{

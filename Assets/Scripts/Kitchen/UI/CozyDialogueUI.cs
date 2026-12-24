@@ -50,6 +50,7 @@ namespace IsometricMobile.Kitchen
         private Label _continueHint;
 
         private readonly Queue<DialogueLine> _queue = new Queue<DialogueLine>();
+        private readonly List<string> _revealSteps = new List<string>();
         private DialogueLine _currentLine;
         private string _fullText = string.Empty;
         private int _visibleChars;
@@ -192,18 +193,22 @@ namespace IsometricMobile.Kitchen
             if (_isTyping)
             {
                 _typeAccumulator += dt * charsPerSecond;
-                int target = Mathf.Min(_fullText.Length, Mathf.FloorToInt(_typeAccumulator));
+                int totalVisible = _revealSteps.Count;
+                int target = Mathf.Min(totalVisible, Mathf.FloorToInt(_typeAccumulator));
                 if (target != _visibleChars)
                 {
                     _visibleChars = target;
                     if (_bodyLabel != null)
                     {
-                        _bodyLabel.text = _fullText.Substring(0, _visibleChars);
+                        _bodyLabel.text = _visibleChars > 0 && _visibleChars <= _revealSteps.Count
+                            ? _revealSteps[_visibleChars - 1]
+                            : string.Empty;
                     }
                 }
 
-                if (_visibleChars >= _fullText.Length)
+                if (_visibleChars >= totalVisible)
                 {
+                    if (_bodyLabel != null) _bodyLabel.text = _fullText;
                     FinishTypingCurrentLine();
                 }
             }
@@ -236,7 +241,7 @@ namespace IsometricMobile.Kitchen
 
             if (_isTyping)
             {
-                _visibleChars = _fullText.Length;
+                _visibleChars = _revealSteps.Count;
                 if (_bodyLabel != null) _bodyLabel.text = _fullText;
                 FinishTypingCurrentLine();
                 return;
@@ -256,16 +261,21 @@ namespace IsometricMobile.Kitchen
 
             _currentLine = _queue.Dequeue();
             _fullText = _currentLine.Text ?? string.Empty;
+            BuildRichTextRevealSteps(_fullText, _revealSteps);
             _visibleChars = 0;
             _typeAccumulator = 0f;
-            _isTyping = _fullText.Length > 0;
+            _isTyping = _revealSteps.Count > 0;
 
             if (_speakerLabel != null) _speakerLabel.text = _currentLine.Speaker ?? string.Empty;
             if (_speakerPill != null)
             {
                 _speakerPill.EnableInClassList("dlg-speaker-pill--matcha", _currentLine.UseMatchaBadge);
             }
-            if (_bodyLabel != null) _bodyLabel.text = string.Empty;
+            if (_bodyLabel != null)
+            {
+                _bodyLabel.enableRichText = true;
+                _bodyLabel.text = string.Empty;
+            }
             if (_continueHint != null)
             {
                 _continueHint.RemoveFromClassList("dlg-continue-hint--ready");
@@ -364,6 +374,7 @@ namespace IsometricMobile.Kitchen
             _speakerPill = root.Q<VisualElement>("SpeakerPill");
             _speakerLabel = root.Q<Label>("SpeakerLabel");
             _bodyLabel = root.Q<Label>("BodyLabel");
+            if (_bodyLabel != null) _bodyLabel.enableRichText = true;
             _continueHint = root.Q<Label>("ContinueHint");
 
             if (_backdrop != null)
@@ -379,6 +390,78 @@ namespace IsometricMobile.Kitchen
         {
             evt.StopPropagation();
             HandleTapAdvance();
+        }
+
+        private static void BuildRichTextRevealSteps(string fullText, List<string> steps)
+        {
+            steps.Clear();
+            if (string.IsNullOrEmpty(fullText)) return;
+
+            var openTagNames = new List<string>();
+            var sbClosing = new System.Text.StringBuilder();
+            int i = 0;
+            int len = fullText.Length;
+
+            while (i < len)
+            {
+                if (fullText[i] == '<')
+                {
+                    int closeIdx = fullText.IndexOf('>', i + 1);
+                    if (closeIdx > i)
+                    {
+                        string tagContent = fullText.Substring(i + 1, closeIdx - i - 1).Trim();
+                        if (tagContent.StartsWith("/"))
+                        {
+                            string closingName = tagContent.Substring(1).Trim().ToLowerInvariant();
+                            for (int t = openTagNames.Count - 1; t >= 0; t--)
+                            {
+                                if (openTagNames[t] == closingName)
+                                {
+                                    openTagNames.RemoveAt(t);
+                                    break;
+                                }
+                            }
+                        }
+                        else if (!tagContent.EndsWith("/"))
+                        {
+                            int eqIdx = tagContent.IndexOf('=');
+                            int spIdx = tagContent.IndexOf(' ');
+                            int cutIdx = tagContent.Length;
+                            if (eqIdx >= 0) cutIdx = Mathf.Min(cutIdx, eqIdx);
+                            if (spIdx >= 0) cutIdx = Mathf.Min(cutIdx, spIdx);
+                            string tagName = tagContent.Substring(0, cutIdx).ToLowerInvariant();
+                            if (!string.IsNullOrEmpty(tagName))
+                            {
+                                openTagNames.Add(tagName);
+                            }
+                        }
+
+                        i = closeIdx + 1;
+                        continue;
+                    }
+                }
+
+                i++;
+                if (openTagNames.Count == 0)
+                {
+                    steps.Add(fullText.Substring(0, i));
+                }
+                else
+                {
+                    sbClosing.Clear();
+                    sbClosing.Append(fullText, 0, i);
+                    for (int t = openTagNames.Count - 1; t >= 0; t--)
+                    {
+                        sbClosing.Append("</").Append(openTagNames[t]).Append('>');
+                    }
+                    steps.Add(sbClosing.ToString());
+                }
+            }
+
+            if (steps.Count == 0)
+            {
+                steps.Add(fullText);
+            }
         }
     }
 }

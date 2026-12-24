@@ -267,7 +267,7 @@
                             <ui:ScrollView class="cozy-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
                                 <ui:VisualElement class="bank-section-card">
                                     <ui:VisualElement class="bank-top-row">
-                                        <ui:Label text="Hutang Modal Pak Budi" class="bank-section-title" />
+                                        <ui:Label text="Hutang Orang Tua" class="bank-section-title" />
                                         <ui:Label name="BankDebtBadge" text="CICILAN" class="bank-badge bank-badge--debt" />
                                     </ui:VisualElement>
                                     <ui:Label name="BankDebtRemainingText" text="Rp 2.000.000" class="bank-big-amount" />
@@ -289,7 +289,7 @@
                                         <ui:Label name="BankRentBadge" text="AMAN" class="bank-badge bank-badge--safe" />
                                     </ui:VisualElement>
                                     <ui:Label name="BankRentDueText" text="Jatuh tempo: Hari ke-7 (6 hari lagi)" class="bank-sub-text" />
-                                    <ui:Label name="BankRentAmountText" text="Tagihan Mingguan: Rp 150.000" class="bank-rent-amount" />
+                                    <ui:Label name="BankRentAmountText" text="Sewa Kios &amp; Kos: Rp 750.000 / minggu (Kios 500rb + Kos 250rb)" class="bank-rent-amount" />
                                     <ui:Button name="BankPayRentBtn" text="Bayar Sewa Minggu Ini" class="tactile-btn-sm btn-sky bank-rent-btn" />
                                     <ui:Label text="Pengingat otomatis muncul setiap siklus 7 hari." class="bank-hint-text" />
                                 </ui:VisualElement>

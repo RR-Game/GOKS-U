@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
@@ -6,11 +8,14 @@ using UnityEngine.UIElements;
 namespace IsometricMobile.Kitchen
 {
     /// <summary>
-    /// Manages Prolog Chapter 0 ("Nekat di Sinarjaya") greeting dialogue from Pak Budi
-    /// and the collapsible 5-step "Misi Aktif" pill HUD persisted in GameSaveData.prologStep.
+    /// Modular Quest & Chapter Objective Manager driven by QuestChapterDefinition / QuestStepDefinition assets.
+    /// Persists activeChapterId, activeStepIndex, and prologStep (backwards-compatible) in GameSaveData,
+    /// rendering the compact collapsible Quest HUD pill without blocking tutorial popups.
     /// </summary>
     public class PrologObjectiveManager : MonoBehaviour
     {
+        public const string DefaultChapterAssetPath = "Assets/Data/Quests/Chapter0_Prolog/Chapter0_Prolog.asset";
+
         public static PrologObjectiveManager Instance { get; private set; }
 
         [Header("UI Toolkit Assets")]
@@ -18,7 +23,8 @@ namespace IsometricMobile.Kitchen
         [SerializeField] private PanelSettings panelSettingsAsset;
         [SerializeField] private VisualTreeAsset hudUxml;
 
-        [Header("Behavior")]
+        [Header("Modular Quest Chapter")]
+        [SerializeField] private QuestChapterDefinition activeChapterAsset;
         [SerializeField] private bool redirectFreshSaveToKosan = true;
 
         private VisualElement _root;
@@ -39,30 +45,9 @@ namespace IsometricMobile.Kitchen
         private int _lastRentToastDay = -1;
         private float _toastTimer;
         private GameSessionManager _subscribedSession;
+        private QuestChapterDefinition _runtimeFallbackChapter;
 
-        private static readonly DialogueLine[] PakBudiPrologLines =
-        {
-            new DialogueLine(
-                "PROLOG_01",
-                "Pak Budi",
-                "Pagi, Dit! Selamat datang di Kampung Sinarjaya. Kamar kos ini sudah beres—itu kasur buat istirahat biar energi pulih lagi.",
-                useMatchaBadge: false),
-            new DialogueLine(
-                "PROLOG_02",
-                "Pak Budi",
-                "Kios kecilmu ada di jalan depan, dekat Warung Kelontong punya Bapak. Kalau butuh beras, telur, atau bahan harian, mampir aja ke situ.",
-                useMatchaBadge: false),
-            new DialogueLine(
-                "PROLOG_03",
-                "Pak Budi",
-                "Cicilan modal awal Rp 2.000.000 santai aja, bisa dibayar lewat tab Bank di HP Warung. Bapak juga kasih modal tunai Rp 100.000 buat belanja pertama!",
-                useMatchaBadge: false),
-            new DialogueLine(
-                "PROLOG_04",
-                "Adit",
-                "Siap, Pak Budi! Makasih banyak bantuannya. Ayo kita mulai usaha dari nol di Sinarjaya!",
-                useMatchaBadge: true)
-        };
+        public QuestChapterDefinition ActiveChapter => ResolveActiveChapter();
 
         public static PrologObjectiveManager GetOrCreate()
         {
@@ -167,6 +152,12 @@ namespace IsometricMobile.Kitchen
             EnsureBuilt();
         }
 
+        public void SetActiveChapterAsset(QuestChapterDefinition chapter)
+        {
+            activeChapterAsset = chapter;
+            RefreshObjectiveHud();
+        }
+
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             TrySubscribeSession();
@@ -185,11 +176,11 @@ namespace IsometricMobile.Kitchen
                 yield break;
             }
 
-            // Fresh new save starting from index 0 (Kios) -> move smoothly to KosanPlayer first
+            // Fresh new save starting outside Kosan -> redirect smoothly to KosanPlayer first
             if (redirectFreshSaveToKosan &&
                 !_redirectedToKosan &&
                 session.IsNewGameSession &&
-                session.CurrentData.prologStep == 0 &&
+                GetCurrentStepIndex(session.CurrentData) == 0 &&
                 !IsKosanScene(sceneName))
             {
                 _redirectedToKosan = true;
@@ -197,69 +188,99 @@ namespace IsometricMobile.Kitchen
                 yield break;
             }
 
-            // Wait for any fade transition to complete before greeting
             while (session.IsTransitioning)
             {
                 yield return null;
             }
 
-            // Trigger Pak Budi greeting when player is in Kosan at prologStep == 0
-            if (session.CurrentData.prologStep == 0 && IsKosanScene(sceneName) && !_prologDialoguePlaying)
+            QuestStepDefinition step = GetCurrentStep(out int idx, out QuestChapterDefinition chapter);
+            if (step != null)
             {
-                _prologDialoguePlaying = true;
-                CozyDialogueUI.GetOrCreate().ShowSequence(PakBudiPrologLines, () =>
+                if (step.objectiveType == QuestObjectiveType.IntroDialogue && IsKosanScene(sceneName))
                 {
-                    _prologDialoguePlaying = false;
-                    session.AdvancePrologStep(0);
-                    ShowToast("Misi Baru: Keluar ke Kota & Masuk Kios!");
-                    RefreshObjectiveHud();
-                });
-                yield break;
-            }
-
-            // Step 1 -> Entering Kios completes "Masuk ke Kios"
-            if (session.CurrentData.prologStep == 1 && IsKiosScene(sceneName))
-            {
-                session.AdvancePrologStep(1);
-                ShowToast("Langkah 1 Selesai! Rapikan Kios lewat Edit Mode.");
-            }
-
-            // Step 3 -> Check if player already has Beras & Telur in bag or storage
-            if (session.CurrentData.prologStep == 3 && HasBerasAndTelur())
-            {
-                session.AdvancePrologStep(3);
-                ShowToast("Bahan siap! Simpan stok & masak Nasi Goreng.");
-            }
-
-            // Step 5 -> Check if already served at least 1 customer today
-            if (session.CurrentData.prologStep == 5 && session.CurrentData.dailyCustomersSatisfied >= 1)
-            {
-                CompleteProlog();
+                    KosanPrologActorController actor = FindAnyObjectByType<KosanPrologActorController>(FindObjectsInactive.Include);
+                    if (actor == null && !_prologDialoguePlaying)
+                    {
+                        DialogueLine[] lines = (step.introDialogue != null && step.introDialogue.Length > 0)
+                            ? step.introDialogue
+                            : BuildDefaultPakBudiLines();
+                        _prologDialoguePlaying = true;
+                        CozyDialogueUI.GetOrCreate().ShowSequence(lines, () =>
+                        {
+                            _prologDialoguePlaying = false;
+                            CompleteIntroDialogueStep();
+                        });
+                        yield break;
+                    }
+                }
+                else if (step.objectiveType == QuestObjectiveType.EnterScene && MatchesScene(sceneName, step.targetParam))
+                {
+                    CompleteCurrentStep(chapter, idx, step);
+                }
+                else if (step.objectiveType == QuestObjectiveType.BuyIngredient && CheckIngredientTargetsOwned(step.targetParam))
+                {
+                    CompleteCurrentStep(chapter, idx, step);
+                }
+                else if (step.objectiveType == QuestObjectiveType.ServeCustomer &&
+                         session.CurrentData.dailyCustomersSatisfied >= Mathf.Max(1, step.requiredCount))
+                {
+                    CompleteCurrentStep(chapter, idx, step);
+                }
             }
 
             CheckWeeklyRentReminder();
             RefreshObjectiveHud();
         }
 
+        // =====================================================================
+        // Gameplay Objective Hooks
+        // =====================================================================
+
+        public void CompleteIntroDialogueStep()
+        {
+            QuestStepDefinition step = GetCurrentStep(out int idx, out QuestChapterDefinition chapter);
+            if (step != null && step.objectiveType == QuestObjectiveType.IntroDialogue)
+            {
+                CompleteCurrentStep(chapter, idx, step);
+            }
+        }
+
+        public void NotifySmartphoneOpened()
+        {
+            QuestStepDefinition step = GetCurrentStep(out int idx, out QuestChapterDefinition chapter);
+            if (step != null && step.objectiveType == QuestObjectiveType.OpenSmartphone)
+            {
+                CompleteCurrentStep(chapter, idx, step);
+            }
+        }
+
         public void NotifyEditModeUsed()
         {
-            GameSessionManager session = GameSessionManager.Instance;
-            if (session == null || session.CurrentData == null) return;
-            if (session.CurrentData.prologStep == 2)
+            QuestStepDefinition step = GetCurrentStep(out int idx, out QuestChapterDefinition chapter);
+            if (step != null && step.objectiveType == QuestObjectiveType.EnterEditMode)
             {
-                session.AdvancePrologStep(2);
-                ShowToast("Mantap! Sekarang beli Beras & Telur di Warung Kelontong.");
+                CompleteCurrentStep(chapter, idx, step);
+            }
+        }
+
+        public void NotifyRiceCooked()
+        {
+            QuestStepDefinition step = GetCurrentStep(out int idx, out QuestChapterDefinition chapter);
+            if (step != null && step.objectiveType == QuestObjectiveType.CookRice)
+            {
+                CompleteCurrentStep(chapter, idx, step);
             }
         }
 
         public void NotifyDishCooked(string recipeId)
         {
-            GameSessionManager session = GameSessionManager.Instance;
-            if (session == null || session.CurrentData == null) return;
-            if (session.CurrentData.prologStep == 4)
+            QuestStepDefinition step = GetCurrentStep(out int idx, out QuestChapterDefinition chapter);
+            if (step != null && step.objectiveType == QuestObjectiveType.CookRecipe)
             {
-                session.AdvancePrologStep(4);
-                ShowToast("Masakan matang! Buka Kios & layani pelanggan pertamamu.");
+                if (string.IsNullOrWhiteSpace(step.targetParam) || MatchesRecipeId(recipeId, step.targetParam))
+                {
+                    CompleteCurrentStep(chapter, idx, step);
+                }
             }
         }
 
@@ -267,20 +288,73 @@ namespace IsometricMobile.Kitchen
         {
             GameSessionManager session = GameSessionManager.Instance;
             if (session == null || session.CurrentData == null) return;
-            if (session.CurrentData.prologStep == 5)
+
+            QuestStepDefinition step = GetCurrentStep(out int idx, out QuestChapterDefinition chapter);
+            if (step != null && step.objectiveType == QuestObjectiveType.ServeCustomer)
             {
-                CompleteProlog();
+                int req = Mathf.Max(1, step.requiredCount);
+                int nextProg = Mathf.Max(0, session.CurrentData.activeStepProgress) + 1;
+                if (nextProg >= req)
+                {
+                    CompleteCurrentStep(chapter, idx, step);
+                }
+                else
+                {
+                    session.SetQuestProgress(chapter.chapterId, idx, nextProg);
+                    RefreshObjectiveHud();
+                }
             }
         }
 
-        private void CompleteProlog()
+        private void CompleteCurrentStep(QuestChapterDefinition chapter, int stepIndex, QuestStepDefinition step)
         {
             GameSessionManager session = GameSessionManager.Instance;
-            if (session == null || session.CurrentData == null) return;
-            session.AdvancePrologStep(5);
-            AudioManager.Instance?.PlaySfx(AudioManager.Instance.upgradeChime);
-            ShowToast("Prolog Selesai! Selamat berjualan di Sinarjaya!");
+            if (session == null || session.CurrentData == null || chapter == null || step == null) return;
+
+            int currentIdx = GetCurrentStepIndex(session.CurrentData);
+            if (currentIdx != stepIndex) return;
+
+            if (step.rewardMoney > 0)
+            {
+                session.AddMoney(step.rewardMoney);
+            }
+
+            int totalSteps = chapter.steps != null ? chapter.steps.Count : 0;
+            int nextIdx = stepIndex + 1;
+            bool chapterFinished = nextIdx >= totalSteps;
+
+            if (chapterFinished)
+            {
+                if (chapter.nextChapter != null && chapter.nextChapter.steps != null && chapter.nextChapter.steps.Count > 0)
+                {
+                    activeChapterAsset = chapter.nextChapter;
+                    session.SetQuestProgress(chapter.nextChapter.chapterId, 0, 0, chapter.chapterId);
+                }
+                else
+                {
+                    session.SetQuestProgress(chapter.chapterId, nextIdx, 0, chapter.chapterId);
+                }
+
+                AudioManager.Instance?.PlaySfx(AudioManager.Instance.upgradeChime);
+            }
+            else
+            {
+                session.SetQuestProgress(chapter.chapterId, nextIdx, 0);
+            }
+
+            string toastMsg = !string.IsNullOrEmpty(step.completionToast)
+                ? step.completionToast
+                : (!chapterFinished && chapter.steps[nextIdx] != null
+                    ? $"Misi Baru: {chapter.steps[nextIdx].questTitle}"
+                    : "Prolog Selesai! Selamat berjualan di Sinarjaya!");
+
+            ShowToast(toastMsg);
+            RefreshObjectiveHud();
         }
+
+        // =====================================================================
+        // Session Subscription & Passive Checks
+        // =====================================================================
 
         private void TrySubscribeSession()
         {
@@ -311,14 +385,18 @@ namespace IsometricMobile.Kitchen
             GameSessionManager session = GameSessionManager.Instance;
             if (session != null && session.CurrentData != null)
             {
-                if (session.CurrentData.prologStep == 3 && HasBerasAndTelur())
+                QuestStepDefinition step = GetCurrentStep(out int idx, out QuestChapterDefinition chapter);
+                if (step != null)
                 {
-                    session.AdvancePrologStep(3);
-                    ShowToast("Bahan siap! Simpan stok & masak Nasi Goreng.");
-                }
-                else if (session.CurrentData.prologStep == 5 && session.CurrentData.dailyCustomersSatisfied >= 1)
-                {
-                    CompleteProlog();
+                    if (step.objectiveType == QuestObjectiveType.BuyIngredient && CheckIngredientTargetsOwned(step.targetParam))
+                    {
+                        CompleteCurrentStep(chapter, idx, step);
+                    }
+                    else if (step.objectiveType == QuestObjectiveType.ServeCustomer &&
+                             session.CurrentData.dailyCustomersSatisfied >= Mathf.Max(1, step.requiredCount))
+                    {
+                        CompleteCurrentStep(chapter, idx, step);
+                    }
                 }
                 CheckWeeklyRentReminder();
             }
@@ -334,7 +412,7 @@ namespace IsometricMobile.Kitchen
         {
             GameSessionManager session = GameSessionManager.Instance;
             if (session == null || session.CurrentData == null) return;
-            if (session.CurrentData.prologStep < 1) return;
+            if (GetCurrentStepIndex(session.CurrentData) < 1) return;
 
             int day = Mathf.Max(1, session.CurrentData.dayNumber);
             int due = Mathf.Max(1, session.CurrentData.nextRentDueDay);
@@ -342,13 +420,158 @@ namespace IsometricMobile.Kitchen
             {
                 _rentToastShownToday = true;
                 _lastRentToastDay = day;
-                ShowToast($"Sewa Mingguan jatuh tempo! Bayar di HP > Bank.");
+                ShowToast("Sewa Mingguan jatuh tempo! Bayar di HP > Bank.");
             }
         }
 
-        private static bool HasBerasAndTelur()
+        // =====================================================================
+        // Quest HUD Rendering
+        // =====================================================================
+
+        public void RefreshObjectiveHud()
         {
-            return CountOwnedIngredient("beras_raw") > 0 && CountOwnedIngredient("telur_raw") > 0;
+            EnsureBuilt();
+            if (_card == null) return;
+
+            GameSessionManager session = GameSessionManager.Instance;
+            if (session == null || session.CurrentData == null)
+            {
+                _card.EnableInClassList("obj-card--visible", false);
+                return;
+            }
+
+            QuestStepDefinition step = GetCurrentStep(out int idx, out QuestChapterDefinition chapter);
+            bool shouldShow = step != null && step.objectiveType != QuestObjectiveType.IntroDialogue;
+
+            _card.EnableInClassList("obj-card--visible", shouldShow);
+            if (!shouldShow) return;
+
+            int displayTotal = 0;
+            int displayCurrent = 0;
+            if (chapter != null && chapter.steps != null)
+            {
+                for (int i = 0; i < chapter.steps.Count; i++)
+                {
+                    QuestStepDefinition s = chapter.steps[i];
+                    if (s == null || s.objectiveType == QuestObjectiveType.IntroDialogue) continue;
+                    displayTotal++;
+                    if (i <= idx) displayCurrent++;
+                }
+            }
+
+            if (_badge != null) _badge.text = $"MISI {Mathf.Max(1, displayCurrent)}/{Mathf.Max(1, displayTotal)}";
+            if (_title != null) _title.text = step.questTitle;
+            if (_desc != null)
+            {
+                int req = Mathf.Max(1, step.requiredCount);
+                _desc.text = req > 1
+                    ? $"{step.questDescription} ({Mathf.Min(session.CurrentData.activeStepProgress, req)}/{req})"
+                    : step.questDescription;
+            }
+            if (_chevron != null) _chevron.text = _isCollapsed ? "▼" : "▲";
+            _card.EnableInClassList("obj-card--collapsed", _isCollapsed);
+        }
+
+        public void ShowToast(string message, float duration = 3.2f)
+        {
+            EnsureBuilt();
+            if (_toast == null || _toastText == null || string.IsNullOrEmpty(message)) return;
+            _toastText.text = message;
+            _toast.AddToClassList("prolog-toast--visible");
+            _toastTimer = Mathf.Max(1.5f, duration);
+        }
+
+        private void HandleToggleCollapse()
+        {
+            _isCollapsed = !_isCollapsed;
+            AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick, 0.7f);
+            RefreshObjectiveHud();
+        }
+
+        // =====================================================================
+        // Chapter & Condition Helpers
+        // =====================================================================
+
+        private QuestStepDefinition GetCurrentStep(out int stepIndex, out QuestChapterDefinition chapter)
+        {
+            chapter = ResolveActiveChapter();
+            stepIndex = 0;
+            GameSessionManager session = GameSessionManager.Instance;
+            if (session == null || session.CurrentData == null || chapter == null || chapter.steps == null)
+            {
+                return null;
+            }
+
+            stepIndex = GetCurrentStepIndex(session.CurrentData);
+            if (stepIndex < 0 || stepIndex >= chapter.steps.Count)
+            {
+                return null;
+            }
+            return chapter.steps[stepIndex];
+        }
+
+        private static int GetCurrentStepIndex(GameSaveData data)
+        {
+            if (data == null) return 0;
+            return Mathf.Max(data.activeStepIndex, data.prologStep);
+        }
+
+        private QuestChapterDefinition ResolveActiveChapter()
+        {
+            GameSessionManager session = GameSessionManager.Instance;
+            string savedChapterId = session != null && session.CurrentData != null
+                ? session.CurrentData.activeChapterId
+                : string.Empty;
+
+            if (activeChapterAsset != null)
+            {
+                if (string.IsNullOrEmpty(savedChapterId) ||
+                    string.Equals(activeChapterAsset.chapterId, savedChapterId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return activeChapterAsset;
+                }
+                if (activeChapterAsset.nextChapter != null &&
+                    string.Equals(activeChapterAsset.nextChapter.chapterId, savedChapterId, StringComparison.OrdinalIgnoreCase))
+                {
+                    activeChapterAsset = activeChapterAsset.nextChapter;
+                    return activeChapterAsset;
+                }
+            }
+
+#if UNITY_EDITOR
+            if (activeChapterAsset == null)
+            {
+                activeChapterAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<QuestChapterDefinition>(DefaultChapterAssetPath);
+                if (activeChapterAsset != null) return activeChapterAsset;
+            }
+#endif
+
+            if (_runtimeFallbackChapter == null)
+            {
+                _runtimeFallbackChapter = BuildRuntimeFallbackChapter0();
+            }
+            return _runtimeFallbackChapter;
+        }
+
+        private static bool CheckIngredientTargetsOwned(string targetParam)
+        {
+            if (string.IsNullOrWhiteSpace(targetParam))
+            {
+                return CountOwnedIngredient("beras_raw") > 0 && CountOwnedIngredient("telur_raw") > 0;
+            }
+
+            string[] ids = targetParam.Split(new[] { ',', ';', '|' }, StringSplitOptions.RemoveEmptyEntries);
+            if (ids.Length == 0) return false;
+
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string id = ids[i].Trim();
+                if (!string.IsNullOrEmpty(id) && CountOwnedIngredient(id) <= 0)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static int CountOwnedIngredient(string ingredientId)
@@ -373,13 +596,13 @@ namespace IsometricMobile.Kitchen
             return total;
         }
 
-        private static int CountInList(System.Collections.Generic.List<StockItemData> list, string id)
+        private static int CountInList(List<StockItemData> list, string id)
         {
             if (list == null) return 0;
             int sum = 0;
             for (int i = 0; i < list.Count; i++)
             {
-                if (list[i] != null && string.Equals(list[i].ingredientId, id, System.StringComparison.OrdinalIgnoreCase))
+                if (list[i] != null && string.Equals(list[i].ingredientId, id, StringComparison.OrdinalIgnoreCase))
                 {
                     sum += Mathf.Max(0, list[i].quantity);
                 }
@@ -387,81 +610,93 @@ namespace IsometricMobile.Kitchen
             return sum;
         }
 
-        public void RefreshObjectiveHud()
+        private static bool MatchesScene(string activeSceneName, string targetScene)
         {
-            EnsureBuilt();
-            if (_card == null) return;
-
-            GameSessionManager session = GameSessionManager.Instance;
-            int step = session != null && session.CurrentData != null ? session.CurrentData.prologStep : 6;
-            bool shouldShow = step >= 1 && step <= 5;
-
-            _card.EnableInClassList("obj-card--visible", shouldShow);
-            if (!shouldShow) return;
-
-            GetObjectiveText(step, out string title, out string desc);
-            if (_badge != null) _badge.text = $"MISI {step}/5";
-            if (_title != null) _title.text = title;
-            if (_desc != null) _desc.text = desc;
-            if (_chevron != null) _chevron.text = _isCollapsed ? "▼" : "▲";
-            _card.EnableInClassList("obj-card--collapsed", _isCollapsed);
+            if (string.IsNullOrEmpty(activeSceneName) || string.IsNullOrEmpty(targetScene)) return false;
+            return activeSceneName.IndexOf(targetScene.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        private static void GetObjectiveText(int step, out string title, out string desc)
+        private static bool MatchesRecipeId(string actualRecipeId, string targetParam)
         {
-            switch (step)
+            if (string.IsNullOrEmpty(actualRecipeId) || string.IsNullOrEmpty(targetParam)) return false;
+            string normActual = NormalizeRecipeToken(actualRecipeId);
+            string normTarget = NormalizeRecipeToken(targetParam);
+            return string.Equals(normActual, normTarget, StringComparison.Ordinal);
+        }
+
+        private static string NormalizeRecipeToken(string raw)
+        {
+            string s = raw.Trim();
+            if (s.StartsWith("Recipe_", StringComparison.OrdinalIgnoreCase))
             {
-                case 1:
-                    title = "Masuk ke Kios";
-                    desc = "Keluar ke Kota lalu masuk lewat pintu Kios.";
-                    break;
-                case 2:
-                    title = "Rapikan Kios";
-                    desc = "Buka HP > Atur Dapur (Edit Mode) untuk merapikan meja.";
-                    break;
-                case 3:
-                    title = "Belanja Bahan";
-                    desc = "Beli Beras & Telur di Warung Kelontong.";
-                    break;
-                case 4:
-                    title = "Masak Nasgor";
-                    desc = "Simpan stok ke Chiller/Pantry & masak Nasi Goreng di Wok.";
-                    break;
-                case 5:
-                    title = "Layani 1 Pelanggan";
-                    desc = "Buka Kios dan sajikan pesanan pelanggan pertamamu!";
-                    break;
-                default:
-                    title = "Prolog Selesai";
-                    desc = string.Empty;
-                    break;
+                s = s.Substring("Recipe_".Length);
             }
-        }
-
-        public void ShowToast(string message, float duration = 3.2f)
-        {
-            EnsureBuilt();
-            if (_toast == null || _toastText == null || string.IsNullOrEmpty(message)) return;
-            _toastText.text = message;
-            _toast.AddToClassList("prolog-toast--visible");
-            _toastTimer = Mathf.Max(1.5f, duration);
-        }
-
-        private void HandleToggleCollapse()
-        {
-            _isCollapsed = !_isCollapsed;
-            AudioManager.Instance?.PlaySfx(AudioManager.Instance.uiClick, 0.7f);
-            RefreshObjectiveHud();
+            return s.Replace("_", string.Empty).ToLowerInvariant();
         }
 
         private static bool IsKosanScene(string name)
         {
-            return !string.IsNullOrEmpty(name) && name.IndexOf("Kosan", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            return !string.IsNullOrEmpty(name) && name.IndexOf("Kosan", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        private static bool IsKiosScene(string name)
+        public static DialogueLine[] BuildDefaultPakBudiLines()
         {
-            return !string.IsNullOrEmpty(name) && name.IndexOf("Kios", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            return new[]
+            {
+                new DialogueLine(
+                    "PROLOG_01",
+                    "Pak Budi",
+                    "Nak, untuk sewa ruko dan kos total Rp 3.000.000 per bulan—Rp 2.000.000 untuk kios dan Rp 1.000.000 untuk kos ini. Biar ringan bayarnya mingguan ya (Rp 750.000/minggu), kamu bisa bayar melalui <color=#c94a38><b>menu Bank</b></color> yang ada di HP.",
+                    useMatchaBadge: false),
+                new DialogueLine(
+                    "PROLOG_02",
+                    "Adit",
+                    "Baik Pak, terima kasih sudah membantu pindahan. Saya berharap merintis usaha di sini bisa mengubah hidup saya dan melunasi hutang orang tua saya.",
+                    useMatchaBadge: true),
+                new DialogueLine(
+                    "PROLOG_03",
+                    "Pak Budi",
+                    "Sip, sekarang kamu bisa cek kiosnya ya. Saya tidak sabar lihat kamu jualan!",
+                    useMatchaBadge: false)
+            };
+        }
+
+        private static QuestChapterDefinition BuildRuntimeFallbackChapter0()
+        {
+            QuestChapterDefinition ch = ScriptableObject.CreateInstance<QuestChapterDefinition>();
+            ch.chapterId = "Chapter0_Prolog";
+            ch.chapterTitle = "Prolog";
+            ch.steps = new List<QuestStepDefinition>
+            {
+                MakeFallbackStep("Step_00_DialogPakBudi", "Dialog Pak Budi", "Dengarkan penjelasan Pak Budi tentang sewa dan kios.", QuestObjectiveType.IntroDialogue, "", 1, "Misi Baru: Buka HP Warung!"),
+                MakeFallbackStep("Step_01_BukaHP", "Buka HP Warung", "Tekan tombol HP untuk cek menu Bank & info warung.", QuestObjectiveType.OpenSmartphone, "", 1, "Misi Baru: Keluar dari kos ke Kota lalu masuk ke pintu Kios!"),
+                MakeFallbackStep("Step_02_KeKios", "Cek Kios Barumu", "Keluar dari kos ke Kota lalu masuk ke pintu Kios.", QuestObjectiveType.EnterScene, "Kios", 1, "Bagus! Sekarang belanja Beras dan Telur di Warung Kelontong."),
+                MakeFallbackStep("Step_03_BeliBahan", "Belanja Bahan Nasgor", "Beli Beras dan Telur di Warung Kelontong.", QuestObjectiveType.BuyIngredient, "beras_raw,telur_raw", 1, "Bahan siap! Kembali ke Kios, simpan Beras & masak Nasi."),
+                MakeFallbackStep("Step_04_MasakNasi", "Masak Nasi Putih", "Simpan Beras lalu masak Nasi di Rice Cooker.", QuestObjectiveType.CookRice, "", 1, "Nasi matang! Gabungkan Nasi & Telur lalu masak di Wok."),
+                MakeFallbackStep("Step_05_MasakNasgor", "Masak Nasi Goreng", "Gabungkan Nasi & Telur lalu masak di Wok.", QuestObjectiveType.CookRecipe, "Recipe_NasiGoreng", 1, "Nasi Goreng siap! Buka Kios dan layani pelanggan pertama."),
+                MakeFallbackStep("Step_06_LayaniPelanggan", "Layani Pelanggan Pertama", "Buka Kios dan sajikan Nasi Goreng ke pelanggan.", QuestObjectiveType.ServeCustomer, "", 1, "Prolog Selesai! Selamat berjualan di Sinarjaya!")
+            };
+            return ch;
+        }
+
+        private static QuestStepDefinition MakeFallbackStep(
+            string id,
+            string title,
+            string desc,
+            QuestObjectiveType type,
+            string param,
+            int count,
+            string toast)
+        {
+            QuestStepDefinition s = ScriptableObject.CreateInstance<QuestStepDefinition>();
+            s.stepId = id;
+            s.questTitle = title;
+            s.questDescription = desc;
+            s.objectiveType = type;
+            s.targetParam = param;
+            s.requiredCount = count;
+            s.completionToast = toast;
+            return s;
         }
 
         private void EnsureBuilt()
