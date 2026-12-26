@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace IsometricMobile.Kitchen.CounterProto
@@ -17,23 +18,29 @@ namespace IsometricMobile.Kitchen.CounterProto
         public Material ojolSkinMaterial;
 
         [Header("Spawn Timing")]
-        public float regularSpawnInterval = 4.5f;
-        public float ojolSpawnInterval = 11f;
+        public float regularSpawnInterval = 4.2f;
+        public float ojolSpawnInterval = 10.5f;
         public int minRegularCustomers = 1;
         public int maxRegularCustomers = 2;
 
         private RecipeDefinition[] _recipes;
         private Camera _cam;
         private float _regTimer = 1.0f;
-        private float _ojolTimer = 5.0f;
+        private float _ojolTimer = 4.5f;
         private int _lastSkinIdx = -1;
-        private System.Action<CounterCustomerEntry> _onCustomerTimedOut;
+        private Action<CounterCustomerEntry> _onCustomerTimedOut;
+        private Action<CounterCustomerEntry> _onCustomerArrived;
 
-        public void Initialize(RecipeDefinition[] recipes, Camera cam, System.Action<CounterCustomerEntry> onTimedOut)
+        public void Initialize(
+            RecipeDefinition[] recipes,
+            Camera cam,
+            Action<CounterCustomerEntry> onTimedOut,
+            Action<CounterCustomerEntry> onArrived = null)
         {
             _recipes = recipes;
             _cam = cam;
             _onCustomerTimedOut = onTimedOut;
+            _onCustomerArrived = onArrived;
             ResetQueue();
         }
 
@@ -45,9 +52,8 @@ namespace IsometricMobile.Kitchen.CounterProto
             }
             ClearEntry(ojolSlot);
 
-            // Spawn 2 initial customers immediately so the counter feels alive from frame 1
-            TrySpawnRegular(0);
-            TrySpawnRegular(1);
+            TrySpawnRegular(0, false);
+            TrySpawnRegular(1, false);
             _regTimer = regularSpawnInterval;
             _ojolTimer = 4.5f;
         }
@@ -71,7 +77,6 @@ namespace IsometricMobile.Kitchen.CounterProto
                 TickEntry(ojolSlot, dt);
             }
 
-            // Regular spawn
             if (activeRegular < maxRegularCustomers)
             {
                 _regTimer -= dt;
@@ -82,12 +87,11 @@ namespace IsometricMobile.Kitchen.CounterProto
                 if (_regTimer <= 0f)
                 {
                     int freeSlot = FindFreeRegularSlot();
-                    if (freeSlot >= 0) TrySpawnRegular(freeSlot);
+                    if (freeSlot >= 0) TrySpawnRegular(freeSlot, true);
                     _regTimer = regularSpawnInterval;
                 }
             }
 
-            // Occasional Ojol spawn
             if (ojolSlot != null && !ojolSlot.isActive)
             {
                 _ojolTimer -= dt;
@@ -108,7 +112,7 @@ namespace IsometricMobile.Kitchen.CounterProto
                 e.leaveTimer -= dt;
                 if (e.visualRoot != null)
                 {
-                    float hop = Mathf.Abs(Mathf.Sin(e.leaveTimer * 12f)) * 0.14f;
+                    float hop = Mathf.Abs(Mathf.Sin(e.leaveTimer * 13f)) * 0.16f;
                     Vector3 lp = e.visualRoot.localPosition;
                     lp.y = e.baseLocalY + hop;
                     e.visualRoot.localPosition = lp;
@@ -120,12 +124,15 @@ namespace IsometricMobile.Kitchen.CounterProto
                 return;
             }
 
-            // Subtle idle bob
-            if (e.visualRoot != null)
+            // Subtle idle bob (skipped during slide-in so animations never fight)
+            if (e.visualRoot != null && e.leaveTimer <= 0f)
             {
                 Vector3 lp = e.visualRoot.localPosition;
-                lp.y = e.baseLocalY + Mathf.Sin(Time.time * 2.6f + e.windowSlotIndex * 1.3f) * 0.025f;
-                e.visualRoot.localPosition = lp;
+                if (lp.y >= e.baseLocalY - 0.05f)
+                {
+                    lp.y = e.baseLocalY + Mathf.Sin(Time.time * 2.5f + e.windowSlotIndex * 1.3f) * 0.018f;
+                    e.visualRoot.localPosition = lp;
+                }
             }
 
             e.patienceRemaining -= dt;
@@ -150,30 +157,57 @@ namespace IsometricMobile.Kitchen.CounterProto
             if (e == null || !e.isActive) return;
             e.isLeavingHappy = true;
             e.leaveTimer = 0.65f;
-            if (e.orderText != null)
-            {
-                e.orderText.text = e.isOjol ? "<b>Sip, OTW!</b>" : "<b>Enak! Makasih!</b>";
-            }
-            if (e.bubbleBg != null)
-            {
-                e.bubbleBg.color = new Color32(198, 240, 192, 255);
-            }
+            e.ShowHappyMessage(e.isOjol ? "Sip, OTW!" : "Enak!");
         }
 
-        public void HighlightMatching(RecipeDefinition dish)
+        /// <summary>
+        /// Returns the active waiting customer/Ojol ordering the given recipe with the lowest patience remaining.
+        /// </summary>
+        public CounterCustomerEntry FindBestMatchingCustomer(RecipeDefinition dish)
         {
+            if (dish == null) return null;
+            CounterCustomerEntry best = null;
+            float lowestPatience = float.MaxValue;
+
             for (int i = 0; i < regularSlots.Length; i++)
             {
                 CounterCustomerEntry e = regularSlots[i];
-                if (e != null && e.isActive && !e.isLeavingHappy)
+                if (e != null && e.isActive && !e.isLeavingHappy && e.orderedRecipe == dish)
                 {
-                    e.SetHighlight(dish != null && e.orderedRecipe == dish);
+                    if (e.patienceRemaining < lowestPatience)
+                    {
+                        lowestPatience = e.patienceRemaining;
+                        best = e;
+                    }
                 }
             }
-            if (ojolSlot != null && ojolSlot.isActive && !ojolSlot.isLeavingHappy)
+
+            if (ojolSlot != null && ojolSlot.isActive && !ojolSlot.isLeavingHappy && ojolSlot.orderedRecipe == dish)
             {
-                ojolSlot.SetHighlight(dish != null && ojolSlot.orderedRecipe == dish);
+                if (ojolSlot.patienceRemaining < lowestPatience)
+                {
+                    best = ojolSlot;
+                }
             }
+
+            return best;
+        }
+
+        public void UpdateMatchHighlights(RecipeDefinition wokDish, CounterPrepRack rack)
+        {
+            for (int i = 0; i < regularSlots.Length; i++)
+            {
+                ApplyMatchHighlight(regularSlots[i], wokDish, rack);
+            }
+            ApplyMatchHighlight(ojolSlot, wokDish, rack);
+        }
+
+        private static void ApplyMatchHighlight(CounterCustomerEntry e, RecipeDefinition wokDish, CounterPrepRack rack)
+        {
+            if (e == null || !e.isActive || e.isLeavingHappy || e.orderedRecipe == null) return;
+            bool match = (wokDish != null && e.orderedRecipe == wokDish)
+                         || (rack != null && rack.FindSlotForRecipe(e.orderedRecipe) >= 0);
+            e.SetHighlight(match);
         }
 
         private int FindFreeRegularSlot()
@@ -185,33 +219,32 @@ namespace IsometricMobile.Kitchen.CounterProto
             return -1;
         }
 
-        private void TrySpawnRegular(int slotIdx)
+        private void TrySpawnRegular(int slotIdx, bool playBell)
         {
             if (slotIdx < 0 || slotIdx >= regularSlots.Length || _recipes == null || _recipes.Length == 0) return;
             CounterCustomerEntry e = regularSlots[slotIdx];
             if (e == null) return;
 
-            RecipeDefinition recipe = _recipes[Random.Range(0, _recipes.Length)];
+            RecipeDefinition recipe = _recipes[UnityEngine.Random.Range(0, _recipes.Length)];
             e.isActive = true;
             e.isLeavingHappy = false;
             e.isOjol = false;
-            e.orderedRecipe = recipe;
             e.maxPatience = 65f;
             e.patienceRemaining = e.maxPatience;
             e.cachedCam = _cam;
 
             ApplyRandomSkin(e.visualRoot);
             ShowEntry(e, recipe, false);
+            if (playBell) _onCustomerArrived?.Invoke(e);
         }
 
         private void TrySpawnOjol()
         {
             if (ojolSlot == null || _recipes == null || _recipes.Length == 0) return;
-            RecipeDefinition recipe = _recipes[Random.Range(0, _recipes.Length)];
+            RecipeDefinition recipe = _recipes[UnityEngine.Random.Range(0, _recipes.Length)];
             ojolSlot.isActive = true;
             ojolSlot.isLeavingHappy = false;
             ojolSlot.isOjol = true;
-            ojolSlot.orderedRecipe = recipe;
             ojolSlot.maxPatience = 75f;
             ojolSlot.patienceRemaining = ojolSlot.maxPatience;
             ojolSlot.cachedCam = _cam;
@@ -224,30 +257,22 @@ namespace IsometricMobile.Kitchen.CounterProto
                 }
             }
             ShowEntry(ojolSlot, recipe, true);
+            _onCustomerArrived?.Invoke(ojolSlot);
         }
 
         private void ShowEntry(CounterCustomerEntry e, RecipeDefinition recipe, bool isOjol)
         {
             e.gameObject.SetActive(true);
-            if (e.visualRoot != null)
-            {
-                e.visualRoot.gameObject.SetActive(true);
-                Vector3 lp = e.visualRoot.localPosition;
-                lp.y = e.baseLocalY;
-                e.visualRoot.localPosition = lp;
-            }
+            if (e.visualRoot != null) e.visualRoot.gameObject.SetActive(true);
             if (e.bubbleRoot != null) e.bubbleRoot.SetActive(true);
-            if (e.orderText != null)
-            {
-                string prefix = isOjol ? "<color=#2D6A3E><b>[OJOL]</b></color> " : string.Empty;
-                e.orderText.text = $"{prefix}<b>{recipe.DisplayName}</b>\n<size=14>({recipe.IngredientSummary})</size>";
-            }
+
+            e.PopulateOrder(recipe, isOjol);
             if (e.patienceFill != null)
             {
                 e.patienceFill.fillAmount = 1f;
                 e.patienceFill.color = new Color32(79, 138, 91, 255);
             }
-            e.SetHighlight(false);
+            e.BeginSlideIn();
         }
 
         private void ClearEntry(CounterCustomerEntry e)
@@ -256,6 +281,7 @@ namespace IsometricMobile.Kitchen.CounterProto
             e.isActive = false;
             e.isLeavingHappy = false;
             e.orderedRecipe = null;
+            e.ResetTransformsImmediate();
             if (e.visualRoot != null) e.visualRoot.gameObject.SetActive(false);
             if (e.bubbleRoot != null) e.bubbleRoot.SetActive(false);
             e.gameObject.SetActive(false);
@@ -264,7 +290,7 @@ namespace IsometricMobile.Kitchen.CounterProto
         private void ApplyRandomSkin(Transform visualRoot)
         {
             if (visualRoot == null || regularSkinMaterials == null || regularSkinMaterials.Length == 0) return;
-            int idx = Random.Range(0, regularSkinMaterials.Length);
+            int idx = UnityEngine.Random.Range(0, regularSkinMaterials.Length);
             if (regularSkinMaterials.Length > 1 && idx == _lastSkinIdx)
             {
                 idx = (idx + 1) % regularSkinMaterials.Length;

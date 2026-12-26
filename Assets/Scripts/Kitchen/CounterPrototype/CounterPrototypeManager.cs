@@ -10,25 +10,22 @@ using UnityEngine.InputSystem;
 namespace IsometricMobile.Kitchen.CounterProto
 {
     /// <summary>
-    /// Standalone First-Person Counter Tap-to-Cook prototype controller.
-    /// Completely isolated from legacy Kios scenes and stations while reusing real
-    /// IngredientDefinition and RecipeDefinition assets (RecipeDefinition.Matches).
+    /// Streamlined 1-Wok First-Person Counter Tap-to-Cook controller with 1-Tap Auto-Serve,
+    /// full BGM/SFX integration, flying icon arcs, floating "+Rp ..." popups, and station punch-scale feel.
     /// </summary>
     public class CounterPrototypeManager : MonoBehaviour
     {
-        private enum CarrySourceKind
-        {
-            None,
-            Wok,
-            PrepRack
-        }
-
         [Header("Core References")]
         public Camera mainCamera;
         public CounterPrototypeHUD hud;
+        public CounterPrototypeAudio audioController;
         public CounterCustomerQueue customerQueue;
         public CounterPrepRack prepRack;
-        public CounterWokSlot[] woks = new CounterWokSlot[2];
+        public CounterWokSlot[] woks = new CounterWokSlot[1];
+
+        [Header("Station Visual Pivots (Punch-Scale)")]
+        public Transform riceCookerVisualPivot;
+        public Transform trashBinVisualPivot;
 
         [Header("Rice Cooker")]
         public int maxRicePortions = 5;
@@ -54,36 +51,50 @@ namespace IsometricMobile.Kitchen.CounterProto
         private bool _isCookingRice;
         private float _riceCookTimer;
         private int _money;
-        private float _gameMinutes = 10f * 60f + 30f; // 10:30
-        private int _activeWokIndex;
-        private CarrySourceKind _carrySource = CarrySourceKind.None;
-        private int _carrySourceIndex = -1;
+        private float _gameMinutes = 10f * 60f + 30f;
+        private CounterWokState _prevWokState = CounterWokState.Empty;
+
+        private Vector3 _baseRiceScale = Vector3.one;
+        private Vector3 _baseTrashScale = Vector3.one;
+        private float _ricePunchTimer;
+        private float _trashPunchTimer;
+
+        private CounterWokSlot MainWok => (woks != null && woks.Length > 0) ? woks[0] : null;
 
         private void Awake()
         {
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 60;
             if (mainCamera == null) mainCamera = Camera.main;
+            if (riceCookerVisualPivot != null) _baseRiceScale = riceCookerVisualPivot.localScale;
+            if (trashBinVisualPivot != null) _baseTrashScale = trashBinVisualPivot.localScale;
         }
 
         private void Start()
         {
             if (hud != null)
             {
-                hud.Build(leftCarboIngredients, rightLaukIngredients, HandleIngredientButtonTapped, ResetSession);
+                hud.Build(leftCarboIngredients, rightLaukIngredients, HandleIngredientButtonTapped, () =>
+                {
+                    audioController?.PlayClick();
+                    ResetSession();
+                });
             }
 
-            for (int i = 0; i < woks.Length; i++)
+            if (MainWok != null)
             {
-                if (woks[i] != null)
-                {
-                    woks[i].Initialize(mainCamera, HandleCookButtonOnWok);
-                }
+                MainWok.Initialize(mainCamera, HandleCookButtonOnWok);
+                MainWok.SetSelected(true);
+            }
+
+            if (prepRack != null)
+            {
+                prepRack.Initialize(mainCamera, HandlePrepRackSlotTapped);
             }
 
             if (customerQueue != null)
             {
-                customerQueue.Initialize(allRecipes, mainCamera, OnCustomerTimedOut);
+                customerQueue.Initialize(allRecipes, mainCamera, OnCustomerTimedOut, _ => audioController?.PlayCustomerArrived());
             }
 
             ResetSession();
@@ -99,6 +110,23 @@ namespace IsometricMobile.Kitchen.CounterProto
             int totalMin = Mathf.FloorToInt(_gameMinutes);
             hud?.SetClock(1, totalMin / 60, totalMin % 60);
 
+            // Detect Wok_1 finishing cook -> stop burner loop + SFX_Dish_Ready + refresh highlights
+            CounterWokSlot wok = MainWok;
+            if (wok != null && wok.State != _prevWokState)
+            {
+                if (_prevWokState == CounterWokState.Cooking && wok.State == CounterWokState.Cooked)
+                {
+                    audioController?.StopBurnerLoop();
+                    audioController?.PlayDishReady();
+                    RefreshCustomerMatchHighlights();
+                }
+                else if (wok.State != CounterWokState.Cooking)
+                {
+                    audioController?.StopBurnerLoop();
+                }
+                _prevWokState = wok.State;
+            }
+
             // Rice cooker progress
             if (_isCookingRice)
             {
@@ -109,11 +137,17 @@ namespace IsometricMobile.Kitchen.CounterProto
                 {
                     _isCookingRice = false;
                     _ricePortions = maxRicePortions;
+                    audioController?.PlayRiceDone();
+                    PunchRice();
                     RefreshRiceCookerUI();
                     SyncAllStockBadges();
                     hud?.ShowToast("Nasi matang! (5/5 porsi)");
                 }
             }
+
+            // Station punch-scale settle
+            TickPunch(riceCookerVisualPivot, _baseRiceScale, ref _ricePunchTimer, dt);
+            TickPunch(trashBinVisualPivot, _baseTrashScale, ref _trashPunchTimer, dt);
 
             if (riceWorldCanvas != null && mainCamera != null)
             {
@@ -129,13 +163,13 @@ namespace IsometricMobile.Kitchen.CounterProto
 
         public void ResetSession()
         {
+            audioController?.StopBurnerLoop();
             _money = 0;
             _gameMinutes = 10f * 60f + 30f;
             _ricePortions = maxRicePortions;
             _isCookingRice = false;
             _riceCookTimer = 0f;
-            _activeWokIndex = 0;
-            ClearCarrySelection();
+            _prevWokState = CounterWokState.Empty;
 
             _stocks.Clear();
             if (berasIngredient != null) _stocks[berasIngredient.IngredientId] = defaultIngredientStock;
@@ -154,62 +188,65 @@ namespace IsometricMobile.Kitchen.CounterProto
                 }
             }
 
-            for (int i = 0; i < woks.Length; i++)
+            if (MainWok != null)
             {
-                if (woks[i] != null) woks[i].ClearWok();
+                MainWok.ClearWok();
+                MainWok.SetSelected(true);
             }
             if (prepRack != null) prepRack.ClearAll();
             if (customerQueue != null) customerQueue.ResetQueue();
 
             hud?.SetMoney(_money);
             hud?.SetClock(1, 10, 30);
-            RefreshWokSelectionHighlights();
             RefreshRiceCookerUI();
             SyncAllStockBadges();
-            UpdateHint();
-            hud?.ShowToast("Sesi prototipe direset!");
+            RefreshCustomerMatchHighlights();
         }
 
         private void HandleIngredientButtonTapped(IngredientDefinition ing)
         {
             if (ing == null) return;
-            ClearCarrySelection();
+            CounterWokSlot wok = MainWok;
+            if (wok == null) return;
 
-            // Check stock (Nasi syncs directly to RiceCooker portions)
+            if (!wok.CanAcceptIngredient())
+            {
+                audioController?.PlayError();
+                wok.TriggerPunch(0.06f);
+                hud?.ShowToast(wok.State == CounterWokState.Cooking ? "Wok sedang memasak!" : "Angkat masakan matang dulu!", isError: true);
+                return;
+            }
+
             bool isNasi = IsNasi(ing);
             if (isNasi)
             {
                 if (_ricePortions <= 0)
                 {
-                    hud?.ShowToast("Nasi habis! Tap Rice Cooker untuk masak.", isError: true);
+                    audioController?.PlayError();
+                    PunchRice();
+                    hud?.ShowToast("Nasi habis! Tap Rice Cooker.", isError: true);
                     return;
                 }
             }
             else if (GetStock(ing.IngredientId) <= 0)
             {
+                audioController?.PlayError();
                 hud?.ShowToast($"Stok {ing.DisplayName} habis!", isError: true);
                 return;
             }
 
-            // Auto-target wok: keep active wok if fillable, else switch to other fillable wok
-            int targetIdx = FindTargetWokIndex();
-            if (targetIdx < 0)
-            {
-                hud?.ShowToast("Kedua wajan penuh/sedang dipakai!", isError: true);
-                return;
-            }
-
-            _activeWokIndex = targetIdx;
-            CounterWokSlot wok = woks[targetIdx];
+            bool wasEmpty = wok.Ingredients.Count == 0;
             if (!wok.TryAddIngredient(ing, allRecipes, out bool matched))
             {
-                hud?.ShowToast($"{wok.labelName} penuh (maks 4 bahan).", isError: true);
+                audioController?.PlayError();
+                hud?.ShowToast("Wok penuh (maks 4 bahan).", isError: true);
                 return;
             }
 
             if (isNasi)
             {
                 _ricePortions = Mathf.Max(0, _ricePortions - 1);
+                PunchRice();
                 RefreshRiceCookerUI();
             }
             else
@@ -217,14 +254,20 @@ namespace IsometricMobile.Kitchen.CounterProto
                 _stocks[ing.IngredientId] = Mathf.Max(0, GetStock(ing.IngredientId) - 1);
             }
 
-            SyncAllStockBadges();
-            RefreshWokSelectionHighlights();
-
-            if (matched && wok.MatchedRecipe != null)
+            // Flying ingredient arc -> Wok_1
+            if (hud != null && mainCamera != null && ing.Icon != null)
             {
-                hud?.ShowToast($"Cocok! {wok.MatchedRecipe.DisplayName} — Tap {wok.labelName} untuk masak!");
+                Vector2 startPos = hud.GetIngredientButtonScreenPos(ing.IngredientId);
+                Vector3 wokScreen = mainCamera.WorldToScreenPoint(wok.dishSpawnPoint != null ? wok.dishSpawnPoint.position : wok.transform.position);
+                hud.LaunchFlyingIcon(ing.Icon, startPos, wokScreen, 0.18f, 100f, 0.92f, 0.65f);
             }
-            UpdateHint();
+
+            if (matched)
+                audioController?.PlayRecipeMatched();
+            else
+                audioController?.PlayIngredientAdd(wasEmpty);
+
+            SyncAllStockBadges();
         }
 
         private void HandleCookButtonOnWok(CounterWokSlot wok)
@@ -232,13 +275,9 @@ namespace IsometricMobile.Kitchen.CounterProto
             if (wok == null) return;
             if (wok.StartCooking())
             {
-                ClearCarrySelection();
-                // Auto-select other free wok for speedy combo cooking
-                int nextFree = FindOtherFillableWok(wok.wokIndex);
-                if (nextFree >= 0) _activeWokIndex = nextFree;
-                RefreshWokSelectionHighlights();
-                hud?.ShowToast($"Memasak {wok.MatchedRecipe.DisplayName}...");
-                UpdateHint();
+                _prevWokState = CounterWokState.Cooking;
+                audioController?.PlayCookStart();
+                audioController?.SetBurnerLoopActive(true);
             }
         }
 
@@ -246,10 +285,7 @@ namespace IsometricMobile.Kitchen.CounterProto
         {
             if (mainCamera == null) return;
             Ray ray = mainCamera.ScreenPointToRay(screenPos);
-            if (!Physics.Raycast(ray, out RaycastHit hit, 40f))
-            {
-                return;
-            }
+            if (!Physics.Raycast(ray, out RaycastHit hit, 40f)) return;
 
             CounterStationTarget target = hit.collider.GetComponentInParent<CounterStationTarget>();
             if (target == null) return;
@@ -260,7 +296,7 @@ namespace IsometricMobile.Kitchen.CounterProto
                     HandleRiceCookerTap();
                     break;
                 case CounterStationType.Wok:
-                    HandleWokTap(target.wokSlot);
+                    HandleWokTap(MainWok);
                     break;
                 case CounterStationType.PrepRack:
                     HandlePrepRackTap();
@@ -279,16 +315,19 @@ namespace IsometricMobile.Kitchen.CounterProto
         {
             if (_isCookingRice)
             {
-                hud?.ShowToast("Rice Cooker sedang memasak...");
+                audioController?.PlayClick();
                 return;
             }
             if (_ricePortions >= maxRicePortions)
             {
+                audioController?.PlayClick();
+                PunchRice();
                 hud?.ShowToast($"Nasi masih penuh ({_ricePortions}/{maxRicePortions}).");
                 return;
             }
             if (berasIngredient != null && GetStock(berasIngredient.IngredientId) <= 0)
             {
+                audioController?.PlayError();
                 hud?.ShowToast("Stok Beras habis!", isError: true);
                 return;
             }
@@ -299,9 +338,9 @@ namespace IsometricMobile.Kitchen.CounterProto
             }
             _isCookingRice = true;
             _riceCookTimer = 0f;
+            audioController?.PlayRiceStart();
+            PunchRice();
             RefreshRiceCookerUI();
-            hud?.ShowToast("Memasak ulang Nasi (2 detik)...");
-            UpdateHint();
         }
 
         private void HandleWokTap(CounterWokSlot wok)
@@ -314,228 +353,203 @@ namespace IsometricMobile.Kitchen.CounterProto
                 return;
             }
 
-            if (wok.State == CounterWokState.Cooked)
+            if (wok.State == CounterWokState.Cooked && wok.MatchedRecipe != null)
             {
-                if (_carrySource == CarrySourceKind.Wok && _carrySourceIndex == wok.wokIndex)
+                // 1-Tap Auto-Serve: fly straight to first matching customer/Ojol, else park in PrepRack!
+                CounterCustomerEntry match = customerQueue != null ? customerQueue.FindBestMatchingCustomer(wok.MatchedRecipe) : null;
+                if (match != null)
                 {
-                    ClearCarrySelection();
+                    RecipeDefinition dish = wok.TakeCookedRecipe();
+                    DeliverDishToCustomer(dish, match, GetWorldScreenPos(wok.dishSpawnPoint != null ? wok.dishSpawnPoint : wok.transform));
+                    return;
                 }
-                else
-                {
-                    SelectCarryFromWok(wok);
-                }
-                UpdateHint();
-                return;
-            }
 
-            // Otherwise select this wok as active target for ingredients (or trash)
-            ClearCarrySelection();
-            _activeWokIndex = wok.wokIndex;
-            RefreshWokSelectionHighlights();
-            UpdateHint();
+                if (prepRack != null && prepRack.HasEmptySlot())
+                {
+                    RecipeDefinition dish = wok.TakeCookedRecipe();
+                    int slotIdx = prepRack.StoreDish(dish);
+                    audioController?.PlayIngredientAdd(false);
+                    if (hud != null && dish.Icon != null && slotIdx >= 0 && prepRack.slotAnchors[slotIdx] != null)
+                    {
+                        hud.LaunchFlyingIcon(dish.Icon, GetWorldScreenPos(wok.dishSpawnPoint), GetWorldScreenPos(prepRack.slotAnchors[slotIdx]), 0.18f, 70f, 0.95f, 0.72f);
+                    }
+                    RefreshCustomerMatchHighlights();
+                    hud?.ShowToast($"{dish.DisplayName} ditaruh di PrepRack");
+                    return;
+                }
+
+                audioController?.PlayError();
+                hud?.ShowToast("Belum ada pesanan cocok & PrepRack penuh!", isError: true);
+            }
         }
 
         private void HandlePrepRackTap()
         {
             if (prepRack == null) return;
 
-            // If holding a cooked dish from a wok -> park it in PrepRack
-            if (_carrySource == CarrySourceKind.Wok && _carrySourceIndex >= 0 && _carrySourceIndex < woks.Length)
+            // If Wok_1 has a cooked dish and PrepRack has room -> park it
+            CounterWokSlot wok = MainWok;
+            if (wok != null && wok.State == CounterWokState.Cooked && wok.MatchedRecipe != null && prepRack.HasEmptySlot())
             {
-                CounterWokSlot srcWok = woks[_carrySourceIndex];
-                if (srcWok != null && srcWok.State == CounterWokState.Cooked)
+                RecipeDefinition dish = wok.TakeCookedRecipe();
+                int slotIdx = prepRack.StoreDish(dish);
+                audioController?.PlayIngredientAdd(false);
+                if (hud != null && dish.Icon != null && slotIdx >= 0 && prepRack.slotAnchors[slotIdx] != null)
                 {
-                    if (!prepRack.HasEmptySlot())
-                    {
-                        hud?.ShowToast("PrepRack penuh (2/2)!", isError: true);
-                        return;
-                    }
-                    RecipeDefinition dish = srcWok.TakeCookedRecipe();
-                    prepRack.StoreDish(dish);
-                    ClearCarrySelection();
-                    _activeWokIndex = srcWok.wokIndex;
-                    RefreshWokSelectionHighlights();
-                    hud?.ShowToast($"{dish.DisplayName} ditaruh di PrepRack!");
-                    UpdateHint();
+                    hud.LaunchFlyingIcon(dish.Icon, GetWorldScreenPos(wok.dishSpawnPoint), GetWorldScreenPos(prepRack.slotAnchors[slotIdx]), 0.18f, 70f, 0.95f, 0.72f);
+                }
+                RefreshCustomerMatchHighlights();
+                return;
+            }
+
+            // Otherwise 1-tap auto-serve the first occupied slot that matches a waiting customer!
+            for (int i = 0; i < 2; i++)
+            {
+                RecipeDefinition r = prepRack.PeekSlot(i);
+                if (r == null) continue;
+                CounterCustomerEntry match = customerQueue != null ? customerQueue.FindBestMatchingCustomer(r) : null;
+                if (match != null)
+                {
+                    HandlePrepRackSlotTapped(i);
                     return;
                 }
             }
 
-            // Otherwise cycle/select an occupied slot in PrepRack to serve
             if (!prepRack.HasAnyDish)
             {
-                hud?.ShowToast("PrepRack kosong.");
+                audioController?.PlayClick();
+            }
+            else
+            {
+                audioController?.PlayError();
+                hud?.ShowToast("Belum ada pelanggan memesan menu di rak.", isError: true);
+            }
+        }
+
+        private void HandlePrepRackSlotTapped(int slotIdx)
+        {
+            if (prepRack == null) return;
+            RecipeDefinition r = prepRack.PeekSlot(slotIdx);
+            if (r == null) return;
+
+            CounterCustomerEntry match = customerQueue != null ? customerQueue.FindBestMatchingCustomer(r) : null;
+            if (match == null)
+            {
+                audioController?.PlayError();
+                hud?.ShowToast($"Belum ada pesanan {r.DisplayName}!", isError: true);
                 return;
             }
 
-            int nextIdx = (_carrySource == CarrySourceKind.PrepRack)
-                ? prepRack.GetNextOccupiedSlot(_carrySourceIndex)
-                : prepRack.GetFirstOccupiedSlot();
-
-            if (nextIdx >= 0)
-            {
-                SelectCarryFromRack(nextIdx);
-                UpdateHint();
-            }
+            Vector2 originPos = (prepRack.slotAnchors != null && slotIdx < prepRack.slotAnchors.Length && prepRack.slotAnchors[slotIdx] != null)
+                ? GetWorldScreenPos(prepRack.slotAnchors[slotIdx])
+                : GetWorldScreenPos(prepRack.transform);
+            RecipeDefinition dish = prepRack.TakeSlot(slotIdx);
+            DeliverDishToCustomer(dish, match, originPos);
         }
 
         private void HandleTrashBinTap()
         {
-            if (_carrySource == CarrySourceKind.Wok && _carrySourceIndex >= 0 && _carrySourceIndex < woks.Length)
+            CounterWokSlot wok = MainWok;
+            if (wok != null && (wok.State == CounterWokState.Filling || wok.State == CounterWokState.ReadyToCook || wok.State == CounterWokState.Cooked))
             {
-                CounterWokSlot wok = woks[_carrySourceIndex];
-                if (wok != null && wok.State != CounterWokState.Empty && wok.State != CounterWokState.Cooking)
-                {
-                    wok.ClearWok();
-                    ClearCarrySelection();
-                    hud?.ShowToast($"{wok.labelName} dikosongkan.");
-                    UpdateHint();
-                    return;
-                }
-            }
-            if (_carrySource == CarrySourceKind.PrepRack && prepRack != null && _carrySourceIndex >= 0)
-            {
-                RecipeDefinition dumped = prepRack.TakeSlot(_carrySourceIndex);
-                ClearCarrySelection();
-                if (dumped != null) hud?.ShowToast($"{dumped.DisplayName} dibuang.");
-                UpdateHint();
+                wok.ClearWok();
+                _prevWokState = CounterWokState.Empty;
+                audioController?.PlayTrash();
+                PunchTrash();
+                RefreshCustomerMatchHighlights();
+                hud?.ShowToast("Wok dikosongkan.");
                 return;
             }
 
-            // Fallback: clear currently active wok if it has wrong/cooked contents
-            if (_activeWokIndex >= 0 && _activeWokIndex < woks.Length)
+            if (prepRack != null && prepRack.HasAnyDish)
             {
-                CounterWokSlot active = woks[_activeWokIndex];
-                if (active != null && (active.State == CounterWokState.Filling || active.State == CounterWokState.ReadyToCook || active.State == CounterWokState.Cooked))
+                int first = prepRack.GetFirstOccupiedSlot();
+                if (first >= 0)
                 {
-                    active.ClearWok();
-                    hud?.ShowToast($"{active.labelName} dikosongkan.");
-                    UpdateHint();
+                    RecipeDefinition dumped = prepRack.TakeSlot(first);
+                    audioController?.PlayTrash();
+                    PunchTrash();
+                    RefreshCustomerMatchHighlights();
+                    if (dumped != null) hud?.ShowToast($"{dumped.DisplayName} dibuang.");
                 }
+                return;
             }
+
+            audioController?.PlayClick();
+            PunchTrash();
         }
 
         private void HandleCustomerTap(CounterCustomerEntry customer)
         {
             if (customer == null || !customer.isActive || customer.isLeavingHappy || customer.orderedRecipe == null) return;
 
-            RecipeDefinition heldDish = GetSelectedCarryRecipe();
-            if (heldDish == null)
+            // 1-Tap Auto-Serve directly from Wok_1 if cooked & matches!
+            CounterWokSlot wok = MainWok;
+            if (wok != null && wok.State == CounterWokState.Cooked && wok.MatchedRecipe == customer.orderedRecipe)
             {
-                hud?.ShowToast($"Pilih masakan matang dulu ({customer.orderedRecipe.DisplayName})!", isError: true);
+                Vector2 fromPos = GetWorldScreenPos(wok.dishSpawnPoint != null ? wok.dishSpawnPoint : wok.transform);
+                RecipeDefinition dish = wok.TakeCookedRecipe();
+                DeliverDishToCustomer(dish, customer, fromPos);
                 return;
             }
 
-            if (heldDish != customer.orderedRecipe)
+            // Or directly from PrepRack if any slot matches!
+            if (prepRack != null)
             {
-                hud?.ShowToast($"Salah menu! Pesanan: {customer.orderedRecipe.DisplayName}", isError: true);
-                return;
+                int rackSlot = prepRack.FindSlotForRecipe(customer.orderedRecipe);
+                if (rackSlot >= 0)
+                {
+                    Vector2 fromPos = (prepRack.slotAnchors != null && rackSlot < prepRack.slotAnchors.Length && prepRack.slotAnchors[rackSlot] != null)
+                        ? GetWorldScreenPos(prepRack.slotAnchors[rackSlot])
+                        : GetWorldScreenPos(prepRack.transform);
+                    RecipeDefinition dish = prepRack.TakeSlot(rackSlot);
+                    DeliverDishToCustomer(dish, customer, fromPos);
+                    return;
+                }
             }
 
-            // Consume dish & reward money
-            if (_carrySource == CarrySourceKind.Wok && _carrySourceIndex >= 0 && _carrySourceIndex < woks.Length)
-            {
-                woks[_carrySourceIndex].TakeCookedRecipe();
-            }
-            else if (_carrySource == CarrySourceKind.PrepRack && prepRack != null)
-            {
-                prepRack.TakeSlot(_carrySourceIndex);
-            }
+            audioController?.PlayError();
+            customer.TriggerPunch();
+            hud?.ShowToast($"Masak {customer.orderedRecipe.DisplayName} dulu!", isError: true);
+        }
 
-            int earned = Mathf.Max(5000, customer.orderedRecipe.SellPrice);
+        private void DeliverDishToCustomer(RecipeDefinition dish, CounterCustomerEntry customer, Vector2 originScreenPos)
+        {
+            if (dish == null || customer == null) return;
+
+            int earned = Mathf.Max(5000, dish.SellPrice);
             _money += earned;
             hud?.SetMoney(_money);
+
+            Vector2 custScreenPos = GetWorldScreenPos(customer.bubbleRoot != null ? customer.bubbleRoot.transform : customer.transform);
+            if (hud != null)
+            {
+                if (dish.Icon != null)
+                {
+                    hud.LaunchFlyingIcon(dish.Icon, originScreenPos, custScreenPos, 0.22f, 88f, 1.05f, 0.85f);
+                }
+                hud.SpawnFloatingMoney(earned, custScreenPos + new Vector2(0f, 34f));
+            }
+
             customerQueue?.CompleteCustomerHappy(customer);
-            ClearCarrySelection();
-            hud?.ShowToast($"+Rp {earned:N0} ({customer.orderedRecipe.DisplayName})!");
-            UpdateHint();
+            audioController?.PlayServeSuccess();
+            RefreshCustomerMatchHighlights();
         }
 
         private void OnCustomerTimedOut(CounterCustomerEntry customer)
         {
+            audioController?.PlayError();
             if (customer != null && customer.orderedRecipe != null)
             {
-                hud?.ShowToast($"{(customer.isOjol ? "Ojol" : "Pelanggan")} pergi menunggu {customer.orderedRecipe.DisplayName}!", isError: true);
+                hud?.ShowToast($"{(customer.isOjol ? "Ojol" : "Pelanggan")} pergi!", isError: true);
             }
+            RefreshCustomerMatchHighlights();
         }
 
-        private void SelectCarryFromWok(CounterWokSlot wok)
+        private void RefreshCustomerMatchHighlights()
         {
-            ClearCarrySelection();
-            _carrySource = CarrySourceKind.Wok;
-            _carrySourceIndex = wok.wokIndex;
-            wok.SetCarrySourceSelected(true);
-            wok.RefreshVisuals();
-            customerQueue?.HighlightMatching(wok.MatchedRecipe);
-        }
-
-        private void SelectCarryFromRack(int slotIdx)
-        {
-            ClearCarrySelection();
-            _carrySource = CarrySourceKind.PrepRack;
-            _carrySourceIndex = slotIdx;
-            prepRack?.SetSelectedSlot(slotIdx);
-            customerQueue?.HighlightMatching(prepRack != null ? prepRack.PeekSlot(slotIdx) : null);
-        }
-
-        private void ClearCarrySelection()
-        {
-            _carrySource = CarrySourceKind.None;
-            _carrySourceIndex = -1;
-            for (int i = 0; i < woks.Length; i++)
-            {
-                if (woks[i] != null && woks[i].IsCarrySourceSelected)
-                {
-                    woks[i].SetCarrySourceSelected(false);
-                    woks[i].RefreshVisuals();
-                }
-            }
-            prepRack?.SetSelectedSlot(-1);
-            customerQueue?.HighlightMatching(null);
-        }
-
-        private RecipeDefinition GetSelectedCarryRecipe()
-        {
-            if (_carrySource == CarrySourceKind.Wok && _carrySourceIndex >= 0 && _carrySourceIndex < woks.Length)
-            {
-                return woks[_carrySourceIndex].State == CounterWokState.Cooked ? woks[_carrySourceIndex].MatchedRecipe : null;
-            }
-            if (_carrySource == CarrySourceKind.PrepRack && prepRack != null)
-            {
-                return prepRack.PeekSlot(_carrySourceIndex);
-            }
-            return null;
-        }
-
-        private int FindTargetWokIndex()
-        {
-            if (_activeWokIndex >= 0 && _activeWokIndex < woks.Length && woks[_activeWokIndex] != null && woks[_activeWokIndex].CanAcceptIngredient())
-            {
-                return _activeWokIndex;
-            }
-            return FindOtherFillableWok(_activeWokIndex);
-        }
-
-        private int FindOtherFillableWok(int excludeIndex)
-        {
-            for (int i = 0; i < woks.Length; i++)
-            {
-                if (i == excludeIndex) continue;
-                if (woks[i] != null && woks[i].CanAcceptIngredient()) return i;
-            }
-            return -1;
-        }
-
-        private void RefreshWokSelectionHighlights()
-        {
-            for (int i = 0; i < woks.Length; i++)
-            {
-                if (woks[i] != null)
-                {
-                    woks[i].SetSelected(i == _activeWokIndex);
-                    woks[i].RefreshVisuals();
-                }
-            }
+            RecipeDefinition wokDish = (MainWok != null && MainWok.State == CounterWokState.Cooked) ? MainWok.MatchedRecipe : null;
+            customerQueue?.UpdateMatchHighlights(wokDish, prepRack);
         }
 
         private void RefreshRiceCookerUI()
@@ -544,14 +558,14 @@ namespace IsometricMobile.Kitchen.CounterProto
             if (riceStatusText != null)
             {
                 riceStatusText.text = _isCookingRice
-                    ? "Masak Nasi..."
+                    ? "Masak..."
                     : (_ricePortions > 0 ? $"Nasi {_ricePortions}/{maxRicePortions}" : "HABIS!\nTap Masak");
             }
             if (riceStatusBg != null)
             {
                 riceStatusBg.color = _isCookingRice
-                    ? new Color32(255, 240, 198, 245)
-                    : (_ricePortions > 0 ? new Color32(253, 246, 231, 240) : new Color32(250, 210, 204, 245));
+                    ? new Color32(255, 240, 198, 248)
+                    : (_ricePortions > 0 ? new Color32(253, 246, 231, 246) : new Color32(250, 210, 204, 248));
             }
         }
 
@@ -577,26 +591,33 @@ namespace IsometricMobile.Kitchen.CounterProto
             }
         }
 
-        private void UpdateHint()
+        private void PunchRice()
         {
-            RecipeDefinition held = GetSelectedCarryRecipe();
-            if (held != null)
-            {
-                hud?.SetHint($"Membawa {held.DisplayName} -> Tap Pelanggan / Ojol / PrepRack / Trash");
-                return;
-            }
-            if (_activeWokIndex >= 0 && _activeWokIndex < woks.Length && woks[_activeWokIndex] != null)
-            {
-                CounterWokSlot w = woks[_activeWokIndex];
-                if (w.State == CounterWokState.ReadyToCook && w.MatchedRecipe != null)
-                {
-                    hud?.SetHint($"{w.labelName} siap! Tap {w.labelName} untuk masak {w.MatchedRecipe.DisplayName}");
-                }
-                else
-                {
-                    hud?.SetHint($"Target: {w.labelName} — Tap bahan di baki bawah");
-                }
-            }
+            if (riceCookerVisualPivot == null) return;
+            _ricePunchTimer = 0.14f;
+            riceCookerVisualPivot.localScale = new Vector3(_baseRiceScale.x * 1.12f, _baseRiceScale.y * 0.90f, _baseRiceScale.z * 1.12f);
+        }
+
+        private void PunchTrash()
+        {
+            if (trashBinVisualPivot == null) return;
+            _trashPunchTimer = 0.14f;
+            trashBinVisualPivot.localScale = new Vector3(_baseTrashScale.x * 1.12f, _baseTrashScale.y * 0.88f, _baseTrashScale.z * 1.12f);
+        }
+
+        private static void TickPunch(Transform t, Vector3 baseScale, ref float timer, float dt)
+        {
+            if (timer <= 0f || t == null) return;
+            timer -= dt;
+            t.localScale = Vector3.Lerp(t.localScale, baseScale, Mathf.Clamp01(dt * 18f));
+            if (timer <= 0f) t.localScale = baseScale;
+        }
+
+        private Vector2 GetWorldScreenPos(Transform t)
+        {
+            if (mainCamera == null || t == null) return new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            Vector3 sp = mainCamera.WorldToScreenPoint(t.position);
+            return new Vector2(sp.x, sp.y);
         }
 
         private bool IsNasi(IngredientDefinition ing)

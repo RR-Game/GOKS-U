@@ -14,25 +14,31 @@ namespace IsometricMobile.Kitchen.CounterProto
     }
 
     /// <summary>
-    /// Self-contained wok station for the counter tap-to-cook prototype.
-    /// Displays active ring highlight, current ingredients, "Masak" prompt,
-    /// radial cooking progress ring, and cooked dish indicator.
+    /// Hero wok station for the 1-wok Counter prototype.
+    /// Shows icon row of added ingredients, big green "MASAK!" pill with Icon_Cook,
+    /// radial cooking progress ring (orange -> green), WokDishPrefab/CookedDishPrefab visuals,
+    /// stir-shake wobble, lightweight steam/flame particles (<=16), and punch-scale feedback.
     /// </summary>
     public class CounterWokSlot : MonoBehaviour
     {
         public int wokIndex;
         public string labelName = "Wok";
+        public Transform visualPivot;
+        public Transform wokPanPivot;
         public Renderer highlightRingRenderer;
         public Transform dishSpawnPoint;
+        public ParticleSystem cookParticles;
 
         [Header("World Billboard UI")]
         public Canvas worldCanvas;
-        public GameObject statusPanel;
-        public Text statusText;
-        public Image statusBg;
+        public GameObject fillingStripRoot;
+        public Image[] ingredientIconSlots = new Image[4];
         public GameObject progressRingRoot;
         public Image progressFillImage;
         public Button cookOverlayButton;
+        public GameObject cookedBadgeRoot;
+        public Image cookedRecipeIcon;
+        public Text cookedRecipeText;
 
         public CounterWokState State { get; private set; } = CounterWokState.Empty;
         public RecipeDefinition MatchedRecipe { get; private set; }
@@ -40,14 +46,22 @@ namespace IsometricMobile.Kitchen.CounterProto
         public bool IsSelected { get; private set; }
         public bool IsCarrySourceSelected { get; private set; }
 
-        private readonly List<IngredientDefinition> _ingredients = new List<IngredientDefinition>();
+        private readonly List<IngredientDefinition> _ingredients = new List<IngredientDefinition>(4);
         private float _cookTimer;
         private float _cookDuration = 3.5f;
         private GameObject _dishVisual;
         private Camera _cachedCam;
         private MaterialPropertyBlock _ringBlock;
+        private Vector3 _basePivotScale = Vector3.one;
+        private Vector3 _basePanLocalPos;
+        private Quaternion _basePanLocalRot = Quaternion.identity;
+        private float _punchTimer;
+        private const float PunchDuration = 0.14f;
+
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly Color CookOrange = new Color32(244, 152, 56, 255);
+        private static readonly Color CookGreen = new Color32(72, 168, 92, 255);
 
         private System.Action<CounterWokSlot> _onCookButtonClicked;
 
@@ -56,6 +70,13 @@ namespace IsometricMobile.Kitchen.CounterProto
             _cachedCam = cam;
             _onCookButtonClicked = onCookButton;
             _ringBlock = new MaterialPropertyBlock();
+
+            if (visualPivot != null) _basePivotScale = visualPivot.localScale;
+            if (wokPanPivot != null)
+            {
+                _basePanLocalPos = wokPanPivot.localPosition;
+                _basePanLocalRot = wokPanPivot.localRotation;
+            }
 
             if (cookOverlayButton != null)
             {
@@ -66,19 +87,48 @@ namespace IsometricMobile.Kitchen.CounterProto
             ClearWok();
         }
 
+        public void TriggerPunch(float strength = 0.10f)
+        {
+            _punchTimer = PunchDuration;
+            if (visualPivot != null)
+            {
+                visualPivot.localScale = new Vector3(
+                    _basePivotScale.x * (1f + strength),
+                    _basePivotScale.y * (1f - strength * 0.7f),
+                    _basePivotScale.z * (1f + strength));
+            }
+        }
+
         private void Update()
         {
+            float dt = Time.deltaTime;
+
+            // Punch-scale settle
+            if (_punchTimer > 0f && visualPivot != null)
+            {
+                _punchTimer -= dt;
+                float u = 1f - Mathf.Clamp01(_punchTimer / PunchDuration);
+                float wave = 1f - u;
+                visualPivot.localScale = Vector3.Lerp(visualPivot.localScale, _basePivotScale, Mathf.Clamp01(dt * 18f + (1f - wave) * 0.25f));
+                if (_punchTimer <= 0f) visualPivot.localScale = _basePivotScale;
+            }
+
             if (State == CounterWokState.Cooking)
             {
-                _cookTimer += Time.deltaTime;
+                _cookTimer += dt;
                 float t = _cookDuration > 0.05f ? Mathf.Clamp01(_cookTimer / _cookDuration) : 1f;
                 if (progressFillImage != null)
                 {
                     progressFillImage.fillAmount = t;
-                    progressFillImage.color = Color.Lerp(
-                        new Color32(242, 183, 73, 255),
-                        new Color32(79, 138, 91, 255),
-                        t);
+                    progressFillImage.color = Color.Lerp(CookOrange, CookGreen, t);
+                }
+
+                // Gentle stir-shake wobble on the wok pan while cooking
+                if (wokPanPivot != null)
+                {
+                    float s = Time.time * 24f;
+                    wokPanPivot.localPosition = _basePanLocalPos + new Vector3(Mathf.Sin(s) * 0.014f, Mathf.Abs(Mathf.Sin(s * 0.5f)) * 0.012f, 0f);
+                    wokPanPivot.localRotation = _basePanLocalRot * Quaternion.Euler(Mathf.Sin(s * 0.8f) * 3.5f, 0f, Mathf.Cos(s) * 4.0f);
                 }
 
                 if (_cookTimer >= _cookDuration)
@@ -117,6 +167,7 @@ namespace IsometricMobile.Kitchen.CounterProto
             State = CounterWokState.Filling;
             EvaluateRecipes(allRecipes);
             recipeMatched = MatchedRecipe != null;
+            TriggerPunch(recipeMatched ? 0.14f : 0.09f);
             RefreshVisuals();
             return true;
         }
@@ -130,8 +181,12 @@ namespace IsometricMobile.Kitchen.CounterProto
 
             State = CounterWokState.Cooking;
             _cookTimer = 0f;
-            _cookDuration = Mathf.Clamp(MatchedRecipe.CookDuration, 2.0f, 5.5f);
+            _cookDuration = Mathf.Clamp(MatchedRecipe.CookDuration, 2.0f, 4.8f);
             IsCarrySourceSelected = false;
+
+            SpawnDishVisual(MatchedRecipe.WokDishPrefab != null ? MatchedRecipe.WokDishPrefab : MatchedRecipe.CookedDishPrefab, 0.96f);
+            SetParticlesPlaying(true);
+            TriggerPunch(0.12f);
             RefreshVisuals();
             return true;
         }
@@ -140,7 +195,10 @@ namespace IsometricMobile.Kitchen.CounterProto
         {
             State = CounterWokState.Cooked;
             _cookTimer = _cookDuration;
-            SpawnCookedDishVisual();
+            SetParticlesPlaying(false);
+            ResetWokPanTransform();
+            SpawnDishVisual(MatchedRecipe != null ? (MatchedRecipe.CookedDishPrefab != null ? MatchedRecipe.CookedDishPrefab : MatchedRecipe.WokDishPrefab) : null, 0.98f);
+            TriggerPunch(0.16f);
             RefreshVisuals();
         }
 
@@ -153,6 +211,7 @@ namespace IsometricMobile.Kitchen.CounterProto
 
             RecipeDefinition done = MatchedRecipe;
             ClearWok();
+            TriggerPunch(0.10f);
             return done;
         }
 
@@ -163,6 +222,8 @@ namespace IsometricMobile.Kitchen.CounterProto
             State = CounterWokState.Empty;
             _cookTimer = 0f;
             IsCarrySourceSelected = false;
+            SetParticlesPlaying(false);
+            ResetWokPanTransform();
             DestroyDishVisual();
             RefreshVisuals();
         }
@@ -177,6 +238,29 @@ namespace IsometricMobile.Kitchen.CounterProto
         {
             IsCarrySourceSelected = selected;
             UpdateHighlightRing();
+        }
+
+        private void ResetWokPanTransform()
+        {
+            if (wokPanPivot != null)
+            {
+                wokPanPivot.localPosition = _basePanLocalPos;
+                wokPanPivot.localRotation = _basePanLocalRot;
+            }
+        }
+
+        private void SetParticlesPlaying(bool playing)
+        {
+            if (cookParticles == null) return;
+            if (playing)
+            {
+                cookParticles.Clear();
+                cookParticles.Play();
+            }
+            else
+            {
+                cookParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
         }
 
         private void EvaluateRecipes(IReadOnlyList<RecipeDefinition> allRecipes)
@@ -198,17 +282,17 @@ namespace IsometricMobile.Kitchen.CounterProto
             State = _ingredients.Count > 0 ? CounterWokState.Filling : CounterWokState.Empty;
         }
 
-        private void SpawnCookedDishVisual()
+        private void SpawnDishVisual(GameObject prefab, float scale)
         {
             DestroyDishVisual();
             if (dishSpawnPoint == null || MatchedRecipe == null) return;
 
-            if (MatchedRecipe.CookedDishPrefab != null)
+            if (prefab != null)
             {
-                _dishVisual = Instantiate(MatchedRecipe.CookedDishPrefab, dishSpawnPoint);
+                _dishVisual = Instantiate(prefab, dishSpawnPoint);
                 _dishVisual.transform.localPosition = Vector3.zero;
                 _dishVisual.transform.localRotation = Quaternion.identity;
-                _dishVisual.transform.localScale = Vector3.one * 0.85f;
+                _dishVisual.transform.localScale = Vector3.one * scale;
                 foreach (Collider c in _dishVisual.GetComponentsInChildren<Collider>(true)) c.enabled = false;
             }
             else
@@ -236,54 +320,44 @@ namespace IsometricMobile.Kitchen.CounterProto
         {
             UpdateHighlightRing();
 
-            bool showProgress = State == CounterWokState.Cooking;
-            if (progressRingRoot != null) progressRingRoot.SetActive(showProgress);
+            bool showFilling = (State == CounterWokState.Filling || State == CounterWokState.ReadyToCook) && _ingredients.Count > 0;
+            if (fillingStripRoot != null) fillingStripRoot.SetActive(showFilling);
 
-            bool showCookBtn = State == CounterWokState.ReadyToCook && MatchedRecipe != null;
-            if (cookOverlayButton != null) cookOverlayButton.gameObject.SetActive(showCookBtn);
-
-            if (statusPanel != null && statusText != null && statusBg != null)
+            if (showFilling && ingredientIconSlots != null)
             {
-                if (State == CounterWokState.Empty)
+                for (int i = 0; i < ingredientIconSlots.Length; i++)
                 {
-                    statusPanel.SetActive(IsSelected);
-                    statusBg.color = new Color(0.99f, 0.96f, 0.90f, 0.88f);
-                    statusText.color = new Color32(82, 49, 27, 255);
-                    statusText.text = $"{labelName}\n(Kosong)";
+                    Image img = ingredientIconSlots[i];
+                    if (img == null) continue;
+                    bool has = i < _ingredients.Count && _ingredients[i] != null && _ingredients[i].Icon != null;
+                    img.gameObject.SetActive(has);
+                    if (has) img.sprite = _ingredients[i].Icon;
                 }
-                else if (State == CounterWokState.Filling)
+            }
+
+            if (cookOverlayButton != null)
+            {
+                cookOverlayButton.gameObject.SetActive(State == CounterWokState.ReadyToCook && MatchedRecipe != null);
+            }
+
+            if (progressRingRoot != null)
+            {
+                progressRingRoot.SetActive(State == CounterWokState.Cooking);
+            }
+
+            bool showCooked = State == CounterWokState.Cooked && MatchedRecipe != null;
+            if (cookedBadgeRoot != null) cookedBadgeRoot.SetActive(showCooked);
+            if (showCooked)
+            {
+                if (cookedRecipeIcon != null)
                 {
-                    statusPanel.SetActive(true);
-                    statusBg.color = new Color(0.99f, 0.95f, 0.84f, 0.94f);
-                    statusText.color = new Color32(70, 42, 22, 255);
-                    statusText.text = BuildIngredientListText();
+                    bool hasIcon = MatchedRecipe.Icon != null;
+                    cookedRecipeIcon.enabled = hasIcon;
+                    if (hasIcon) cookedRecipeIcon.sprite = MatchedRecipe.Icon;
                 }
-                else if (State == CounterWokState.ReadyToCook && MatchedRecipe != null)
+                if (cookedRecipeText != null)
                 {
-                    statusPanel.SetActive(true);
-                    statusBg.color = new Color32(232, 246, 226, 245);
-                    statusText.color = new Color32(42, 92, 52, 255);
-                    statusText.text = $"<b>{MatchedRecipe.DisplayName}</b>\nTap: MASAK!";
-                }
-                else if (State == CounterWokState.Cooking && MatchedRecipe != null)
-                {
-                    statusPanel.SetActive(true);
-                    statusBg.color = new Color32(255, 240, 198, 245);
-                    statusText.color = new Color32(107, 66, 38, 255);
-                    statusText.text = $"Memasak...\n{MatchedRecipe.DisplayName}";
-                }
-                else if (State == CounterWokState.Cooked && MatchedRecipe != null)
-                {
-                    statusPanel.SetActive(true);
-                    statusBg.color = IsCarrySourceSelected
-                        ? new Color32(255, 232, 148, 255)
-                        : new Color32(79, 138, 91, 245);
-                    statusText.color = IsCarrySourceSelected
-                        ? new Color32(70, 42, 22, 255)
-                        : new Color32(255, 250, 240, 255);
-                    statusText.text = IsCarrySourceSelected
-                        ? $"DIPILIH: {MatchedRecipe.DisplayName}\nTap Pelanggan / Rack"
-                        : $"MATANG!\n{MatchedRecipe.DisplayName}";
+                    cookedRecipeText.text = $"<b>{MatchedRecipe.DisplayName}</b>\n<color=#FFF8DC>TAP SAJI!</color>";
                 }
             }
         }
@@ -296,21 +370,19 @@ namespace IsometricMobile.Kitchen.CounterProto
             Color col;
             if (State == CounterWokState.Cooked)
             {
-                col = IsCarrySourceSelected
-                    ? new Color(1.00f, 0.84f, 0.22f, 0.58f)
-                    : new Color(0.24f, 0.86f, 0.45f, 0.48f);
+                col = new Color(0.24f, 0.86f, 0.45f, 0.56f);
             }
             else if (State == CounterWokState.Cooking)
             {
-                col = new Color(0.95f, 0.72f, 0.24f, 0.46f);
+                col = new Color(0.96f, 0.62f, 0.22f, 0.52f);
             }
             else if (State == CounterWokState.ReadyToCook)
             {
-                col = new Color(0.32f, 0.88f, 0.48f, 0.48f);
+                col = new Color(0.32f, 0.88f, 0.48f, 0.50f);
             }
             else if (IsSelected)
             {
-                col = new Color(0.32f, 0.68f, 0.96f, 0.42f);
+                col = new Color(0.32f, 0.68f, 0.96f, 0.36f);
             }
             else
             {
@@ -321,17 +393,6 @@ namespace IsometricMobile.Kitchen.CounterProto
             _ringBlock.SetColor(BaseColorId, col);
             _ringBlock.SetColor(ColorId, col);
             highlightRingRenderer.SetPropertyBlock(_ringBlock);
-        }
-
-        private string BuildIngredientListText()
-        {
-            if (_ingredients.Count == 0) return string.Empty;
-            var parts = new string[_ingredients.Count];
-            for (int i = 0; i < _ingredients.Count; i++)
-            {
-                parts[i] = _ingredients[i] != null ? _ingredients[i].DisplayName : "?";
-            }
-            return string.Join(" + ", parts);
         }
     }
 }

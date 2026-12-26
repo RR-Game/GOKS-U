@@ -20,9 +20,18 @@ namespace IsometricMobile.Kitchen
         [Header("Carry Visual")]
         [SerializeField] private CarryItemVisual carryVisual;
 
+        [Header("Floor Target Highlight (PlateUp!)")]
+        [SerializeField] private bool showFloorHighlight = true;
+        [SerializeField] private Color floorHighlightColor = new Color(1.00f, 0.84f, 0.24f, 0.44f);
+        [SerializeField] private float floorHighlightSize = 1.32f;
+
         private readonly Collider[] _overlapBuffer = new Collider[16];
         private IInteractable _currentTarget;
         private string _currentPrompt = string.Empty;
+        private GameObject _floorHighlightGo;
+        private Material _floorHighlightMat;
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
 
         public KitchenItemInstance HeldItem { get; private set; }
         public bool HasItem => HeldItem != null;
@@ -32,6 +41,17 @@ namespace IsometricMobile.Kitchen
 
         public event Action OnInteractionStateChanged;
 
+        private void Awake()
+        {
+            EnsureFloorHighlight();
+        }
+
+        private void OnDestroy()
+        {
+            if (_floorHighlightGo != null) Destroy(_floorHighlightGo);
+            if (_floorHighlightMat != null) Destroy(_floorHighlightMat);
+        }
+
         private void Update()
         {
             if (HeldItem != null)
@@ -40,6 +60,7 @@ namespace IsometricMobile.Kitchen
             }
 
             UpdateTargetFocus();
+            UpdateFloorHighlight();
             HandleEditorInteractShortcut();
         }
 
@@ -68,8 +89,75 @@ namespace IsometricMobile.Kitchen
 	    {
 		    _currentTarget = null;
 		    _currentPrompt = string.Empty;
+		    if (_floorHighlightGo != null) _floorHighlightGo.SetActive(false);
 		    OnInteractionStateChanged?.Invoke();
 	    }
+
+        private void EnsureFloorHighlight()
+        {
+            if (!showFloorHighlight || _floorHighlightGo != null) return;
+
+            Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (sh == null) return;
+
+            _floorHighlightMat = new Material(sh);
+            _floorHighlightMat.SetColor(BaseColorId, floorHighlightColor);
+            _floorHighlightMat.SetColor(ColorId, floorHighlightColor);
+            _floorHighlightMat.SetFloat("_Surface", 1f);
+            _floorHighlightMat.SetFloat("_Blend", 0f);
+            _floorHighlightMat.SetFloat("_ZWrite", 0f);
+            _floorHighlightMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            _floorHighlightMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            _floorHighlightMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            _floorHighlightMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+
+            _floorHighlightGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            _floorHighlightGo.name = "PlayerTargetFloorHighlight";
+            Destroy(_floorHighlightGo.GetComponent<Collider>());
+            _floorHighlightGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            _floorHighlightGo.transform.localScale = new Vector3(floorHighlightSize, floorHighlightSize, 1f);
+
+            Renderer r = _floorHighlightGo.GetComponent<Renderer>();
+            r.sharedMaterial = _floorHighlightMat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            _floorHighlightGo.SetActive(false);
+        }
+
+        private void UpdateFloorHighlight()
+        {
+            if (!showFloorHighlight)
+            {
+                if (_floorHighlightGo != null && _floorHighlightGo.activeSelf) _floorHighlightGo.SetActive(false);
+                return;
+            }
+
+            if (_floorHighlightGo == null) EnsureFloorHighlight();
+            if (_floorHighlightGo == null) return;
+
+            Component targetComp = _currentTarget as Component;
+            bool valid = targetComp != null && _currentTarget.CanInteract(this);
+            if (!valid)
+            {
+                if (_floorHighlightGo.activeSelf) _floorHighlightGo.SetActive(false);
+                return;
+            }
+
+            Vector3 p = targetComp.transform.position;
+            _floorHighlightGo.transform.position = new Vector3(p.x, 0.03f, p.z);
+            float pulse = 1f + 0.06f * Mathf.Sin(Time.time * 6.5f);
+            float s = floorHighlightSize * pulse;
+            _floorHighlightGo.transform.localScale = new Vector3(s, s, 1f);
+
+            if (_floorHighlightMat != null)
+            {
+                Color c = floorHighlightColor;
+                c.a = floorHighlightColor.a * (0.85f + 0.15f * Mathf.Sin(Time.time * 6.5f));
+                _floorHighlightMat.SetColor(BaseColorId, c);
+            }
+
+            if (!_floorHighlightGo.activeSelf) _floorHighlightGo.SetActive(true);
+        }
         public bool TryGiveItem(KitchenItemInstance item)
         {
             if (HasItem || item == null)

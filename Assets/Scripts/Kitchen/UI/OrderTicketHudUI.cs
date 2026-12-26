@@ -35,12 +35,15 @@ namespace IsometricMobile.Kitchen
         private OjolOrderManager _ojolMgr;
         private CustomerQueueManager _queueMgr;
         private SmartphoneUI _smartphoneUi;
+        private PlayerCarryInteractor _playerInteractor;
         private int _shownPendingOrderId = -1;
         private float _refreshTimer;
         private Rect _lastSafeArea;
         private bool _isBuilt;
 
         private readonly List<VisualElement> _ticketElements = new List<VisualElement>(6);
+        private readonly HashSet<string> _seenTicketKeys = new HashSet<string>();
+        private readonly HashSet<string> _currentTicketKeys = new HashSet<string>();
 
         private void Awake()
         {
@@ -83,6 +86,8 @@ namespace IsometricMobile.Kitchen
         {
             _queueMgr = null;
             _smartphoneUi = null;
+            _playerInteractor = null;
+            _seenTicketKeys.Clear();
             ResolveManagers();
             RefreshAll();
         }
@@ -119,6 +124,10 @@ namespace IsometricMobile.Kitchen
             {
                 _smartphoneUi = FindAnyObjectByType<SmartphoneUI>();
             }
+            if (_playerInteractor == null)
+            {
+                _playerInteractor = FindAnyObjectByType<PlayerCarryInteractor>();
+            }
         }
 
         public void RefreshAll()
@@ -145,6 +154,12 @@ namespace IsometricMobile.Kitchen
 
             _ticketContainer.Clear();
             _ticketElements.Clear();
+            _currentTicketKeys.Clear();
+
+            RecipeDefinition heldCookedRecipe = (_playerInteractor != null && _playerInteractor.HasItem &&
+                                                 _playerInteractor.HeldItem.State == KitchenItemState.Cooked)
+                ? _playerInteractor.HeldItem.Recipe
+                : null;
 
             int totalShown = 0;
 
@@ -158,14 +173,18 @@ namespace IsometricMobile.Kitchen
                     if (c == null || c.RequestedRecipe == null) continue;
                     if (c.State != CustomerState.WaitingInQueue || !c.HasPlacedOrder) continue;
 
-                    string tag = $"A{i + 1}";
+                    string tag = c.RemainingQuantity > 1 ? $"A{i + 1} · x{c.RemainingQuantity}" : $"A{i + 1}";
+                    string key = $"D_{c.GetInstanceID()}_{c.RequestedRecipe.RecipeId}";
                     float ratio = Mathf.Clamp01(c.PatienceRatio);
+                    bool isMatch = heldCookedRecipe != null && heldCookedRecipe == c.RequestedRecipe;
                     AddTicket(
+                        key: key,
                         isOjol: false,
                         tag: tag,
                         recipe: c.RequestedRecipe,
-                        statusLabel: c.RemainingQuantity > 1 ? $"x{c.RemainingQuantity}" : null,
+                        statusLabel: null,
                         ratio: ratio,
+                        isMatchHighlight: isMatch,
                         index: totalShown);
                     totalShown++;
                 }
@@ -183,28 +202,46 @@ namespace IsometricMobile.Kitchen
                     string status = o.Status == OjolOrderStatus.Accepted
                         ? "Masak"
                         : (o.Status == OjolOrderStatus.WaitingForDriver ? "Tunggu" : "OTW");
+                    string key = $"O_{o.OrderId}";
                     float ratio = o.MaxTime > 0.05f ? Mathf.Clamp01(o.TimeRemaining / o.MaxTime) : 1f;
+                    bool isMatch = heldCookedRecipe != null && heldCookedRecipe == o.Recipe;
                     AddTicket(
+                        key: key,
                         isOjol: true,
-                        tag: $"OJ-{o.OrderId}",
+                        tag: "OJOL",
                         recipe: o.Recipe,
                         statusLabel: status,
                         ratio: ratio,
+                        isMatchHighlight: isMatch,
                         index: totalShown);
                     totalShown++;
                 }
             }
 
+            _seenTicketKeys.Clear();
+            foreach (string k in _currentTicketKeys) _seenTicketKeys.Add(k);
+
             _railWrap.EnableInClassList("ticket-rail-wrap--visible", totalShown > 0);
         }
 
-        private void AddTicket(bool isOjol, string tag, RecipeDefinition recipe, string statusLabel, float ratio, int index)
+        private void AddTicket(string key, bool isOjol, string tag, RecipeDefinition recipe, string statusLabel, float ratio, bool isMatchHighlight, int index)
         {
+            bool isNew = !_seenTicketKeys.Contains(key);
+            _currentTicketKeys.Add(key);
+
             VisualElement card = new VisualElement();
             card.pickingMode = PickingMode.Ignore;
             card.AddToClassList("nota-ticket");
             card.AddToClassList((index % 2 == 0) ? "nota-ticket--tilt-l" : "nota-ticket--tilt-r");
             if (isOjol) card.AddToClassList("nota-ticket--ojol");
+            if (isMatchHighlight) card.AddToClassList("nota-ticket--match");
+
+            // Pop-in animation for newly arrived tickets
+            if (isNew)
+            {
+                card.AddToClassList("nota-ticket--pop-init");
+                card.schedule.Execute(() => card.RemoveFromClassList("nota-ticket--pop-init")).StartingIn(16);
+            }
 
             VisualElement pin = new VisualElement();
             pin.pickingMode = PickingMode.Ignore;
@@ -234,6 +271,25 @@ namespace IsometricMobile.Kitchen
             dishLbl.pickingMode = PickingMode.Ignore;
             dishLbl.AddToClassList("nota-dish");
             card.Add(dishLbl);
+
+            // Row of small ingredient icons (PlateUp! style)
+            if (recipe.RequiredIngredients != null && recipe.RequiredIngredients.Count > 0)
+            {
+                VisualElement ingRow = new VisualElement();
+                ingRow.pickingMode = PickingMode.Ignore;
+                ingRow.AddToClassList("nota-ing-row");
+                for (int i = 0; i < recipe.RequiredIngredients.Count && i < 4; i++)
+                {
+                    IngredientDefinition ingDef = recipe.RequiredIngredients[i].Ingredient;
+                    if (ingDef == null || ingDef.Icon == null) continue;
+                    VisualElement ingIcon = new VisualElement();
+                    ingIcon.pickingMode = PickingMode.Ignore;
+                    ingIcon.AddToClassList("nota-ing-icon");
+                    ingIcon.style.backgroundImage = new StyleBackground(ingDef.Icon);
+                    ingRow.Add(ingIcon);
+                }
+                card.Add(ingRow);
+            }
 
             if (!string.IsNullOrEmpty(statusLabel))
             {
@@ -343,13 +399,18 @@ namespace IsometricMobile.Kitchen
             if (sa == _lastSafeArea || _root == null || Screen.width <= 0 || Screen.height <= 0) return;
             _lastSafeArea = sa;
 
-            float topInset = Mathf.Max(0f, (Screen.height - sa.yMax) / Screen.height * 1080f);
-            float rightInset = Mathf.Max(0f, (Screen.width - sa.xMax) / Screen.width * 1920f);
-            if (_railWrap != null) _railWrap.style.top = 16f + topInset;
+            float topInset = Mathf.Max(0f, (Screen.height - sa.yMax) / Screen.height * 832f);
+            float leftInset = Mathf.Max(0f, sa.xMin / Screen.width * 1480f);
+            float rightInset = Mathf.Max(0f, (Screen.width - sa.xMax) / Screen.width * 1480f);
+            if (_railWrap != null)
+            {
+                _railWrap.style.top = 186f + topInset;
+                _railWrap.style.left = 24f + leftInset;
+            }
             if (_notifCard != null)
             {
-                _notifCard.style.top = 108f + topInset;
-                _notifCard.style.right = 22f + rightInset;
+                _notifCard.style.top = 118f + topInset;
+                _notifCard.style.right = 24f + rightInset;
             }
         }
 

@@ -8,15 +8,14 @@
     bottom: 0;
 }
 
-/* === Top-Center Wooden Rail === */
+/* === Top-Left Wooden Rail (PlateUp! Style, directly under TopLeftStatusPanel) === */
 .ticket-rail-wrap {
     position: absolute;
-    top: 16px;
-    left: 50%;
-    translate: -50% 0;
+    top: 186px;
+    left: 24px;
     flex-direction: column;
-    align-items: center;
-    max-width: 680px;
+    align-items: flex-start;
+    max-width: 720px;
     display: none;
 }
 
@@ -27,9 +26,9 @@
 .wood-rail-bar {
     position: absolute;
     top: 2px;
-    left: -14px;
-    right: -14px;
-    height: 11px;
+    left: -6px;
+    right: -6px;
+    height: 10px;
     background-color: #7e4f2c;
     border-width: 2.5px;
     border-color: #52311b;
@@ -39,22 +38,54 @@
 .ticket-list {
     flex-direction: row;
     align-items: flex-start;
-    justify-content: center;
+    justify-content: flex-start;
     padding-top: 8px;
 }
 
 .nota-ticket {
     width: 112px;
     background-color: #fff8eb;
-    border-width: 2px;
-    border-bottom-width: 4px;
+    border-width: 2.5px;
+    border-bottom-width: 4.5px;
     border-color: #52311b;
-    border-radius: 3px 3px 7px 7px;
-    padding: 9px 7px 7px 7px;
-    margin: 0 5px;
+    border-radius: 4px 4px 8px 8px;
+    padding: 8px 6px 6px 6px;
+    margin-right: 8px;
     flex-direction: column;
     align-items: center;
     position: relative;
+    transition-property: scale, opacity, background-color, border-color;
+    transition-duration: 0.18s;
+    transition-timing-function: ease-out;
+}
+
+.nota-ticket--pop-init {
+    scale: 0.55 0.55;
+    opacity: 0;
+}
+
+.nota-ticket--match {
+    background-color: #dcfad5;
+    border-color: #2f8541;
+    scale: 1.05 1.05;
+}
+
+.nota-ing-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    margin-top: 3px;
+    margin-bottom: 1px;
+}
+
+.nota-ing-icon {
+    width: 20px;
+    height: 20px;
+    margin-left: 2px;
+    margin-right: 2px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
 }
 
 .nota-ticket--tilt-l {

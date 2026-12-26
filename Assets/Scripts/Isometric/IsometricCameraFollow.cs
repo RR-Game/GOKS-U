@@ -36,6 +36,17 @@ namespace IsometricMobile
 
 		public bool IsFollowingTarget => followTarget;
 		public bool AllowAutoAssignTarget => allowAutoAssignTarget;
+		public float PitchAngle => pitchAngle;
+		public float YawAngle => yawAngle;
+		public float OrthographicSize => orthographicSize;
+
+		/// <summary>Snaps the camera straight-on to a fixed focus point (useful for PlateUp! room framing).</summary>
+		public void SnapToFocusPoint(Vector3 focusPoint)
+		{
+			ApplyCameraProjection();
+			transform.rotation = Quaternion.Euler(pitchAngle, yawAngle, 0f);
+			transform.position = CalculateDesiredPosition(focusPoint);
+		}
 
 		private void Awake()
 		{

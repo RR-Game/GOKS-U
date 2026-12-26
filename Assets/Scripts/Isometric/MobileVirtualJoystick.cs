@@ -19,10 +19,13 @@ namespace IsometricMobile
         [SerializeField] private bool hideBackgroundWhenIdle = false;
         [SerializeField, Min(10f)] private float handleRange = 62f;
         [SerializeField, Range(0f, 0.5f)] private float deadZone = 0.06f;
+        [SerializeField, Range(0.15f, 1f)] private float idleAlpha = 0.42f;
+        [SerializeField, Range(0.5f, 1f)] private float activeAlpha = 1.0f;
 
         private RectTransform _touchZone;
         private Canvas _rootCanvas;
         private Camera _uiCamera;
+        private CanvasGroup _bgCanvasGroup;
         private Vector2 _defaultBackgroundAnchoredPos;
         private Vector2 _inputVector;
         private int _activePointerId = int.MinValue;
@@ -46,6 +49,13 @@ namespace IsometricMobile
             if (background != null)
             {
                 _defaultBackgroundAnchoredPos = background.anchoredPosition;
+                _bgCanvasGroup = background.GetComponent<CanvasGroup>();
+                if (_bgCanvasGroup == null)
+                {
+                    _bgCanvasGroup = background.gameObject.AddComponent<CanvasGroup>();
+                }
+                _bgCanvasGroup.blocksRaycasts = false;
+                _bgCanvasGroup.alpha = idleAlpha;
                 if (hideBackgroundWhenIdle)
                 {
                     background.gameObject.SetActive(false);
@@ -97,6 +107,10 @@ namespace IsometricMobile
                 if (hideBackgroundWhenIdle)
                 {
                     background.gameObject.SetActive(true);
+                }
+                if (_bgCanvasGroup != null)
+                {
+                    _bgCanvasGroup.alpha = activeAlpha;
                 }
 
                 if (floatingMode && _touchZone != null &&
@@ -186,6 +200,11 @@ namespace IsometricMobile
                 if (floatingMode)
                 {
                     background.anchoredPosition = _defaultBackgroundAnchoredPos;
+                }
+
+                if (_bgCanvasGroup != null)
+                {
+                    _bgCanvasGroup.alpha = idleAlpha;
                 }
 
                 if (hideBackgroundWhenIdle)
