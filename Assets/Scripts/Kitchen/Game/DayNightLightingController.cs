@@ -32,12 +32,13 @@ namespace IsometricMobile.Kitchen
         [SerializeField] private Color goldenDirectionalColor = new Color(1.00f, 0.67f, 0.39f, 1f);
         [SerializeField] private Color nightDirectionalColor = new Color(0.56f, 0.68f, 0.95f, 1f);
 
-        [Header("Phase Colors (Ambient)")]
-        [SerializeField] private Color dawnAmbientColor = new Color(0.68f, 0.66f, 0.76f, 1f);
-        [SerializeField] private Color dayAmbientColor = new Color(0.76f, 0.79f, 0.84f, 1f);
-        [SerializeField] private Color goldenAmbientColor = new Color(0.72f, 0.56f, 0.52f, 1f);
+        [Header("Phase Colors (Ambient Trilight - 0 ms GPU Cozy Grading)")]
+        [SerializeField] private Color dawnAmbientColor = new Color(0.76f, 0.70f, 0.74f, 1f);
+        [SerializeField] private Color dayAmbientColor = new Color(0.84f, 0.81f, 0.76f, 1f);
+        [SerializeField] private Color goldenAmbientColor = new Color(0.80f, 0.62f, 0.48f, 1f);
         // Kept deliberately bright & cozy so dark areas stay legible on mobile screens
-        [SerializeField] private Color nightAmbientColor = new Color(0.30f, 0.36f, 0.52f, 1f);
+        [SerializeField] private Color nightAmbientColor = new Color(0.36f, 0.41f, 0.56f, 1f);
+        [SerializeField] private Color warmGroundTint = new Color(0.56f, 0.46f, 0.38f, 1f);
 
         [Header("Intensity Multipliers (relative to Base Day Intensity)")]
         [SerializeField, Range(0.1f, 1.5f)] private float dawnIntensityMul = 0.82f;
@@ -77,6 +78,7 @@ namespace IsometricMobile.Kitchen
         private float[] _runtimePeakIntensities;
         private ColorAdjustments _colorAdjustments;
         private WhiteBalance _whiteBalance;
+        private GameDayManager _cachedDayManager;
 
         public float CurrentNightFactor { get; private set; }
         public string CurrentPhaseLabel { get; private set; } = "Siang";
@@ -89,9 +91,10 @@ namespace IsometricMobile.Kitchen
         private void OnEnable()
         {
             InitializeCaches();
+            _cachedDayManager = FindAnyObjectByType<GameDayManager>();
             if (forceFlatAmbientAtRuntime && Application.isPlaying)
             {
-                RenderSettings.ambientMode = AmbientMode.Flat;
+                RenderSettings.ambientMode = AmbientMode.Trilight;
             }
             ForceRefresh();
         }
@@ -204,13 +207,12 @@ namespace IsometricMobile.Kitchen
                 return WrapMinutes(GameSessionManager.Instance.CurrentData.currentTimeMinutes);
             }
 
-            GameDayManager dayMgr = FindAnyObjectByType<GameDayManager>();
-            if (dayMgr != null)
+            if (_cachedDayManager == null)
             {
-                return WrapMinutes(dayMgr.CurrentTimeMinutes);
+                return 8f * 60f;
             }
 
-            return 8f * 60f;
+            return WrapMinutes(_cachedDayManager.CurrentTimeMinutes);
         }
 
         private static float WrapMinutes(float minutes)
@@ -253,10 +255,10 @@ namespace IsometricMobile.Kitchen
                 }
             }
 
-            if (forceFlatAmbientAtRuntime)
-            {
-                RenderSettings.ambientMode = AmbientMode.Flat;
-            }
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = Color.Lerp(ambColor, dirColor, 0.25f);
+            RenderSettings.ambientEquatorColor = Color.Lerp(ambColor, new Color(1.00f, 0.90f, 0.78f, 1f), nightFactor > 0.5f ? 0.08f : 0.32f);
+            RenderSettings.ambientGroundColor = Color.Lerp(warmGroundTint, ambColor, nightFactor * 0.45f);
             RenderSettings.ambientLight = ambColor;
 
             ApplyPostProcessingGrade(hour);

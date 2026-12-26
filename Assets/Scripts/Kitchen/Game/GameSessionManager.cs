@@ -29,6 +29,7 @@ namespace IsometricMobile.Kitchen
 	public class GameSessionManager : MonoBehaviour
 	{
 		public static GameSessionManager Instance { get; private set; }
+		public static bool IsLowEndDevice { get; private set; }
 
 		[Header("Persistence")]
 		[Header("Clock (Default 1 detik nyata = 1 menit game)")]
@@ -102,7 +103,9 @@ namespace IsometricMobile.Kitchen
 			DontDestroyOnLoad(gameObject);
 
 			QualitySettings.vSyncCount = 0;
-			Application.targetFrameRate = 60;
+			IsLowEndDevice = DetectLowEndDevice();
+			Application.targetFrameRate = (!Application.isEditor && IsLowEndDevice) ? 30 : 60;
+			Debug.Log($"[GameSessionManager] DeviceTier={(IsLowEndDevice ? "LowEnd(30FPS)" : "Standard(60FPS)")} RAM={SystemInfo.systemMemorySize}MB GPU={SystemInfo.graphicsDeviceName}");
 
 			if (autoLoadSaveOnStart && SaveLoadManager.TryLoad(out GameSaveData loaded))
 			{
@@ -119,6 +122,26 @@ namespace IsometricMobile.Kitchen
 
 			SceneManager.sceneLoaded += OnSceneLoaded;
 		}
+		private static bool DetectLowEndDevice()
+		{
+			if (Application.isEditor)
+			{
+				return false;
+			}
+
+			int ramMb = SystemInfo.systemMemorySize;
+			if (ramMb > 0 && ramMb <= 4500)
+			{
+				return true;
+			}
+
+			string gpu = SystemInfo.graphicsDeviceName ?? string.Empty;
+			return gpu.IndexOf("PowerVR", StringComparison.OrdinalIgnoreCase) >= 0
+				|| gpu.IndexOf("Mali-G52", StringComparison.OrdinalIgnoreCase) >= 0
+				|| gpu.IndexOf("Mali-T", StringComparison.OrdinalIgnoreCase) >= 0
+				|| gpu.IndexOf("Adreno 5", StringComparison.OrdinalIgnoreCase) >= 0;
+		}
+
 		private void Update()
 		{
 			if (!HasActiveSession)

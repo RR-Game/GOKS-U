@@ -186,22 +186,33 @@ namespace IsometricMobile.Kitchen
             Refresh();
         }
 
+        private float _rebindRetryTimer;
+
         private void Update()
         {
             if (_interactor == null || _vitals == null)
             {
-                PlayerCarryInteractor foundInteractor = _interactor != null ? _interactor : FindAnyObjectByType<PlayerCarryInteractor>();
-                PlayerVitals foundVitals = _vitals != null ? _vitals : FindAnyObjectByType<PlayerVitals>();
-                if (foundInteractor != _interactor || foundVitals != _vitals)
+                _rebindRetryTimer -= Time.unscaledDeltaTime;
+                if (_rebindRetryTimer <= 0f)
                 {
-                    RebindPlayer(foundInteractor, foundVitals);
+                    _rebindRetryTimer = 0.75f;
+                    PlayerCarryInteractor foundInteractor = _interactor != null
+                        ? _interactor
+                        : (PersistentPlayer.Instance != null ? PersistentPlayer.Instance.GetComponent<PlayerCarryInteractor>() : FindAnyObjectByType<PlayerCarryInteractor>());
+                    PlayerVitals foundVitals = _vitals != null
+                        ? _vitals
+                        : (foundInteractor != null ? foundInteractor.GetComponent<PlayerVitals>() : FindAnyObjectByType<PlayerVitals>());
+                    if (foundInteractor != _interactor || foundVitals != _vitals)
+                    {
+                        RebindPlayer(foundInteractor, foundVitals);
+                    }
                 }
             }
 
             _refreshTimer -= Time.deltaTime;
             if (_refreshTimer <= 0f)
             {
-                _refreshTimer = 0.15f;
+                _refreshTimer = 0.20f;
                 Refresh();
             }
         }
@@ -226,19 +237,6 @@ namespace IsometricMobile.Kitchen
         private void Refresh()
         {
             AutoResolveVisualReferences();
-
-            if (_interactor == null || _vitals == null)
-            {
-                PlayerCarryInteractor foundInteractor = _interactor != null ? _interactor : FindAnyObjectByType<PlayerCarryInteractor>();
-                PlayerVitals foundVitals = _vitals != null ? _vitals : FindAnyObjectByType<PlayerVitals>();
-                if (foundInteractor != _interactor)
-                {
-                    if (_interactor != null) _interactor.OnInteractionStateChanged -= Refresh;
-                    _interactor = foundInteractor;
-                    if (_interactor != null) _interactor.OnInteractionStateChanged += Refresh;
-                }
-                if (foundVitals != null) _vitals = foundVitals;
-            }
 
             if (_interactor == null || _slotIcon == null || _itemName == null)
             {

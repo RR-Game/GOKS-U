@@ -107,11 +107,18 @@ namespace IsometricMobile.Kitchen
 
 		public void ShowReport(DailyReportSnapshot report, int wakeHour, Action onStartNewDay)
 		{
+			_isOpen = true;
+			if (uiDocument != null && !uiDocument.enabled)
+			{
+				uiDocument.enabled = true;
+				_isBuilt = false;
+			}
 			EnsureBuilt();
 			_onStartNewDay = onStartNewDay;
 
 			if (_backdrop == null)
 			{
+				_isOpen = false;
 				Debug.LogWarning("[DailyReportModalUI] UXML DailyReportModal belum terhubung.");
 				onStartNewDay?.Invoke();
 				return;
@@ -177,6 +184,10 @@ namespace IsometricMobile.Kitchen
 				_backdrop.RemoveFromClassList("report-backdrop--visible");
 				_backdrop.style.display = DisplayStyle.None;
 				_backdrop.pickingMode = PickingMode.Ignore;
+			}
+			if (uiDocument != null)
+			{
+				uiDocument.enabled = false;
 			}
 		}
 

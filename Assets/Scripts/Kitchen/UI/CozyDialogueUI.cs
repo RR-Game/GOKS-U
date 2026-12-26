@@ -135,6 +135,11 @@ namespace IsometricMobile.Kitchen
 
         public void ShowSequence(IReadOnlyList<DialogueLine> lines, Action onComplete = null)
         {
+            if (uiDocument != null && !uiDocument.enabled)
+            {
+                uiDocument.enabled = true;
+                _isBuilt = false;
+            }
             EnsureBuilt();
             if (lines == null || lines.Count == 0)
             {
@@ -319,6 +324,10 @@ namespace IsometricMobile.Kitchen
                 _backdrop.RemoveFromClassList("dlg-backdrop--visible");
                 _backdrop.style.display = DisplayStyle.None;
                 _backdrop.pickingMode = PickingMode.Ignore;
+            }
+            if (uiDocument != null)
+            {
+                uiDocument.enabled = false;
             }
         }
 

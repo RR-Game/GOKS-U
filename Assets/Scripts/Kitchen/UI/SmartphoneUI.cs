@@ -440,8 +440,10 @@ namespace IsometricMobile.Kitchen
 
 			SubscribeEvents();
 			SetPhoneOpen(false);
-			ShowManualPage(PhonePage.Home, "Home");
-			Refresh();
+			if (_usingToolkit && uiDocument != null)
+			{
+				uiDocument.enabled = false;
+			}
 			RefreshKiosOnlyButtonStates();
 		}
 
@@ -802,6 +804,12 @@ namespace IsometricMobile.Kitchen
 		{
 			if (_usingToolkit)
 			{
+				if (open && uiDocument != null && !uiDocument.enabled)
+				{
+					uiDocument.enabled = true;
+					TryInitializeToolkitUi();
+				}
+
 				_isToolkitOpen = open;
 				_toolkitAnimToken++;
 				int token = _toolkitAnimToken;
@@ -839,12 +847,14 @@ namespace IsometricMobile.Kitchen
 								if (_toolkitAnimToken == token && !_isToolkitOpen && _tkBackdrop != null)
 								{
 									_tkBackdrop.RemoveFromClassList("phone-backdrop--visible");
+									if (uiDocument != null) uiDocument.enabled = false;
 								}
 							}).ExecuteLater(145);
 						}
 						else
 						{
 							_tkBackdrop.RemoveFromClassList("phone-backdrop--visible");
+							if (uiDocument != null) uiDocument.enabled = false;
 						}
 					}
 				}

@@ -25,6 +25,7 @@ namespace IsometricMobile.Kitchen
 		private Text _label;
 		private Camera _camera;
 		private float _refreshTimer;
+		private float _cameraRetryTimer;
 		private string _lastDisplayedText = string.Empty;
 
 		public static CarryItemFloatingLabel Create(PlayerCarryInteractor interactor)
@@ -206,7 +207,12 @@ namespace IsometricMobile.Kitchen
 
 			if (_camera == null || !_camera.isActiveAndEnabled)
 			{
-				_camera = Camera.main;
+				_cameraRetryTimer -= Time.unscaledDeltaTime;
+				if (_cameraRetryTimer <= 0f)
+				{
+					_cameraRetryTimer = 0.5f;
+					_camera = Camera.main;
+				}
 			}
 
 			if (_camera == null)

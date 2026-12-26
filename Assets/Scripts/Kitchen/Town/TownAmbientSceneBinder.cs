@@ -38,6 +38,7 @@ namespace IsometricMobile.Kitchen
 		private TownAmbientSimulationManager _sim;
 		private Transform _playerTransform;
 		private Camera _mainCamera;
+		private float _retryBindTimer;
 
 		public void ConfigureAssetsAndRoutes(
 			GameObject[] vehicles,
@@ -85,18 +86,25 @@ namespace IsometricMobile.Kitchen
 		{
 			if (_sim == null) return;
 
-			if (_playerTransform == null)
+			if (_playerTransform == null || _mainCamera == null || !_mainCamera.isActiveAndEnabled)
 			{
-				ResolvePlayerTransform();
-				if (_playerTransform != null)
+				_retryBindTimer -= Time.unscaledDeltaTime;
+				if (_retryBindTimer <= 0f)
 				{
-					_sim.SetPlayerTransform(_playerTransform);
+					_retryBindTimer = 0.75f;
+					if (_playerTransform == null)
+					{
+						ResolvePlayerTransform();
+						if (_playerTransform != null)
+						{
+							_sim.SetPlayerTransform(_playerTransform);
+						}
+					}
+					if (_mainCamera == null || !_mainCamera.isActiveAndEnabled)
+					{
+						_mainCamera = Camera.main;
+					}
 				}
-			}
-
-			if (_mainCamera == null)
-			{
-				_mainCamera = Camera.main;
 			}
 
 			SyncAllVisuals();
@@ -104,10 +112,9 @@ namespace IsometricMobile.Kitchen
 
 		private void ResolvePlayerTransform()
 		{
-			PersistentPlayer p = FindAnyObjectByType<PersistentPlayer>();
-			if (p != null)
+			if (PersistentPlayer.Instance != null)
 			{
-				_playerTransform = p.transform;
+				_playerTransform = PersistentPlayer.Instance.transform;
 				return;
 			}
 

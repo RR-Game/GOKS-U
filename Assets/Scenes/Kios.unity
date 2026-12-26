@@ -20,11 +20,11 @@ RenderSettings:
   m_FogDensity: 0.01
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
-  m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
-  m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
+  m_AmbientSkyColor: {r: 0.86, g: 0.83, b: 0.78, a: 1}
+  m_AmbientEquatorColor: {r: 0.92, g: 0.86, b: 0.77, a: 1}
+  m_AmbientGroundColor: {r: 0.58, g: 0.48, b: 0.4, a: 1}
   m_AmbientIntensity: 1
-  m_AmbientMode: 0
+  m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
   m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
   m_HaloStrength: 0.5
@@ -491,6 +491,7 @@ MonoBehaviour:
   dayAmbientColor: {r: 0.76, g: 0.79, b: 0.84, a: 1}
   goldenAmbientColor: {r: 0.72, g: 0.56, b: 0.52, a: 1}
   nightAmbientColor: {r: 0.3, g: 0.36, b: 0.52, a: 1}
+  warmGroundTint: {r: 0.56, g: 0.46, b: 0.38, a: 1}
   dawnIntensityMul: 0.82
   dayIntensityMul: 1
   goldenIntensityMul: 0.86
@@ -5953,7 +5954,7 @@ MonoBehaviour:
     m_Bits: 1
   m_VolumeTrigger: {fileID: 0}
   m_VolumeFrameworkUpdateModeOption: 2
-  m_RenderPostProcessing: 1
+  m_RenderPostProcessing: 0
   m_Antialiasing: 0
   m_AntialiasingQuality: 2
   m_StopNaN: 0
@@ -9349,7 +9350,7 @@ GameObject:
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
+  m_StaticEditorFlags: 4
   m_IsActive: 1
 --- !u!4 &588086233
 Transform:
@@ -14322,6 +14323,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Warung_ExitDoor
       objectReference: {fileID: 0}
+    - target: {fileID: 8164078558771037576, guid: 625349c3eb037cf45876715fe565a5b3, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 4
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -19166,6 +19171,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Warung_Room_10x10
       objectReference: {fileID: 0}
+    - target: {fileID: 8164078558771037576, guid: df50572bdcdd1e54f965e41379c83cbc, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 4
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
@@ -22274,7 +22283,7 @@ GameObject:
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
+  m_StaticEditorFlags: 4
   m_IsActive: 1
 --- !u!114 &1444857896
 MonoBehaviour:

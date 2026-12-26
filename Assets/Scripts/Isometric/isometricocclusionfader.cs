@@ -105,9 +105,19 @@ namespace IsometricMobile
             target = playerTransform;
         }
 
+        private float _targetRetryTimer;
+
         private void ResolveTargetIfNeeded()
         {
             if (target != null) return;
+            if (IsometricMobile.Kitchen.PersistentPlayer.Instance != null)
+            {
+                target = IsometricMobile.Kitchen.PersistentPlayer.Instance.transform;
+                return;
+            }
+            _targetRetryTimer -= Time.unscaledDeltaTime;
+            if (_targetRetryTimer > 0f) return;
+            _targetRetryTimer = 0.75f;
             IsometricCharacterController ctrl = FindAnyObjectByType<IsometricCharacterController>();
             if (ctrl != null)
             {

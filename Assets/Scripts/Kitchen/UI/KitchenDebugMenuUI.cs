@@ -63,6 +63,12 @@ namespace IsometricMobile.Kitchen
 		private UnityEngine.UI.Text _clockSummaryText;
 		private UnityEngine.UI.Text _speedBtnLabel;
 		private UnityEngine.UI.Text _kopdesBtnLabel;
+		private UnityEngine.UI.Text _fpsBtnLabel;
+		private GameObject _fpsBadgeRoot;
+		private UnityEngine.UI.Text _fpsText;
+		private bool _showFps = true;
+		private int _fpsFrameCount;
+		private float _fpsAccumTime;
 
 		public static KitchenDebugMenuUI Create(Transform canvas)
 		{
@@ -159,10 +165,58 @@ namespace IsometricMobile.Kitchen
 			AddGridBtn("Full Energi", new Color(0.24f, 0.66f, 0.46f), RestoreFullVitals);
 			AddGridBtn("Save Sekarang", new Color(0.24f, 0.56f, 0.40f), SaveNowDebug);
 			AddGridBtn("Reset Save", new Color(0.62f, 0.20f, 0.22f), ResetSaveDebug);
+			_fpsBtnLabel = AddGridBtn("FPS: ON", new Color(0.22f, 0.48f, 0.62f), ToggleFpsCounter);
 			AddGridBtn("Tutup Debug", new Color(0.32f, 0.34f, 0.38f), () => _panelRoot.SetActive(false));
 
+			BuildMiniFpsCounter();
 			RefreshClockAndKopdesLabels();
 			_panelRoot.SetActive(false);
+		}
+
+		private void BuildMiniFpsCounter()
+		{
+			UnityEngine.UI.Image bg = RuntimeUiFactory.CreateImage(
+				transform,
+				"MiniFpsCounter",
+				new Color(0.06f, 0.08f, 0.11f, 0.72f),
+				raycastTarget: false);
+			_fpsBadgeRoot = bg.gameObject;
+			RuntimeUiFactory.SetRect(
+				bg.rectTransform,
+				new Vector2(0f, 0f),
+				new Vector2(0f, 0f),
+				new Vector2(0f, 0f),
+				new Vector2(18f, 340f),
+				new Vector2(96f, 32f));
+
+			_fpsText = RuntimeUiFactory.CreateText(bg.transform, "FpsLabel", "-- FPS", 16, new Color(0.45f, 0.96f, 0.58f), TextAnchor.MiddleCenter);
+			_fpsText.fontStyle = FontStyle.Bold;
+			RuntimeUiFactory.Stretch(_fpsText.rectTransform, 2f);
+			_fpsBadgeRoot.SetActive(_showFps);
+		}
+
+		private void ToggleFpsCounter()
+		{
+			_showFps = !_showFps;
+			if (_fpsBadgeRoot != null) _fpsBadgeRoot.SetActive(_showFps);
+			if (_fpsBtnLabel != null) _fpsBtnLabel.text = _showFps ? "FPS: ON" : "FPS: OFF";
+		}
+
+		private void LateUpdate()
+		{
+			if (!_showFps || _fpsText == null) return;
+			_fpsFrameCount++;
+			_fpsAccumTime += Time.unscaledDeltaTime;
+			if (_fpsAccumTime >= 0.5f)
+			{
+				int fps = Mathf.RoundToInt(_fpsFrameCount / _fpsAccumTime);
+				_fpsText.text = $"{fps} FPS";
+				_fpsText.color = fps >= 28
+					? new Color(0.45f, 0.96f, 0.58f)
+					: (fps >= 20 ? new Color(0.98f, 0.80f, 0.30f) : new Color(0.96f, 0.36f, 0.32f));
+				_fpsFrameCount = 0;
+				_fpsAccumTime = 0f;
+			}
 		}
 
 		private void CreateGridScrollView(Transform parent)

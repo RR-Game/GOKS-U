@@ -503,7 +503,6 @@ namespace IsometricMobile.Kitchen
 		private RecipeDefinition PickRecipeForCurrentEvent(RecipeDefinition[] availableRecipes)
 		{
 			if (availableRecipes == null || availableRecipes.Length == 0) return null;
-			if (eventManager == null) eventManager = FindAnyObjectByType<CustomerFlowEventManager>();
 
 			bool boostWarm = eventManager != null && eventManager.BoostWarmDishes;
 			bool preferCheap = eventManager != null && eventManager.CurrentPriceSensitivityMultiplier > 1.2f;

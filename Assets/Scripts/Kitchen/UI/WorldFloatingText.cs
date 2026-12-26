@@ -198,11 +198,18 @@ namespace IsometricMobile.Kitchen
 			_punches.Add(entry);
 		}
 
+		private float _cameraRetryTimer;
+
 		private void LateUpdate()
 		{
 			if (_mainCamera == null || !_mainCamera.isActiveAndEnabled)
 			{
-				_mainCamera = Camera.main;
+				_cameraRetryTimer -= Time.unscaledDeltaTime;
+				if (_cameraRetryTimer <= 0f)
+				{
+					_cameraRetryTimer = 0.5f;
+					_mainCamera = Camera.main;
+				}
 			}
 
 			float dt = Time.deltaTime;
@@ -255,11 +262,6 @@ namespace IsometricMobile.Kitchen
 
 		private void UpdateEntryScreenPosition(FloatingEntry entry, float t)
 		{
-			if (_mainCamera == null || !_mainCamera.isActiveAndEnabled)
-			{
-				_mainCamera = Camera.main;
-			}
-
 			if (_mainCamera == null || _overlayRect == null)
 			{
 				if (entry.Root.activeSelf)

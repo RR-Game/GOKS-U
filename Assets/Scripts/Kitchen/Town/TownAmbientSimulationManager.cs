@@ -37,6 +37,7 @@ namespace IsometricMobile.Kitchen
 		private bool _agentsInitialized;
 		private bool _isTownSceneActive;
 		private Transform _playerTransform;
+		private GameDayManager _cachedDayManager;
 		private float _offscreenAccum;
 		private float _densityRefreshTimer;
 		private int _targetActiveVehicles = 6;
@@ -117,6 +118,7 @@ namespace IsometricMobile.Kitchen
 		{
 			_isTownSceneActive = active;
 			_playerTransform = playerTransform;
+			_cachedDayManager = FindAnyObjectByType<GameDayManager>();
 
 			if (active && _offscreenAccum > 0.01f)
 			{
@@ -257,10 +259,9 @@ namespace IsometricMobile.Kitchen
 			{
 				minutes = GameSessionManager.Instance.CurrentData.currentTimeMinutes;
 			}
-			else
+			else if (_cachedDayManager != null)
 			{
-				GameDayManager dm = FindAnyObjectByType<GameDayManager>();
-				if (dm != null) minutes = dm.CurrentTimeMinutes;
+				minutes = _cachedDayManager.CurrentTimeMinutes;
 			}
 
 			int hour = Mathf.FloorToInt(minutes / 60f) % 24;
@@ -283,6 +284,12 @@ namespace IsometricMobile.Kitchen
 				// Malam sepi (20:00-06:00): 2-3 kendaraan, 2-4 pejalan kaki
 				_targetActiveVehicles = 3;
 				_targetActivePedestrians = 3;
+			}
+
+			if (GameSessionManager.IsLowEndDevice)
+			{
+				_targetActiveVehicles = Mathf.Max(1, Mathf.RoundToInt(_targetActiveVehicles * 0.5f));
+				_targetActivePedestrians = Mathf.Max(1, Mathf.RoundToInt(_targetActivePedestrians * 0.5f));
 			}
 
 			for (int i = 0; i < MaxVehicles; i++)

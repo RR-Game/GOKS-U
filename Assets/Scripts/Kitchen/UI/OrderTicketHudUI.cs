@@ -68,11 +68,21 @@ namespace IsometricMobile.Kitchen
         {
             if (_notifAcceptBtn != null) _notifAcceptBtn.clicked -= HandleAcceptClicked;
             if (_notifRejectBtn != null) _notifRejectBtn.clicked -= HandleRejectClicked;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
             if (Instance == this) Instance = null;
         }
 
         private void Start()
         {
+            ResolveManagers();
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+            RefreshAll();
+        }
+
+        private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            _queueMgr = null;
+            _smartphoneUi = null;
             ResolveManagers();
             RefreshAll();
         }
@@ -85,8 +95,7 @@ namespace IsometricMobile.Kitchen
             _refreshTimer -= Time.unscaledDeltaTime;
             if (_refreshTimer <= 0f)
             {
-                _refreshTimer = 0.20f;
-                ResolveManagers();
+                _refreshTimer = 0.25f;
                 RefreshAll();
             }
         }
